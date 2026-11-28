@@ -148,7 +148,7 @@ Mọi tính năng phục vụ một trong bốn luồng. Tính năng không nằ
 
 1. **Vice Principal** tải file mẫu thời khóa biểu — hệ thống sinh theo cấu hình và điền sẵn bản phát hành gần nhất — sửa rồi import theo học kỳ; file chỉ cần gồm các lớp muốn đổi. Hệ thống đối chiếu viết tắt, báo ô lỗi; file hợp lệ thành bản Nháp (BR-12).
 2. **Vice Principal** sửa bản Nháp ngay trên lưới — kéo tiết, thêm tiết, đổi giáo viên, xóa tiết — và xem các xung đột lịch toàn trường được đánh dấu tại ô (BR-12, BR-13).
-3. **Vice Principal** xem trước kết quả, xác nhận cảnh báo về tiết sẽ bị xóa, rồi Phát hành. Hệ thống sinh tiết học tới hết học kỳ cho các lớp trong bản Nháp, trừ ngày nghỉ (BR-14).
+3. **Vice Principal** chọn ngày bắt đầu áp dụng (mặc định hôm nay), xem trước kết quả, xác nhận cảnh báo về tiết sẽ bị xóa, rồi Phát hành. Hệ thống sinh tiết học từ ngày bắt đầu tới hết học kỳ cho các lớp trong bản Nháp, trừ ngày nghỉ (BR-14).
 4. Sau khi Phát hành, phụ trách chuyên môn của giáo viên tự có theo thời khóa biểu; **Vice Principal** xem ở màn hình Phụ trách chuyên môn, không nhập tay (BR-14, SCD-04).
 5. Khi có việc phát sinh, **Vice Principal** đổi giáo viên, hủy tiết hoặc thêm tiết bù (BR-15).
 6. Giáo viên vắng: **tổ trưởng** khai báo cho giáo viên của tổ, hệ thống đưa các tiết bị ảnh hưởng (ở mọi phân hiệu) về Chờ xử lý và gợi ý giáo viên rảnh trong tổ; tổ trưởng quyết định từng tiết bằng một đề xuất (dạy thay hoặc hủy) rồi **gửi duyệt**; **Vice Principal** của mỗi phân hiệu có tiết duyệt một lần, hoặc trả lại kèm lý do để tổ trưởng sửa và gửi lại (BR-16).
@@ -447,8 +447,12 @@ Giáo viên được chọn phải đủ điều kiện như file import (BR-06,
 
 Phát hành chạy trong **một transaction**, hai bước:
 
-1. **Xóa** mọi tiết của **các lớp có trong phiên bản**, trong học kỳ đó, **từ ngày mai trở đi** — **ghi đè sạch**, không giữ lại tiết đã chỉnh tay. Lớp không có trong phiên bản không bị đụng tới.
-2. **Sinh lại** từ phiên bản, khoảng từ **max(ngày mai, ngày bắt đầu học kỳ)** đến hết học kỳ, chỉ các ngày không phải ngày nghỉ của toàn trường hoặc của phân hiệu đó.
+1. **Xóa** mọi tiết của **các lớp có trong phiên bản**, trong học kỳ đó, **từ ngày bắt đầu trở đi** — **ghi đè sạch**, không giữ lại tiết đã chỉnh tay. Lớp không có trong phiên bản không bị đụng tới.
+2. **Sinh lại** từ phiên bản, khoảng từ **ngày bắt đầu** đến hết học kỳ, chỉ các ngày không phải ngày nghỉ của toàn trường hoặc của phân hiệu đó.
+
+**Ngày bắt đầu** mặc định là hôm nay; Vice Principal chọn được bất kỳ ngày nào từ hôm nay đến hết học kỳ, không chọn được ngày đã qua. Học kỳ chưa bắt đầu thì ngày bắt đầu là ngày đầu học kỳ. Ngày bắt đầu là Chủ nhật, ngày nghỉ hoặc ngày thời khóa biểu không có tiết thì không sinh tiết cho ngày đó, tiết đầu tiên rơi vào ngày học kế tiếp. Phát hành xong thì phụ trách chuyên môn (BR-14) theo phiên bản mới ngay, không chờ tới ngày bắt đầu.
+
+**Hôm nay đã có tiết thì chặn.** Ngày bắt đầu là hôm nay mà các lớp trong phiên bản đã có tiết hôm nay (không tính tiết đã hủy) thì không Phát hành được, vì tiết đó có thể đang diễn ra hoặc đã điểm danh; thông báo nhắc chọn ngày bắt đầu từ ngày mai. Ngày bắt đầu từ ngày mai trở đi không bị chặn, các tiết đã có từ ngày đó bị ghi đè như trên.
 
 **Tiết đã qua và tiết đã có điểm danh không bao giờ bị đụng tới.**
 

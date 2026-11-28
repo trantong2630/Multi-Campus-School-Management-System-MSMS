@@ -547,7 +547,7 @@ Quy tắc dùng chung: trùng lịch là cùng NGÀY và cùng KHUNG GIỜ. Mỗ
 
 **4.4.9 — Xem trước kết quả phát hành / Preview Publish Result**  
 `BE + Web` · 2 MD · dep: 4.4.8  
-Hộp xác nhận hiện khi bấm Phát hành: số tiết sẽ xóa và sẽ tạo, nhóm theo lớp và ngày, kèm CẢNH BÁO số tiết Chỉnh tay, tiết bù và tiết Chờ xử lý sẽ bị xóa — người dùng phải xác nhận — và danh sách lớp vẫn không có tiết nào sau Phát hành (cảnh báo, không chặn). Chỉ tính các lớp có trong bản Nháp. Xem trước không được lưu lại; lúc xác nhận hệ thống tính lại (BR-14).
+Hộp xác nhận hiện khi bấm Phát hành: ô chọn ngày bắt đầu (mặc định hôm nay, chọn tới hết học kỳ, tính lại xem trước khi đổi ngày), số tiết sẽ xóa và sẽ tạo, nhóm theo lớp và ngày, kèm CẢNH BÁO số tiết Chỉnh tay, tiết bù và tiết Chờ xử lý sẽ bị xóa — người dùng phải xác nhận — và danh sách lớp vẫn không có tiết nào sau Phát hành (cảnh báo, không chặn). Chỉ tính các lớp có trong bản Nháp. Xem trước không được lưu lại; lúc xác nhận hệ thống tính lại (BR-14).
 
 **4.4.10 — Xem danh sách xung đột giáo viên / View Teacher Conflicts**  
 `BE + Web` · 1.5 MD · dep: 4.4.8  
@@ -555,7 +555,7 @@ Mỗi dòng xung đột ghi rõ lớp và phân hiệu đang chiếm chỗ giáo
 
 **4.4.11 — Phát hành thời khóa biểu / Publish Timetable**  
 `BE + Web` · 2.5 MD · dep: 4.4.9, 4.4.10  
-Một transaction, hai bước: xóa mọi tiết của các lớp có trong bản Nháp, trong học kỳ, TỪ NGÀY MAI TRỞ ĐI — ghi đè sạch, không giữ tiết đã chỉnh tay; lớp không có trong bản Nháp không bị đụng tới — rồi sinh lại từ bản Nháp trong khoảng max(ngày mai, ngày bắt đầu học kỳ) đến hết học kỳ, bỏ qua ngày nghỉ. Tiết đã qua và tiết đã có điểm danh không bao giờ bị đụng tới. Học kỳ đã kết thúc thì không còn ngày nào để sinh tiết và không Phát hành được. Phát hành lại là import file mới cho cùng (phân hiệu, học kỳ) rồi Phát hành đúng hai bước này. Nguồn sự thật của thời khóa biểu hiện hành là LỊCH DẠY, không phải phiên bản (BR-14).
+Một transaction, hai bước: xóa mọi tiết của các lớp có trong bản Nháp, trong học kỳ, TỪ NGÀY BẮT ĐẦU TRỞ ĐI — ghi đè sạch, không giữ tiết đã chỉnh tay; lớp không có trong bản Nháp không bị đụng tới — rồi sinh lại từ bản Nháp trong khoảng từ ngày bắt đầu đến hết học kỳ, bỏ qua ngày nghỉ. Ngày bắt đầu mặc định là hôm nay (học kỳ chưa bắt đầu thì là ngày đầu học kỳ), chọn được tới hết học kỳ, không chọn ngày đã qua; Backend từ chối ngày đã qua và ngày sau học kỳ. Ngày bắt đầu là hôm nay mà các lớp trong bản Nháp đã có tiết hôm nay (không tính tiết đã hủy) thì CHẶN Phát hành, thông báo nhắc chọn từ ngày mai; từ ngày mai trở đi không chặn. Ngày không có tiết (Chủ nhật, ngày nghỉ, thứ thời khóa biểu không có mục) không sinh tiết, tiết đầu tiên rơi vào ngày học kế tiếp. Phụ trách chuyên môn theo phiên bản mới ngay khi Phát hành, không chờ ngày bắt đầu (BR-14). Tiết đã qua và tiết đã có điểm danh không bao giờ bị đụng tới. Học kỳ đã kết thúc thì không còn ngày nào để sinh tiết và không Phát hành được. Phát hành lại là import file mới cho cùng (phân hiệu, học kỳ) rồi Phát hành đúng hai bước này. Nguồn sự thật của thời khóa biểu hiện hành là LỊCH DẠY, không phải phiên bản (BR-14).
 
 **4.4.12 — Thêm, đổi giáo viên, xóa tiết trên bản nháp / Add, Reassign, Remove Lesson in Draft**  
 `BE + Web` · 2.5 MD · dep: 4.4.6  
@@ -583,7 +583,7 @@ Phụ huynh xem lịch học của từng con được liên kết.
 
 **4.4.18 — Kiểm thử phát hành và phát hành lại / Publish Tests**  
 `QA` · 3.5 MD · dep: 4.4.6, 4.4.11, 4.4.12  
-Tiết đã qua và tiết đã điểm danh không bị xóa; tiết Chỉnh tay tương lai bị xóa đúng như cảnh báo; còn xung đột thì không Phát hành được; ngày nghỉ không sinh tiết; Phát hành chỉ ghi đè các lớp có trong bản Nháp, lớp ngoài file giữ nguyên; kéo thả (chuyển, đổi chỗ, không kéo sang lớp khác), thêm, đổi giáo viên, xóa tiết và khôi phục bản Nháp; xung đột với tiết của lớp ngoài file và của phân hiệu khác; thông báo chung chỉ tới đúng giáo viên và học sinh của các lớp trong bản Nháp.
+Tiết đã qua và tiết đã điểm danh không bị xóa; ngày bắt đầu mặc định là hôm nay, chọn được ngày tương lai, từ chối ngày đã qua và ngày sau học kỳ, chặn khi ngày bắt đầu là hôm nay mà các lớp đã có tiết hôm nay; tiết Chỉnh tay tương lai bị xóa đúng như cảnh báo; còn xung đột thì không Phát hành được; ngày nghỉ không sinh tiết; Phát hành chỉ ghi đè các lớp có trong bản Nháp, lớp ngoài file giữ nguyên; kéo thả (chuyển, đổi chỗ, không kéo sang lớp khác), thêm, đổi giáo viên, xóa tiết và khôi phục bản Nháp; xung đột với tiết của lớp ngoài file và của phân hiệu khác; thông báo chung chỉ tới đúng giáo viên và học sinh của các lớp trong bản Nháp.
 
 ### SCD-02 Schedule Adjustment (Điều chỉnh lịch dạy)
 
