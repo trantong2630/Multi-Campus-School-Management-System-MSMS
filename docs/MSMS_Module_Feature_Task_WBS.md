@@ -457,18 +457,6 @@ Từ một phụ huynh xem danh sách con, lớp và phân hiệu của từng c
 `BE + Web` · 1.5 MD · dep: 4.3.23  
 Chuyển liên kết của một học sinh sang phụ huynh khác, có sẵn hoặc tạo mới, kèm quan hệ với học sinh (bỏ trống thì giữ quan hệ cũ). Liên kết cũ bị gỡ, mỗi học sinh có đúng một phụ huynh đại diện; hội thoại của phụ huynh cũ trở thành chỉ đọc (BR-10, BR-25).
 
-**4.3.36 — Tải file mẫu import phụ huynh / Download Guardian Import Template**  
-`BE + Web` · 0.5 MD  
-Tải mẫu Excel cố định của danh bạ phụ huynh: Họ và tên, Số điện thoại (bắt buộc), Giới tính, Email, Địa chỉ. Không có cột mã hồ sơ; hệ thống tự sinh mã PH (BR-03, BR-11).
-
-**4.3.37 — Import phụ huynh từ file Excel / Import Guardians from Excel**  
-`BE + Web` · 1.5 MD · dep: 4.3.23, 4.3.36  
-Import một bước: validate TOÀN BỘ file rồi ghi trong một transaction, có một lỗi là không ghi gì. Số điện thoại là khóa nhận diện, là số di động đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09; hai dòng trùng số là lỗi; số đã có thì bỏ qua cả dòng, không cập nhật hồ sơ cũ. Chỉ tạo hồ sơ phụ huynh: không tạo tài khoản và không liên kết học sinh (BR-10, BR-11).
-
-**4.3.38 — Xem bảng lỗi và kết quả import phụ huynh / View Guardian Import Result**  
-`BE + Web` · 1 MD · dep: 4.3.37  
-Bảng lỗi kèm số dòng, cột và giá trị gốc; mục Đã có, bỏ qua kèm mã hồ sơ đã tồn tại; số hồ sơ đã tạo khi thành công (BR-11).
-
 ### PPL-04 Responsibility (Trách nhiệm)
 
 **4.3.27 — Xem trách nhiệm đang hiệu lực / View Active Responsibilities**  

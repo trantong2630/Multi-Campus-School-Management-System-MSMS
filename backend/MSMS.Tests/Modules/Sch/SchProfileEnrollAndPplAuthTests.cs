@@ -209,7 +209,7 @@ public class PplAuthorizationTests
 
     [Theory(DisplayName = "PPL | Phân quyền | Phụ huynh | mỗi API gắn đúng policy")]
     [InlineData("List", Policies.CampusReader)] [InlineData("Children", Policies.CampusReader)] [InlineData("Create", Policies.SchoolAdmin)]
-    [InlineData("Update", Policies.SchoolAdmin)] [InlineData("Template", Policies.SchoolAdmin)] [InlineData("Import", Policies.SchoolAdmin)] [InlineData("ChangeRepresentative", Policies.SchoolAdmin)]
+    [InlineData("Update", Policies.SchoolAdmin)] [InlineData("ChangeRepresentative", Policies.SchoolAdmin)]
     public void Guardians_ActionPolicy(string action, string policy) => Assert.Equal(policy, PolicyOf(typeof(GuardiansController), action));
 
     [Theory(DisplayName = "PPL | Phân quyền | Trách nhiệm | mỗi API gắn đúng policy")]

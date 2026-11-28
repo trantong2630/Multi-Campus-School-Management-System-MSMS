@@ -410,7 +410,7 @@ Phụ trách phân hiệu chỉ gán cho Vice Principal; tổ trưởng và ch�
 
 ### 7.3. Import Excel
 
-**BR-11 — Import Excel.** Ba file hồ sơ: cán bộ, học sinh và phụ huynh (file thời khóa biểu theo BR-12). **Import một bước:** người dùng gửi file, hệ thống validate **toàn bộ file** rồi ghi, tất cả trong một transaction. Có bất kỳ lỗi nào thì **không ghi gì**, trả bảng lỗi kèm số dòng, cột, giá trị gốc; người dùng sửa file và gửi lại.
+**BR-11 — Import Excel.** Hai file hồ sơ: cán bộ và học sinh (file học sinh kèm xếp lớp và phụ huynh đại diện; file thời khóa biểu theo BR-12). Phụ huynh không có file riêng: tạo hồ sơ phụ huynh khác làm trên giao diện. **Import một bước:** người dùng gửi file, hệ thống validate **toàn bộ file** rồi ghi, tất cả trong một transaction. Có bất kỳ lỗi nào thì **không ghi gì**, trả bảng lỗi kèm số dòng, cột, giá trị gốc; người dùng sửa file và gửi lại.
 
 **Nhận diện người đã tồn tại:** học sinh và cán bộ theo **Số định danh cá nhân** (cột bắt buộc, duy nhất; hai người trùng họ tên và ngày sinh vẫn là hai người nếu khác số định danh); phụ huynh theo **số điện thoại**. Hai dòng trong cùng file trùng khóa nhận diện là lỗi. Người đã tồn tại thì **bỏ qua cả dòng** và báo ở mục "Đã có, bỏ qua" — import **không cập nhật** hồ sơ cũ; sửa hồ sơ làm trên giao diện. Nhờ vậy chạy lại cùng một file không tạo bản trùng.
 

@@ -139,14 +139,6 @@ export interface StaffImportResult {
   totalErrors: number;
 }
 
-export interface GuardianImportResult {
-  accepted: boolean;
-  created: number;
-  skipped: SkippedRow[];
-  errors: ImportError[];
-  totalErrors: number;
-}
-
 export interface StudentImportWarning {
   row: number;
   fullName: string;
