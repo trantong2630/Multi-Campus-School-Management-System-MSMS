@@ -101,7 +101,8 @@ public class AiChatTests
         Assert.Contains("Trần Thị Lan", answer.Text);
         Assert.Contains("HS#101", answer.Text);
         Assert.DoesNotContain("Lê Văn Minh", answer.Text);
-        Assert.Equal("HS#100 và HS#101 vắng nhiều nhất.", answer.HistoryText);
+        Assert.StartsWith("Phạm vi:", answer.HistoryText);
+        Assert.EndsWith("HS#100 và HS#101 vắng nhiều nhất.", answer.HistoryText);
         Assert.Contains("Học sinh vắng", answer.Steps);
     }
 
@@ -247,6 +248,81 @@ public class AiChatTests
         var rows = ai.ToolResults(1)[0]["rows"]!.AsArray();
         Assert.DoesNotContain(rows, r => (string?)r!["code"] == "HS#104");
         Assert.Equal("6B", (string?)rows.Single(r => (string?)r!["code"] == "HS#103")!["class"]);
+    }
+
+    [Fact]
+    public async Task AttendanceSummary_RateIsOverAllExpectedRecords_AndUnmarkedIsShownSeparately()
+    {
+        // Lớp 1 có hai em (100 vắng, 105 có mặt) ở tiết hôm qua đã điểm danh; tiết kia (hai ngày trước) đã diễn ra nhưng chưa điểm danh.
+        using var f = Seed();
+        f.AddPerson(105, "Student", "Phạm Văn Bình");
+        f.Db.Enrollment.Add(new Enrollment { StudentId = 105, ClassId = 1, StartDate = f.Clock.Today.AddDays(-30) });
+        f.Db.SaveChanges();
+        var marked = f.Db.TeachingSession.Single(s => s.ClassId == 1);
+        marked.AttendanceRecord.Add(new AttendanceRecord { StudentId = 105, Status = "Present", RecordedByPersonId = 5, RecordedAt = f.Clock.Now });
+        f.AddLesson(5, 1, days: -2);
+        f.AddLesson(5, 1, days: -3, status: "Cancelled");   // tiết hủy không tính vào tổng lượt
+        f.AddLesson(5, 1, days: 2);                          // tiết chưa diễn ra không tính vào tổng lượt
+        f.Db.SaveChanges();
+
+        var ai = new ScriptedAi(Tool("attendance_summary", """{"campus_ids":[1]}"""), Say("Xong."));
+        await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Chuyên cần phân hiệu 1?", null));
+
+        var row = Assert.Single(ai.ToolResults(1)[0]["rows"]!.AsArray())!;
+        Assert.Equal(4, (int?)row["total"]);          // 2 em x 2 tiết đã diễn ra
+        Assert.Equal(2, (int?)row["marked"]);
+        Assert.Equal(2, (int?)row["not_marked"]);
+        Assert.Equal(1, (int?)row["present"]);
+        Assert.Equal(1, (int?)row["absent_unexcused"]);
+        Assert.Equal(25.0, (double?)row["rate"]);     // 1 có mặt / 4 lượt cần điểm danh
+    }
+
+    [Fact]
+    public async Task StudentProfile_AttendanceIsOverAllExpectedRecords_NotOnlyMarkedOnes()
+    {
+        // Em 105 học lớp 1 có mặt ở tiết hôm qua; tiết hai ngày trước đã diễn ra nhưng chưa điểm danh: 1 có mặt trên 2 lượt cần điểm danh.
+        using var f = Seed();
+        f.AddPerson(105, "Student", "Phạm Văn Bình");
+        f.Db.Enrollment.Add(new Enrollment { StudentId = 105, ClassId = 1, StartDate = f.Clock.Today.AddDays(-30) });
+        f.Db.SaveChanges();
+        f.Db.TeachingSession.Single(x => x.ClassId == 1).AttendanceRecord
+            .Add(new AttendanceRecord { StudentId = 105, Status = "Present", RecordedByPersonId = 5, RecordedAt = f.Clock.Now });
+        f.AddLesson(5, 1, days: -2);
+        f.Db.SaveChanges();
+
+        var ai = new ScriptedAi(Tool("student_profile", """{"student":"HS#105"}"""), Say("Xong."));
+        await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tình hình em HS#105", null));
+
+        var attendance = ai.ToolResults(1)[0]["attendance"]!;
+        Assert.Equal(2, (int?)attendance["total"]);
+        Assert.Equal(1, (int?)attendance["marked"]);
+        Assert.Equal(1, (int?)attendance["not_marked"]);
+        Assert.Equal(50.0, (double?)attendance["rate"]);
+    }
+
+    [Fact]
+    public async Task ScopeLine_IsWrittenByBackendFromTheRealQuery_NotByTheAi()
+    {
+        using var f = Seed();
+        var ai = new ScriptedAi(Tool("attendance_summary", """{"period":"this_week"}"""),
+            Say("Phạm vi: Một phạm vi AI tự bịa · 1 năm\n\nChuyên cần cao."));
+        var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Chuyên cần tuần này?", null));
+
+        var first = answer.Text.Split('\n')[0];
+        Assert.StartsWith("Phạm vi: Toàn trường · Tuần này (", first);   // kỳ và phạm vi thật của truy vấn
+        Assert.DoesNotContain("tự bịa", answer.Text);
+        Assert.EndsWith("Chuyên cần cao.", answer.Text);
+        Assert.Single(answer.Text.Split('\n'), l => l.StartsWith("Phạm vi:"));
+    }
+
+    [Fact]
+    public async Task ClarifyingQuestion_HasNoScopeLine()
+    {
+        using var f = Seed();
+        var ai = new ScriptedAi(Say("Thầy cô muốn xem chuyên cần hay bài tập rèn luyện?"));
+        var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tình hình thế nào?", null));
+
+        Assert.Equal("Thầy cô muốn xem chuyên cần hay bài tập rèn luyện?", answer.Text);
     }
 
     [Fact]

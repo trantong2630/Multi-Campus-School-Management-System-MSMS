@@ -288,16 +288,16 @@ public class DashboardScopeTests
         f.Db.SaveChanges();
 
         var d = await Leadership(f, AccountTypes.Principal, 2).GetAsync(1);
-        Assert.Equal(33.3, d.Attendance.Value);
-        Assert.Equal(33.3, d.Unexcused.Value);       // 1 trên 3 lượt; vắng có phép không tính vào vắng không phép
+        Assert.Equal(16.7, d.Attendance.Value);      // 1 có mặt trên 6 lượt cần điểm danh (2 tiết đã qua x 3 học sinh); tiết chưa điểm danh nằm trong tổng
+        Assert.Equal(16.7, d.Unexcused.Value);       // 1 trên 6 lượt; vắng có phép không tính vào vắng không phép
         Assert.Equal(8, d.Attendance.Weeks.Count);
         Assert.Equal(1, d.Alerts.UnmarkedSessions);
         var row = Assert.Single(d.Classes);
         Assert.Equal(1, row.ClassId);
-        Assert.Equal(33.3, row.Rate);
+        Assert.Equal(16.7, row.Rate);
         Assert.Equal(3, row.StudentCount);
-        Assert.Equal(33.3, row.UnexcusedRate);
-        Assert.Equal((1, 0, 1, 1), (d.Mix.Present, d.Mix.Late, d.Mix.AbsentExcused, d.Mix.AbsentUnexcused));
+        Assert.Equal(16.7, row.UnexcusedRate);
+        Assert.Equal((1, 0, 1, 1, 3), (d.Mix.Present, d.Mix.Late, d.Mix.AbsentExcused, d.Mix.AbsentUnexcused, d.Mix.NotMarked));   // 3 lượt của tiết chưa điểm danh
         Assert.Single(d.Grades);
         Assert.Equal(6, d.Weekdays.Count);
     }

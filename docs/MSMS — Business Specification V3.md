@@ -296,8 +296,8 @@ Giáo viên không giữ trách nhiệm nào không có Bảng điều khiển; 
 
 | Chỉ số | Cách tính |
 | --- | --- |
-| Chuyên cần | (Có mặt + Muộn) trên số lượt đã điểm danh của các tiết Đã xếp lịch; vắng tách có phép và không phép theo BR-18 (cùng quy tắc với màn Điểm danh, spec 6.2). Tiết chưa có bản ghi nào không làm giảm tỷ lệ mà được đếm riêng là **tiết chưa điểm danh** |
-| Vắng không phép | Lượt vắng không phép trên số lượt đã điểm danh |
+| Chuyên cần | (Có mặt + Muộn) trên **tổng lượt cần điểm danh**: 1 lượt là 1 học sinh ở 1 tiết Đã xếp lịch đã diễn ra, học sinh đang học ở lớp vào ngày của tiết; không tính tiết hủy, tiết Chờ xử lý và tiết chưa diễn ra. Lượt chưa điểm danh nằm trong tổng nên làm giảm tỷ lệ và được đếm riêng là **chưa điểm danh**, tách khỏi vắng; vắng tách có phép và không phép theo BR-18 (cùng quy tắc với màn Điểm danh, spec 6.2). Cơ cấu điểm danh gồm năm phần: có mặt, muộn, vắng có phép, vắng không phép, chưa điểm danh. MSMS AI tính cùng cách và luôn nêu kèm số lượt chưa điểm danh. Hồ sơ học sinh không có phần chuyên cần |
+| Vắng không phép | Lượt vắng không phép trên tổng lượt cần điểm danh |
 | Học sinh vắng liên tiếp | Vắng **mọi tiết** đã điểm danh trong ngày, từ 3 ngày học liên tiếp trở lên tính tới hôm qua (có phép hay không đều tính; ngày học là ngày lớp có điểm danh) |
 | Tiết bị ảnh hưởng | Tiết của giáo viên vắng (đã dạy thay, đã hủy hoặc còn Chờ xử lý) cộng tiết đã hủy vì lý do khác; không tính tiết hủy rơi vào ngày nghỉ của trường hoặc của phân hiệu (lịch nghỉ có kế hoạch, và số không được phụ thuộc việc ngày nghỉ khai trước hay sau khi phát hành) |
 | Tiết chưa có người dạy | Tiết Chờ xử lý chưa diễn ra |

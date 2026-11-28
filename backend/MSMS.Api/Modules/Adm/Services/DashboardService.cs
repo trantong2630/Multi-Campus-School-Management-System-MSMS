@@ -46,7 +46,7 @@ public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeRe
         var classCampus = classes.ToDictionary(c => c.ClassId, c => c.CampusId);
         var classGrade = classes.ToDictionary(c => c.ClassId, c => c.GradeLevel);
 
-        var days = await AttendanceSupport.DaysAsync(db, classIds, DashboardSupport.ReadFrom(today), today);
+        var days = await AttendanceSupport.DaysAsync(db, classIds, DashboardSupport.ReadFrom(today), today, clock.Now);
         var recent = days.Where(d => d.Date >= current).ToList();
         var streaks = await AttendanceSupport.StreaksAsync(db, classIds, today);
         var unmarked = await AttendanceSupport.UnmarkedByClassAsync(db, classIds, current, today);

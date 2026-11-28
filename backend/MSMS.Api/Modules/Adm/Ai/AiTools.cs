@@ -78,13 +78,14 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
         async Task<Dictionary<string, (Group Group, JsonObject Row)>> Measure(AiPeriod p)
         {
             var (tallies, absences) = await AttendanceAsync(byId.Keys.ToList(), p);
+            var expected = await ExpectedAsync(byId.Keys.ToList(), p);
             var groups = new Dictionary<string, (Group, List<Tally>, List<Absence>)>();
             (Group, List<Tally>, List<Absence>) Slot(Group g) =>
                 groups.TryGetValue(g.Key, out var s) ? s : groups[g.Key] = (g, [], []);
             // Nhóm theo phân hiệu, khối, lớp: hiện cả nhóm có học sinh mà chưa có điểm danh.
             if (groupBy is "campus" or "grade" or "class")
                 foreach (var c in classes.Where(c => c.Students > 0)) Slot(keyOf(c.Id, p.From, 0, ""));
-            foreach (var t in tallies) Slot(keyOf(t.ClassId, t.Date, t.PeriodNo, t.SessionOfDay)).Item2.Add(t);
+            foreach (var t in tallies.Concat(expected)) Slot(keyOf(t.ClassId, t.Date, t.PeriodNo, t.SessionOfDay)).Item2.Add(t);
             foreach (var a in absences) Slot(keyOf(a.ClassId, a.Date, a.PeriodNo, a.SessionOfDay)).Item3.Add(a);
             return groups.ToDictionary(g => g.Key, g =>
             {
@@ -115,7 +116,8 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
             : Sort(rows, r => (double?)r.Row["rate"], AiArgs.Str(args, "sort"));
         var result = Result(f, period, groupBy, previous is not null ? period.Previous : null);
         AddRows(result, ordered.Select(r => r.Row), AiArgs.Int(args, "limit") ?? 30);
-        result["definition"] = "rate = (có mặt + muộn) / lượt đã điểm danh; absent_excused có đơn nghỉ được duyệt; students_absent = số học sinh có ít nhất một lượt vắng.";
+        result["definition"] = "rate (chuyên cần) = (có mặt + muộn) / total. total = số lượt cần điểm danh = học sinh đang học ở lớp x các tiết đã diễn ra trong kỳ (không tính tiết hủy, tiết chờ xử lý, tiết chưa diễn ra); 1 lượt = 1 học sinh ở 1 tiết. "
+            + "marked = lượt đã điểm danh; not_marked = lượt chưa điểm danh (total - marked), khác với vắng; absent_excused có đơn nghỉ được duyệt; students_absent = số học sinh có ít nhất một lượt vắng.";
         return result;
     }
 
@@ -137,11 +139,12 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
         int present = Of(AttendanceStatuses.Present), late = Of(AttendanceStatuses.Late), absent = Of(AttendanceStatuses.Absent);
         var excused = absences.Count(a => a.Excused);
         var marked = present + late + absent;
+        var total = Math.Max(Of(ExpectedStatus), marked);
         return new JsonObject
         {
-            ["rate"] = DashboardSupport.Percent(present + late, marked),
-            ["unexcused_rate"] = DashboardSupport.Percent(absent - excused, marked),
-            ["marked"] = marked, ["present"] = present, ["late"] = late,
+            ["rate"] = DashboardSupport.Percent(present + late, total),
+            ["unexcused_rate"] = DashboardSupport.Percent(absent - excused, total),
+            ["total"] = total, ["marked"] = marked, ["not_marked"] = total - marked, ["present"] = present, ["late"] = late,
             ["absent_excused"] = excused, ["absent_unexcused"] = absent - excused,
             ["students_absent"] = absences.Select(a => a.StudentId).Distinct().Count(),
         };
@@ -171,17 +174,80 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
             AttendanceRules.IsExcused(a.StudentId, a.SessionDate, a.SessionOfDay, a.PeriodNo, leaves))).ToList());
     }
 
-    /// <summary>Số lượt đã điểm danh và số lượt có mặt (kể cả muộn) của từng học sinh.</summary>
-    private async Task<Dictionary<int, (int Marked, int Attended)>> StudentAttendanceAsync(List<int> classIds, AiPeriod p)
+    private const string ExpectedStatus = "Expected";
+
+    /// <summary>
+    /// Số lượt cần điểm danh theo lớp, ngày, tiết: học sinh đang học ở lớp vào ngày của tiết, của các tiết Đã xếp lịch đã kết thúc trong kỳ.
+    /// Trả về dạng <see cref="Tally"/> với trạng thái <see cref="ExpectedStatus"/> để gom nhóm cùng cách với số đã điểm danh.
+    /// </summary>
+    private async Task<List<Tally>> ExpectedAsync(List<int> classIds, AiPeriod p, int? studentId = null)
+    {
+        var sessions = await ExpectedSessionsAsync(classIds, p);
+        if (sessions.Count == 0) return [];
+        var rosters = (await EnrollmentSpansAsync(classIds, p, studentId)).ToLookup(e => e.ClassId);
+        return sessions
+            .Select(s => new Tally(s.ClassId, s.SessionDate, s.PeriodNo, s.SessionOfDay, ExpectedStatus,
+                rosters[s.ClassId].Count(e => e.StartDate <= s.SessionDate && e.End >= s.SessionDate)))
+            .Where(t => t.Count > 0).ToList();
+    }
+
+    private sealed record ExpectedSession(int ClassId, DateOnly SessionDate, int PeriodNo, string SessionOfDay);
+
+    private sealed record EnrollmentSpan(int StudentId, int ClassId, DateOnly StartDate, DateOnly End);
+
+    /// <summary>Tiết Đã xếp lịch trong kỳ đã kết thúc, hoặc đã có điểm danh (tiết đang diễn ra mà giáo viên đã điểm danh sớm).</summary>
+    private async Task<List<ExpectedSession>> ExpectedSessionsAsync(List<int> classIds, AiPeriod p)
     {
         if (classIds.Count == 0) return [];
-        return (await db.AttendanceRecord.AsNoTracking()
+        var today = scope.Today;
+        var time = TimeOnly.FromDateTime(scope.Now);
+        return (await db.TeachingSession.AsNoTracking()
+                .Where(s => classIds.Contains(s.ClassId) && s.Status == AttendanceRules.SessionScheduled
+                    && s.SessionDate >= p.From && s.SessionDate <= p.To
+                    && (s.SessionDate < today || (s.SessionDate == today && s.PeriodSlot.EndTime <= time) || s.AttendanceRecord.Any()))
+                .Select(s => new { s.ClassId, s.SessionDate, s.PeriodSlot.PeriodNo, s.PeriodSlot.SessionOfDay }).ToListAsync())
+            .Select(s => new ExpectedSession(s.ClassId, s.SessionDate, s.PeriodNo, s.SessionOfDay)).ToList();
+    }
+
+    private async Task<List<EnrollmentSpan>> EnrollmentSpansAsync(List<int> classIds, AiPeriod p, int? studentId)
+    {
+        var query = db.Enrollment.AsNoTracking()
+            .Where(e => classIds.Contains(e.ClassId) && e.StartDate <= p.To && (e.EndDate ?? e.Class.AcademicYear.EndDate) >= p.From);
+        if (studentId is not null) query = query.Where(e => e.StudentId == studentId);
+        return (await query.Select(e => new { e.StudentId, e.ClassId, e.StartDate, End = e.EndDate ?? e.Class.AcademicYear.EndDate }).ToListAsync())
+            .Select(e => new EnrollmentSpan(e.StudentId, e.ClassId, e.StartDate, e.End)).ToList();
+    }
+
+    /// <summary>Số lượt cần điểm danh của từng học sinh: số tiết đã diễn ra của lớp em ở những ngày em còn ghi danh trong lớp.</summary>
+    private async Task<Dictionary<int, int>> StudentExpectedAsync(List<int> classIds, AiPeriod p)
+    {
+        var sessions = await ExpectedSessionsAsync(classIds, p);
+        if (sessions.Count == 0) return [];
+        var byClass = sessions.GroupBy(s => s.ClassId)
+            .ToDictionary(g => g.Key, g => g.GroupBy(s => s.SessionDate).Select(d => (Date: d.Key, Count: d.Count())).ToList());
+        return (await EnrollmentSpansAsync(classIds, p, null))
+            .GroupBy(e => e.StudentId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => byClass.TryGetValue(e.ClassId, out var days)
+                ? days.Where(d => d.Date >= e.StartDate && d.Date <= e.End).Sum(d => d.Count) : 0));
+    }
+
+    /// <summary>Số lượt đã điểm danh, số lượt có mặt (kể cả muộn) và số lượt cần điểm danh của từng học sinh.</summary>
+    private async Task<Dictionary<int, (int Marked, int Attended, int Expected)>> StudentAttendanceAsync(List<int> classIds, AiPeriod p)
+    {
+        if (classIds.Count == 0) return [];
+        var marked = (await db.AttendanceRecord.AsNoTracking()
                 .Where(r => classIds.Contains(r.Session.ClassId) && r.Session.Status == AttendanceRules.SessionScheduled
                     && r.Session.SessionDate >= p.From && r.Session.SessionDate <= p.To)
                 .GroupBy(r => r.StudentId)
                 .Select(g => new { g.Key, Marked = g.Count(), Attended = g.Count(r => r.Status != AttendanceStatuses.Absent) })
                 .ToListAsync())
             .ToDictionary(x => x.Key, x => (x.Marked, x.Attended));
+        var expected = await StudentExpectedAsync(classIds, p);
+        return marked.Keys.Union(expected.Keys).ToDictionary(id => id, id =>
+        {
+            var m = marked.GetValueOrDefault(id);
+            return (m.Marked, m.Attended, Math.Max(expected.GetValueOrDefault(id), m.Marked));
+        });
     }
 
     private async Task<JsonObject> AbsentStudentsAsync(JsonElement args)
@@ -219,7 +285,7 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
             return new
             {
                 StudentId = g.Key, Sessions = g.Count(), Excused = g.Count(a => a.Excused),
-                Days = g.Select(a => a.Date).Distinct().Count(), Rate = DashboardSupport.Percent(m.Attended, m.Marked),
+                Days = g.Select(a => a.Date).Distinct().Count(), Rate = DashboardSupport.Percent(m.Attended, m.Expected),
             };
         }).Where(s => kind != "unexcused" || s.Sessions > s.Excused).ToList();
         Func<int, int, double> key = kind == "unexcused" ? (sessions, excused) => sessions - excused : (sessions, _) => sessions;
@@ -227,7 +293,7 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
             .ThenByDescending(s => kind == "unexcused" ? s.Sessions : s.Sessions - s.Excused).ThenBy(s => s.StudentId).ToList();
         var res = Result(f, period, "student", null);
         res["kind"] = kind;
-        res["definition"] = "days_with_absence = số ngày có ít nhất một tiết vắng (em có thể vẫn học các tiết còn lại trong ngày, không phải nghỉ cả ngày); absent_sessions = số tiết vắng.";
+        res["definition"] = "days_with_absence = số ngày có ít nhất một tiết vắng (em có thể vẫn học các tiết còn lại trong ngày, không phải nghỉ cả ngày); absent_sessions = số tiết vắng; attendance_rate = (có mặt + muộn) / tổng lượt cần điểm danh của em (các tiết đã diễn ra ở lớp em đang ghi danh), tiết chưa điểm danh cũng nằm trong tổng.";
         res["total_students"] = perStudent.Count;
         AddRows(res, picked.Select(s => StudentRow(s.StudentId, classOf[current[s.StudentId]], new JsonObject
         {
@@ -420,7 +486,7 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
             var sub = submitted.GetValueOrDefault(id);
             var att = attendance.GetValueOrDefault(id);
             return new StudentStats(id, byId[g.First().ClassId], assigned.GetValueOrDefault(id), sub.Count,
-                sub.Avg is null ? null : Math.Round((double)sub.Avg.Value, 2), att.Marked, DashboardSupport.Percent(att.Attended, att.Marked));
+                sub.Avg is null ? null : Math.Round((double)sub.Avg.Value, 2), att.Marked, DashboardSupport.Percent(att.Attended, att.Expected));
         }).ToList();
     }
 
@@ -459,7 +525,7 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
         result["students_in_scope"] = stats.Count;
         result["eligible_students"] = eligible.Count;
         result["rule"] = $"Điểm trung bình chỉ xếp học sinh đã nộp từ {MinSubmissions} bài; tỷ lệ nộp chỉ xếp học sinh được giao từ {MinSubmissions} bài; chỉ tính bài đã hết hạn trong kỳ; "
-            + $"chuyên cần chỉ xếp học sinh được điểm danh từ {minMarked} tiết. Cùng số thì cùng rank (đồng hạng); same_as_last_not_shown là số em cùng số với dòng cuối nhưng không hiện.";
+            + $"chuyên cần = (có mặt + muộn) / tổng lượt cần điểm danh của em, chỉ xếp học sinh được điểm danh từ {minMarked} tiết. Cùng số thì cùng rank (đồng hạng); same_as_last_not_shown là số em cùng số với dòng cuối nhưng không hiện.";
         var ranks = new List<int>();
         for (var i = 0; i < ordered.Count; i++) ranks.Add(i > 0 && value(ordered[i]) == value(ordered[i - 1]) ? ranks[i - 1] : i + 1);
         AddRows(result, ordered.Select((s, i) => StudentRow(s.StudentId, s.Class, new JsonObject
@@ -484,7 +550,9 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
 
         // Số của em lấy theo chính em ở mọi lớp trong phạm vi (em chuyển lớp giữa kỳ vẫn đủ phần ở lớp cũ); số của lớp để so là lớp hiện tại.
         var (mine, myAbsences) = await AttendanceAsync(scopeIds, period, studentId);
+        mine = [.. mine, .. await ExpectedAsync(scopeIds, period, studentId)];
         var (classTallies, classAbsences) = await AttendanceAsync([classId], period);
+        classTallies = [.. classTallies, .. await ExpectedAsync([classId], period)];
         var streak = (await AttendanceSupport.StreaksAsync(db, [classId], scope.Today)).TryGetValue(studentId, out var st) ? st.Days : 0;
 
         var hw = await ClosedAssignmentsAsync([classId], null, period);
@@ -802,7 +870,7 @@ internal sealed class AiTools(MsmsDbContext db, AiScope scope, SubjectResponsibi
     public static IReadOnlyList<AiTool> Declarations() =>
     [
         new("attendance_summary",
-            "Chuyên cần học sinh: tỷ lệ chuyên cần, cơ cấu có mặt/muộn/vắng có phép/vắng không phép, số học sinh có nghỉ. Dùng cho báo cáo số nghỉ, xu hướng theo tuần, so sánh lớp/khối/phân hiệu.",
+            "Chuyên cần học sinh: tỷ lệ chuyên cần trên tổng lượt cần điểm danh, cơ cấu có mặt/muộn/vắng có phép/vắng không phép/chưa điểm danh, số học sinh có nghỉ. Dùng cho báo cáo số nghỉ, xu hướng theo tuần, so sánh lớp/khối/phân hiệu.",
             Params(Filters(), PeriodParams(), CompareParam(),
                 ("group_by", Enum("Nhóm kết quả. none = một dòng tổng.", "none", "campus", "grade", "class", "week", "weekday", "period_slot")),
                 ("sort", Enum("Thứ tự khi nhóm theo phân hiệu/khối/lớp: worst_first (mặc định, thấp trước), best_first, name.", "worst_first", "best_first", "name")),

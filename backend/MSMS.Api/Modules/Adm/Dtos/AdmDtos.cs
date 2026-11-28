@@ -19,7 +19,7 @@ public sealed record AffectedSessionRow(
     string ClassName, string SubjectName, string? AbsentTeacher, string? Teacher, string Outcome);
 
 /// <summary>Cơ cấu lượt điểm danh trong 4 tuần: có mặt, muộn, vắng có phép, vắng không phép.</summary>
-public sealed record AttendanceMix(int Present, int Late, int AbsentExcused, int AbsentUnexcused);
+public sealed record AttendanceMix(int Present, int Late, int AbsentExcused, int AbsentUnexcused, int NotMarked);
 
 /// <summary>Một tuần của tiết bị ảnh hưởng: số giáo viên vắng có tiết bị ảnh hưởng, và số tiết theo kết quả xử lý.</summary>
 public sealed record AbsenceWeek(DateOnly WeekStart, int Teachers, int Substituted, int Cancelled, int Pending);

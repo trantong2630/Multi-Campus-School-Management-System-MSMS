@@ -26,7 +26,7 @@ internal static class AiCodes
 }
 
 /// <summary>Một khoảng ngày đã chốt (đầu và cuối đều tính).</summary>
-internal sealed record AiPeriod(DateOnly From, DateOnly To)
+internal sealed record AiPeriod(DateOnly From, DateOnly To, string? Name = null)
 {
     public int Days => To.DayNumber - From.DayNumber + 1;
     public DateTime FromTime => From.ToDateTime(TimeOnly.MinValue);
@@ -37,7 +37,10 @@ internal sealed record AiPeriod(DateOnly From, DateOnly To)
 
     public string Label => $"{From:dd/MM/yyyy}–{To:dd/MM/yyyy}";
 
-    public JsonObject ToJson() => new() { ["from"] = From.ToString("yyyy-MM-dd"), ["to"] = To.ToString("yyyy-MM-dd"), ["label"] = Label };
+    /// <summary>Tên kỳ kèm khoảng ngày thật, ví dụ "Học kỳ này (05/09/2026–29/11/2026)"; kỳ tự chọn chỉ có khoảng ngày.</summary>
+    public string Display => Name is null ? Label : $"{Name} ({Label})";
+
+    public JsonObject ToJson() => new() { ["from"] = From.ToString("yyyy-MM-dd"), ["to"] = To.ToString("yyyy-MM-dd"), ["label"] = Label, ["display"] = Display };
 }
 
 /// <summary>Bộ lọc chung của các tool. Danh sách rỗng là không lọc.</summary>
@@ -158,14 +161,14 @@ internal sealed class AiScope
         var month = new DateOnly(Today.Year, Today.Month, 1);
         AiPeriod period = key switch
         {
-            "today" => new(Today, Today),
-            "this_week" => new(week, Today),
-            "last_week" => new(week.AddDays(-7), week.AddDays(-1)),
-            "last_4_weeks" => new(Today.AddDays(-DashboardSupport.PeriodDays + 1), Today),
-            "this_month" => new(month, Today),
-            "last_month" => new(month.AddMonths(-1), month.AddDays(-1)),
-            "this_semester" => new(Term.SemesterStart ?? Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today),
-            "this_school_year" => new(Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today),
+            "today" => new(Today, Today, "Hôm nay"),
+            "this_week" => new(week, Today, "Tuần này"),
+            "last_week" => new(week.AddDays(-7), week.AddDays(-1), "Tuần trước"),
+            "last_4_weeks" => new(Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "4 tuần qua"),
+            "this_month" => new(month, Today, "Tháng này"),
+            "last_month" => new(month.AddMonths(-1), month.AddDays(-1), "Tháng trước"),
+            "this_semester" => new(Term.SemesterStart ?? Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "Học kỳ này"),
+            "this_school_year" => new(Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "Năm học này"),
             "custom" => Custom(args),
             _ => throw ApiException.BadRequest($"Kỳ \"{key}\" không hợp lệ."),
         };
