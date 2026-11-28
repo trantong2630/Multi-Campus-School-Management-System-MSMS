@@ -84,6 +84,29 @@ public static class ExcelHelpers
         ws.Row(row).Height = height;
     }
 
+    /// <summary>
+    /// Nâng chiều cao hàng ghi chú gộp ô cho đủ chứa hết chữ. Excel không tự co giãn hàng của ô gộp nên chữ dài bị cắt.
+    /// Gọi SAU khi đã đặt độ rộng các cột; chỉ làm cao thêm, không bao giờ thấp hơn chiều cao đã đặt.
+    /// </summary>
+    public static void FitNote(this IXLWorksheet ws, int row, int lastColumn)
+    {
+        var text = ws.Cell(row, 1).GetString();
+        double width = 0;
+        for (var c = 1; c <= lastColumn; c++) width += ws.Column(c).Width;
+        var lines = NoteLines(text, width);
+        ws.Row(row).Height = Math.Max(ws.Row(row).Height, lines * NoteLineHeight + NoteLinePadding);
+    }
+
+    private const double NoteLineHeight = 14;
+    private const double NoteLinePadding = 10;
+
+    /// <summary>Số dòng chữ cỡ 10 cần để chứa <paramref name="text"/> trong dải rộng <paramref name="width"/> (đơn vị độ rộng cột Excel), dư một chút vì xuống dòng ở giữa từ làm thừa chỗ.</summary>
+    public static int NoteLines(string text, double width)
+    {
+        var charsPerLine = Math.Max(10, width * 1.1);
+        return Math.Max(1, (int)Math.Ceiling(text.Length * 1.08 / charsPerLine));
+    }
+
     /// <summary>Hàng tiêu đề cột: nền xanh, chữ trắng đậm, viền dưới đậm.</summary>
     public static void StyleHeaderRow(this IXLWorksheet ws, int row, int lastColumn, double height)
     {

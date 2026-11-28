@@ -60,6 +60,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
             ws.Column(i + 1).Width = ColumnWidths[i];
         }
         ws.StyleHeaderRow(HeaderRow, last, 26);
+        ws.FitNote(2, last);
 
         var input = ws.Range(HeaderRow + 1, 1, HeaderRow + InputRows, last);
         input.Style.Font.FontSize = 10;

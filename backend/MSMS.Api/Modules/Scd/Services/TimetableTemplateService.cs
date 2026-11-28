@@ -150,6 +150,7 @@ public sealed class TimetableTemplateService(MsmsDbContext db, ScopeResolver sco
         ws.Column(2).Width = 9;
         ws.Column(3).Width = 7;
         ws.Columns(TimetableLayout.FirstClassColumn, lastClassColumn).Width = 15;
+        ws.FitNote(5, wide);
         ws.SheetView.Freeze(TimetableLayout.HeaderRow, 3);
 
         var fileName = $"MSMS_TKB_{TextNormalizer.RemoveDiacritics(campus.Name).Replace(' ', '_')}_HK{semester.SemesterNo}.xlsx";
