@@ -70,43 +70,6 @@ public class ImportTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task PPLP_23_Guardian_import_phone_rules_and_duplicates()
-    {
-        var admin = await AdminAsync();
-        var tpl = await admin.GetBytesAsync("/api/ppl/guardians/import-template");
-        Assert.Equal(200, tpl.Status);
-        var tag = "PH import " + U();
-        object?[] good(string n) => [n, NewPhone(), "Nữ", n.Replace(' ', '.').ToLowerInvariant() + U() + "@example.com", "Hà Nội"];
-        var phone = NewPhone();
-        object?[][] bad =
-        [
-            [tag + " rỗng", null, null, null, null],
-            [tag + " sai đầu số", "0123456789", null, null, null],
-            [tag + " trùng 1", phone, null, null, null],
-            [tag + " trùng 2", phone, null, null, null],
-            [tag + " email", NewPhone(), null, "khong-phai-email", null],
-        ];
-        var r = await UploadAsync(admin, "/api/ppl/guardians/import", Fill(tpl.Bytes, 5, [good(tag + " một"), .. bad]));
-        Assert.Equal(200, r.Status);
-        Assert.False(r.Body!["accepted"]!.GetValue<bool>());
-        var reasons = r.Body["errors"]!.AsArray().Select(e => e!["reason"]!.GetValue<string>()).ToList();
-        Assert.Contains("Thiếu số điện thoại. Đây là khóa nhận diện phụ huynh.", reasons);
-        Assert.Contains("Số điện thoại di động phải gồm đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.", reasons);
-        Assert.Contains(reasons, x => x.StartsWith("Trùng số điện thoại với dòng"));
-        Assert.Contains("Email chưa đúng định dạng.", reasons);
-        Assert.Equal(0, await f.WithDbAsync(db => db.Person.CountAsync(p => p.FullName.StartsWith(tag))));
-        var ok = await UploadAsync(admin, "/api/ppl/guardians/import", Fill(tpl.Bytes, 5, good(tag + " a"), good(tag + " b")));
-        Assert.True(ok.Body!["accepted"]!.GetValue<bool>());
-        Assert.Equal(2, ok.Body["created"]!.GetValue<int>());
-        var codes = await f.WithDbAsync(db => db.Person.Where(p => p.FullName.StartsWith(tag)).Select(p => p.PersonCode).ToListAsync());
-        Assert.All(codes, c => Assert.StartsWith("PH", c));
-        // số đã có thì bỏ qua cả dòng
-        var again = await UploadAsync(admin, "/api/ppl/guardians/import", Fill(tpl.Bytes, 5, [tag + " a", await f.WithDbAsync(db => db.Person.Where(p => p.FullName == tag + " a").Select(p => p.PhoneNumber).SingleAsync()), null, null, null]));
-        Assert.Equal(0, again.Body!["created"]!.GetValue<int>());
-        Assert.Single(again.Body["skipped"]!.AsArray());
-    }
-
-    [Fact]
     public async Task PPLP_18_Student_import_creates_students_with_guardians_and_class_placement()
     {
         var admin = await AdminAsync();

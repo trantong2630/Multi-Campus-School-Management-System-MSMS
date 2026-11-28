@@ -50,6 +50,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
             ws.Column(i + 1).Width = ColumnWidths[i];
         }
         ws.StyleHeaderRow(HeaderRow, last, 26);
+        ws.FitNote(2, last);
 
         // Vùng nhập 200 dòng: viền mảnh, ô cam là cột bắt buộc.
         var input = ws.Range(HeaderRow + 1, 1, HeaderRow + InputRows, last);

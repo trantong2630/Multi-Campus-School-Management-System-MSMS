@@ -45,11 +45,12 @@ export function TrendPanel({ title, meta, weekStarts, weekNo, values, name, base
 export function MixPanel({ mix }: { mix: AttendanceMix }) {
   return (
     <Panel title="Cơ cấu điểm danh" meta="4 tuần">
-      <SegmentBar unit="lượt" empty="Chưa có lượt điểm danh nào trong 4 tuần qua." segments={[
+      <SegmentBar unit="lượt cần điểm danh" empty="Chưa có tiết nào diễn ra trong 4 tuần qua." segments={[
         { key: 'p', label: 'Có mặt', value: mix.present, tone: 'good' },
         { key: 'l', label: 'Đi muộn', value: mix.late, tone: 'soft' },
         { key: 'e', label: 'Vắng có phép', value: mix.absentExcused, tone: 'warn' },
         { key: 'u', label: 'Vắng không phép', value: mix.absentUnexcused, tone: 'low' },
+        { key: 'n', label: 'Chưa điểm danh', value: mix.notMarked, tone: 'none' },
       ]} />
     </Panel>
   );

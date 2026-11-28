@@ -5,16 +5,15 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getErrorMessage } from '@/app/apiClient';
-import { dayText } from '@/features/att/attFormat';
 import { genderText } from '@/features/sch/components/rosterColumns';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PersonAvatar } from '@/shared/components/PersonAvatar';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { formatDate, sessionOfDayLabel } from '@/shared/lib/format';
+import { formatDate } from '@/shared/lib/format';
 import { enrollmentCloseReasonLabel } from '@/shared/lib/labels';
 import { pplApi } from '../api';
-import type { StudentAttendanceOverview, StudentDetail, StudentEnrollment, StudentGuardian } from '../types';
+import type { StudentDetail, StudentEnrollment, StudentGuardian } from '../types';
 import '../components/student-profile.css';
 
 const HOMEROOM_LIST = '/sch/homeroom-students';
@@ -83,78 +82,6 @@ function GuardianCard({ g }: { g: StudentGuardian | null }) {
         </div>
       ) : (
         <p className="sp-empty">Chưa có phụ huynh đại diện.</p>
-      )}
-    </section>
-  );
-}
-
-// Bốn nhãn cuối theo thứ tự Conventions §4.4; màu của thanh là màu nhấn, chữ và số luôn đi kèm nên không chỉ dựa vào màu.
-const SEGMENTS = [
-  { key: 'present', label: 'Có mặt', tone: 'present' },
-  { key: 'late', label: 'Muộn', tone: 'late' },
-  { key: 'excusedAbsent', label: 'Vắng có phép', tone: 'excused' },
-  { key: 'unexcusedAbsent', label: 'Vắng không phép', tone: 'unexcused' },
-] as const;
-
-function AttendanceCard({ a }: { a: StudentAttendanceOverview | null }) {
-  if (!a) {
-    return (
-      <section className="sp-card">
-        <h3 className="sp-card__title">Chuyên cần</h3>
-        <p className="sp-empty">Chưa có năm học hiện hành nên chưa có số liệu chuyên cần.</p>
-      </section>
-    );
-  }
-  const marked = SEGMENTS.reduce((n, s) => n + a.counts[s.key], 0);
-  return (
-    <section className="sp-card sp-att">
-      <header className="sp-card__head">
-        <h3 className="sp-card__title">Chuyên cần</h3>
-        <span className="sp-card__hint">Năm học {a.academicYearName} · tính đến {formatDate(a.to)}</span>
-      </header>
-      {a.rate === null ? (
-        <p className="sp-empty">Chưa có lượt điểm danh nào trong năm học này.</p>
-      ) : (
-        <>
-          <div className="sp-att__summary">
-            <div className="sp-att__rate">
-              <b className="tabular">{a.rate.toLocaleString('vi-VN')}%</b>
-              <span>có mặt trên {marked} lượt đã điểm danh</span>
-            </div>
-            <div className="sp-att__bar" aria-hidden>
-              {SEGMENTS.map((s) => a.counts[s.key] > 0 && (
-                <i key={s.key} className={`sp-att__seg sp-att__seg--${s.tone}`} style={{ flexGrow: a.counts[s.key] }} />
-              ))}
-            </div>
-            <ul className="sp-att__legend">
-              {SEGMENTS.map((s) => (
-                <li key={s.key}>
-                  <i className={`sp-att__dot sp-att__seg--${s.tone}`} aria-hidden />
-                  <span>{s.label}</span>
-                  <b className="tabular">{a.counts[s.key]}</b>
-                </li>
-              ))}
-            </ul>
-            {a.counts.notMarked > 0 && <p className="sp-att__unmarked">{a.counts.notMarked} tiết chưa điểm danh, không tính vào tỷ lệ.</p>}
-          </div>
-          <h4 className="sp-att__recent-title">Muộn và vắng gần đây</h4>
-          {a.recent.length === 0 ? (
-            <p className="sp-empty">Không có lần muộn hay vắng nào.</p>
-          ) : (
-            <ul className="sp-att__recent">
-              {a.recent.map((r) => (
-                <li key={r.sessionId}>
-                  <span className="sp-att__when tabular">{dayText(r.date)}</span>
-                  <span className="sp-att__slot">
-                    {sessionOfDayLabel(r.sessionOfDay)} · Tiết {r.periodNo} · {r.subjectName}
-                    {r.note && <span className="sp-att__note">{r.note}</span>}
-                  </span>
-                  <StatusBadge domain="attendance" value={r.label} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
       )}
     </section>
   );
@@ -257,7 +184,6 @@ export function StudentProfilePage() {
           <GuardianCard g={s.guardian} />
         </div>
         <div className="sp-col">
-          <AttendanceCard a={s.attendance} />
           <HistoryCard rows={s.enrollments} />
         </div>
       </div>

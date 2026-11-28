@@ -14,13 +14,13 @@ using MSMS.Api.Modules.Sch.Services;
 namespace MSMS.Api.Modules.Ppl.Services;
 
 /// <summary>PPL-02: danh bạ học sinh (4.3.12–4.3.15). Import chỉ tạo hồ sơ, sửa hồ sơ luôn làm ở đây (BR-10, BR-11).</summary>
-public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser user, ScopeResolver scope, EnrollmentService enrollments, AttendanceService attendance)
+public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser user, ScopeResolver scope, EnrollmentService enrollments)
 {
     public static readonly string[] Statuses = ["Studying", "Transferred", "Graduated"];
 
     /// <summary>
     /// 4.3.12: Hồ sơ học sinh, chỉ xem. SA và HT toàn trường, HP học sinh của phân hiệu phụ trách, chủ nhiệm học sinh của lớp mình.
-    /// Ngoài phạm vi thì báo không tìm thấy, không lộ là hồ sơ có tồn tại. Chuyên cần chỉ tính trong phạm vi người xem được xem (ma trận quyền, ATT).
+    /// Ngoài phạm vi thì báo không tìm thấy, không lộ là hồ sơ có tồn tại.
     /// </summary>
     public async Task<StudentDetailDto> GetDetailAsync(int id)
     {
@@ -47,13 +47,10 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             .Select(l => new StudentGuardianDto(l.ParentId, l.Parent.PersonCode, l.Parent.FullName, l.Relationship, l.Parent.PhoneNumber, l.Parent.Email))
             .FirstOrDefaultAsync();
 
-        var campusIds = user.AccountType == AccountTypes.VicePrincipal ? await scope.LedCampusIdsAsync() : null;
-        var classIds = user.AccountType == AccountTypes.Teacher ? await scope.HomeroomClassIdsAsync() : null;
-        var attendanceOverview = await attendance.StudentOverviewAsync(id, campusIds, classIds);
 
         return new StudentDetailDto(s.StudentId, s.PersonCode, s.FullName, s.DateOfBirth, s.NationalId, s.Gender, s.PhoneNumber, s.Address,
             s.Status, s.Note, s.AdmissionDate, s.LeftDate, current?.ClassId, current?.ClassName, current?.CampusName,
-            guardian, enrollmentRows, attendanceOverview);
+            guardian, enrollmentRows);
     }
 
     public async Task<PagedResult<StudentDto>> ListAsync(int? yearId, int? campusId, int? classId, string? status, string? search, int page, int pageSize)

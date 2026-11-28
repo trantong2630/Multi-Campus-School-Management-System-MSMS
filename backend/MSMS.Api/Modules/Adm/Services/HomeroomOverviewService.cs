@@ -51,7 +51,7 @@ public sealed class HomeroomOverviewService(MsmsDbContext db, CurrentUser user, 
         var gradeClassIds = await db.Class.AsNoTracking()
             .Where(c => c.IsActive && c.AcademicYearId == cls.AcademicYearId && c.GradeLevel == cls.GradeLevel)
             .Select(c => c.ClassId).ToListAsync();
-        var gradeDays = await AttendanceSupport.DaysAsync(db, gradeClassIds, DashboardSupport.ReadFrom(today), today);
+        var gradeDays = await AttendanceSupport.DaysAsync(db, gradeClassIds, DashboardSupport.ReadFrom(today), today, now);
         var days = gradeDays.Where(d => d.ClassId == id).ToList();
 
         var assignments = await OperationsSupport.AssignmentsAsync(db, [id], DashboardSupport.ReadFrom(today).ToDateTime(TimeOnly.MinValue));

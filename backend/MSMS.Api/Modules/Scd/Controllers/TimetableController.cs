@@ -35,7 +35,7 @@ public class TimetableController(
     public Task<VersionGridDto> VersionGrid(int id) => query.GetVersionGridAsync(id);
 
     [HttpGet("versions/{id:int}/preview"), Authorize(Policy = Policies.TimetableManager)]
-    public Task<PublishPreviewDto> Preview(int id) => publish.PreviewAsync(id);
+    public Task<PublishPreviewDto> Preview(int id, [FromQuery] DateOnly? effectiveDate) => publish.PreviewAsync(id, effectiveDate);
 
     [HttpPost("versions/{id:int}/publish"), Authorize(Policy = Policies.TimetableManager)]
     public Task<PublishResultDto> Publish(int id, PublishRequest request) => publish.PublishAsync(id, request);

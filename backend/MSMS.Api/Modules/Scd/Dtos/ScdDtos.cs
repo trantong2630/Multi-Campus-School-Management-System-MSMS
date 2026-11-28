@@ -44,7 +44,7 @@ public record PublishPreviewDto(
     IReadOnlyList<TeacherConflictDto> Conflicts, IReadOnlyList<string> BlockingIssues, IReadOnlyList<string> ClassesWithoutLessons,
     bool CanPublish);
 
-public record PublishRequest(bool ConfirmWarnings);
+public record PublishRequest(bool ConfirmWarnings, DateOnly? EffectiveDate = null);
 public record PublishResultDto(int VersionId, int DeletedCount, int CreatedCount, int NotifiedCount);
 
 // ---- Lịch dạy ----

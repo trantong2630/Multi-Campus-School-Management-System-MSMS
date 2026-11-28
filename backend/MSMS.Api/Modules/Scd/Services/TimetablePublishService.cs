@@ -14,8 +14,10 @@ namespace MSMS.Api.Modules.Scd.Services;
 
 /// <summary>
 /// SCD-01: xem trước, kiểm xung đột toàn trường và Phát hành (BR-13, BR-14).
-/// Phát hành chạy trong MỘT transaction, hai bước: xóa mọi tiết của các lớp có trong phiên bản, trong học kỳ, từ ngày mai
+/// Phát hành chạy trong MỘT transaction, hai bước: xóa mọi tiết của các lớp có trong phiên bản, trong học kỳ, từ ngày bắt đầu
 /// trở đi (ghi đè sạch, kể cả tiết chỉnh tay), rồi sinh lại từ phiên bản tới hết học kỳ, bỏ qua ngày nghỉ.
+/// Ngày bắt đầu mặc định là hôm nay (hoặc đầu học kỳ nếu học kỳ chưa bắt đầu), chọn được tới hết học kỳ, không chọn ngày đã qua.
+/// Bắt đầu từ hôm nay mà các lớp trong phiên bản đã có tiết hôm nay thì chặn, vì tiết hôm nay có thể đang diễn ra hoặc đã điểm danh.
 /// Lớp không có trong phiên bản không bị đụng tới. Tiết đã qua và tiết đã có điểm danh không bao giờ bị đụng tới.
 /// </summary>
 public sealed class TimetablePublishService(
@@ -41,9 +43,9 @@ public sealed class TimetablePublishService(
 
     // ---------------------------------------------------------------- Xem trước
     /// <summary>Xem trước không được lưu lại: lúc bấm Phát hành hệ thống tính lại, nên con số cuối mới là con số ghi vào phiên bản.</summary>
-    public async Task<PublishPreviewDto> PreviewAsync(int versionId)
+    public async Task<PublishPreviewDto> PreviewAsync(int versionId, DateOnly? effectiveDate = null)
     {
-        var plan = await BuildPlanAsync(versionId);
+        var plan = await BuildPlanAsync(versionId, effectiveDate);
         var deletable = DeletableSessions(plan.ClassIds, plan.From, plan.To);
 
         var deleteByClass = await deletable.GroupBy(s => s.Class.Name).Select(g => new { Name = g.Key, Count = g.Count() }).ToListAsync();
@@ -89,7 +91,7 @@ public sealed class TimetablePublishService(
     {
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        var plan = await BuildPlanAsync(versionId);
+        var plan = await BuildPlanAsync(versionId, request.EffectiveDate);
         if (plan.BlockingIssues.Count > 0)
             throw ApiException.BadRequest(string.Join(" ", plan.BlockingIssues));
         if (plan.Conflicts.Count > 0)
@@ -144,7 +146,7 @@ public sealed class TimetablePublishService(
         db.TeachingSession.Where(s => classIds.Contains(s.ClassId) && s.SessionDate >= from && s.SessionDate <= to
                                       && !s.AttendanceRecord.Any());
 
-    private async Task<Plan> BuildPlanAsync(int versionId)
+    private async Task<Plan> BuildPlanAsync(int versionId, DateOnly? effectiveDate = null)
     {
         var version = await db.TimetableVersion.AsNoTracking()
             .Include(v => v.Campus).Include(v => v.Semester).ThenInclude(s => s.AcademicYear)
@@ -156,9 +158,15 @@ public sealed class TimetablePublishService(
 
         var semester = version.Semester;
         var today = clock.Today;
-        var from = today.AddDays(1) > semester.StartDate ? today.AddDays(1) : semester.StartDate;
         var to = semester.EndDate;
-        if (from > to) throw ApiException.BadRequest($"{semester.Name} đã kết thúc, không còn ngày nào để sinh tiết.");
+        if (today > to) throw ApiException.BadRequest($"{semester.Name} đã kết thúc, không còn ngày nào để sinh tiết.");
+        if (effectiveDate is { } chosen)
+        {
+            if (chosen < today) throw ApiException.BadRequest("Ngày bắt đầu không được là ngày đã qua. Chọn từ hôm nay trở đi.");
+            if (chosen > to) throw ApiException.BadRequest($"Ngày bắt đầu phải nằm trong {semester.Name}, tối đa tới {to:dd/MM/yyyy}.");
+        }
+        var wanted = effectiveDate ?? today;
+        var from = wanted > semester.StartDate ? wanted : semester.StartDate;
 
         var entries = await db.TimetableEntry.AsNoTracking()
             .Include(e => e.Class).Include(e => e.PeriodSlot).Include(e => e.Subject)
@@ -190,6 +198,15 @@ public sealed class TimetablePublishService(
             .OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
         if (inactiveClasses.Count > 0)
             plan.BlockingIssues.Add($"Lớp {string.Join(", ", inactiveClasses)} đã ngừng hoạt động. Mở lại lớp ở Cơ cấu nhà trường, hoặc import lại file không có lớp này.");
+
+        // Bắt đầu từ hôm nay mà các lớp đã có tiết hôm nay: tiết đó có thể đang diễn ra hoặc đã điểm danh, sinh thêm sẽ trùng tiết.
+        if (from == today)
+        {
+            var todayCount = await db.TeachingSession.AsNoTracking()
+                .CountAsync(s => classIds.Contains(s.ClassId) && s.SessionDate == today && s.Status != "Cancelled");
+            if (todayCount > 0)
+                plan.BlockingIssues.Add($"Hôm nay đã có {todayCount} tiết của các lớp trong phiên bản này. Chọn ngày bắt đầu từ ngày mai ({today.AddDays(1):dd/MM/yyyy}) để không trùng tiết.");
+        }
 
         // Giáo viên có thể đã bị khóa hoặc ngừng hoạt động sau lúc import.
         foreach (var teacher in entries.Select(e => e.Teacher).DistinctBy(t => t.StaffId))

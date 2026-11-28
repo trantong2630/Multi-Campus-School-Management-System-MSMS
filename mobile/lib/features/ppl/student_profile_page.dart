@@ -44,8 +44,6 @@ class StudentProfilePage extends ConsumerWidget {
               ),
               const SectionTitle('Phụ huynh'),
               _GuardianCard(s.guardian),
-              const SectionTitle('Chuyên cần'),
-              _AttendanceBlock(s.attendance),
               const SectionTitle('Thông tin cá nhân'),
               _InfoCard(s),
               const SectionTitle('Lịch sử lớp'),
@@ -175,94 +173,6 @@ class _GuardianCard extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _AttendanceBlock extends StatelessWidget {
-  const _AttendanceBlock(this.a);
-  final StudentAttOverview? a;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = this.a;
-    if (a == null) return const EmptyState('Chưa có năm học hiện hành nên chưa có số liệu chuyên cần.', compact: true);
-    final c = a.counts;
-    final rate = a.rate;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: Row(
-            children: [
-              RatioRing(value: (rate ?? 0) / 100, size: 72, label: rate == null ? '—' : '${rate.round()}%'),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      rate == null ? 'Chưa có lượt điểm danh nào' : 'Có mặt ${c.present + c.late}/${c.marked} lượt',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text('Năm học ${a.yearName} · đến ${Fmt.date(a.to)}', style: const TextStyle(fontSize: 12.5, color: AppColor.text3)),
-                    if (c.notMarked > 0)
-                      Text('${c.notMarked} tiết chưa điểm danh, không tính', style: const TextStyle(fontSize: 12, color: AppColor.text3)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        TwoColumnGrid(
-          children: [
-            StatTile(value: '${c.present}', label: 'Có mặt', accent: Accent.green),
-            StatTile(value: '${c.late}', label: 'Muộn', accent: Accent.sky),
-            StatTile(value: '${c.excused}', label: 'Vắng có phép', accent: Accent.teal),
-            StatTile(value: '${c.unexcused}', label: 'Vắng không phép', accent: Accent.coral),
-          ],
-        ),
-        if (a.recent.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
-            child: Text(
-              'Muộn và vắng gần đây',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColor.text2),
-            ),
-          ),
-          for (final it in a.recent)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    SubjectBadge(it.subjectName, size: 38),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(it.subjectName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          Text(
-                            '${Fmt.weekday(it.date)} ${Fmt.shortDate(it.date)} · ${sessionOfDayLabel(it.sessionOfDay)} tiết ${it.periodNo}'
-                            '${it.note == null ? '' : ' · ${it.note}'}',
-                            maxLines: 2,
-                            style: const TextStyle(fontSize: 12.5, color: AppColor.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    StatusPill(StatusDomain.attendance, it.label, dense: true),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ],
     );
   }
 }

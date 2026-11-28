@@ -29,7 +29,7 @@ export interface AffectedSession {
 }
 
 /** Cơ cấu lượt điểm danh 4 tuần. */
-export interface AttendanceMix { present: number; late: number; absentExcused: number; absentUnexcused: number }
+export interface AttendanceMix { present: number; late: number; absentExcused: number; absentUnexcused: number; notMarked: number }
 /** Tiết bị ảnh hưởng của một tuần: số giáo viên vắng và số tiết theo kết quả. */
 export interface AbsenceWeek { weekStart: string; teachers: number; substituted: number; cancelled: number; pending: number }
 /** Tổng quan bài rèn luyện: mở trong 4 tuần, đang mở, hết hạn trong 7 ngày tới, đã hết hạn mà nộp dưới 50%. */
