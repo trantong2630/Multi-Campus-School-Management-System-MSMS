@@ -1,4 +1,3 @@
-import type { AttendanceCounts, StudentAttendanceItem } from '@/features/att/types';
 import type { ImportError, SkippedRow } from '@/shared/components/ImportErrorPanel';
 
 export interface Staff {
@@ -60,7 +59,6 @@ export interface StudentDetail {
   campusName: string | null;
   guardian: StudentGuardian | null;
   enrollments: StudentEnrollment[];
-  attendance: StudentAttendanceOverview | null;
 }
 
 export interface StudentGuardian {
@@ -83,16 +81,6 @@ export interface StudentEnrollment {
   endDate: string;
   reason: string | null;
   isCurrent: boolean;
-}
-
-/** Chuyên cần năm học hiện hành; rate null khi chưa có lượt điểm danh nào. */
-export interface StudentAttendanceOverview {
-  academicYearName: string;
-  from: string;
-  to: string;
-  rate: number | null;
-  counts: AttendanceCounts;
-  recent: StudentAttendanceItem[];
 }
 
 export interface Guardian {

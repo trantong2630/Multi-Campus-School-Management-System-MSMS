@@ -5,7 +5,7 @@ using MSMS.Api.Data.Entities;
 
 namespace MSMS.Tests.Modules.Ppl;
 
-/// <summary>Hồ sơ học sinh, chỉ xem (PPL-02, 4.3.12): phạm vi theo vai trò, lịch sử lớp, chuyên cần năm học hiện hành.</summary>
+/// <summary>Hồ sơ học sinh, chỉ xem (PPL-02, 4.3.12): phạm vi theo vai trò và lịch sử lớp.</summary>
 public class StudentDetailTests
 {
     private static readonly DateOnly YearStart = new(2026, 9, 5);
@@ -17,21 +17,6 @@ public class StudentDetailTests
     }
 
     /// <summary>Một tiết của lớp vào ngày cho trước, kèm bản ghi điểm danh của học sinh nếu có.</summary>
-    private static void AddSession(PplEnv e, long id, int classId, DateOnly date, int studentId, string? status, string sessionStatus = "Scheduled")
-    {
-        if (!e.Db.Subject.Any()) e.Db.Subject.Add(new Subject { SubjectId = 1, DepartmentId = PplEnv.Dept1, Name = "Toán", Abbreviation = "TO", IsActive = true });
-        e.Db.TeachingSession.Add(new TeachingSession
-        {
-            SessionId = id, ClassId = classId, SubjectId = 1, SessionDate = date, PeriodSlotId = 1, Status = sessionStatus, Source = "Timetable", CreatedAt = e.Clock.Now,
-        });
-        if (status is not null)
-            e.Db.AttendanceRecord.Add(new AttendanceRecord
-            {
-                AttendanceId = id, SessionId = id, StudentId = studentId, Status = status, RecordedByPersonId = PplEnv.Teacher, RecordedAt = e.Clock.Now,
-            });
-        e.Db.SaveChanges();
-    }
-
     [Fact(DisplayName = "PPL | Hồ sơ học sinh | School Admin | thấy đủ hồ sơ, phụ huynh đại diện và lớp hiện tại")]
     public async Task Admin_SeesProfile()
     {
@@ -128,59 +113,5 @@ public class StudentDetailTests
         t.Db.Enrollment.Add(new Enrollment { StudentId = PplEnv.StudentNoClass, ClassId = PplEnv.Class6A, StartDate = YearStart, EndDate = new(2026, 10, 1), Reason = EnrollmentCloseReasons.ClassTransfer, CreatedAt = t.Clock.Now });
         t.Db.SaveChanges();
         Assert.Single((await t.Students.GetDetailAsync(PplEnv.StudentNoClass)).Enrollments);
-    }
-
-    [Fact(DisplayName = "PPL | Hồ sơ học sinh | Chuyên cần | bốn nhãn theo BR-18, tỷ lệ bỏ qua tiết chưa điểm danh, tiết hủy và tiết sau hôm nay")]
-    public async Task Attendance_Overview()
-    {
-        using var e = new PplEnv();
-        var a = PplEnv.StudentA;
-        AddSession(e, 1, PplEnv.Class6A, new(2026, 10, 19), a, AttendanceStatuses.Present);
-        AddSession(e, 2, PplEnv.Class6A, new(2026, 10, 20), a, AttendanceStatuses.Late);
-        AddSession(e, 3, PplEnv.Class6A, new(2026, 10, 21), a, AttendanceStatuses.Absent);
-        AddSession(e, 4, PplEnv.Class6A, new(2026, 10, 22), a, AttendanceStatuses.Absent);
-        AddSession(e, 5, PplEnv.Class6A, new(2026, 10, 23), a, null);
-        AddSession(e, 6, PplEnv.Class6A, new(2026, 10, 26), a, AttendanceStatuses.Absent, sessionStatus: "Cancelled");
-        AddSession(e, 7, PplEnv.Class6A, new(2026, 10, 28), a, null);
-        e.Db.LeaveRequest.Add(new LeaveRequest
-        {
-            StudentId = a, ParentId = PplEnv.Parent1, ClassId = PplEnv.Class6A, FromDate = new(2026, 10, 22), ToDate = new(2026, 10, 22),
-            SessionOfDay = "AllDay", Status = AttendanceRules.LeaveApproved, CreatedAt = e.Clock.Now,
-        });
-        e.Db.SaveChanges();
-
-        var att = (await e.Students.GetDetailAsync(a)).Attendance!;
-        Assert.Equal("2026-2027", att.AcademicYearName);
-        Assert.Equal(PplEnv.Today, att.To);
-        Assert.Equal((1, 1, 1, 1, 1), (att.Counts.Present, att.Counts.Late, att.Counts.ExcusedAbsent, att.Counts.UnexcusedAbsent, att.Counts.NotMarked));
-        Assert.Equal(50.0, att.Rate);
-        Assert.Equal([AttendanceLabels.ExcusedAbsent, AttendanceLabels.UnexcusedAbsent, AttendanceLabels.Late], att.Recent.Select(r => r.Label));
-    }
-
-    [Fact(DisplayName = "PPL | Hồ sơ học sinh | Chuyên cần | chưa có lượt nào thì tỷ lệ để trống, không hiện 0%")]
-    public async Task Attendance_NoData()
-    {
-        using var e = new PplEnv();
-        var att = (await e.Students.GetDetailAsync(PplEnv.StudentA)).Attendance!;
-        Assert.Null(att.Rate);
-        Assert.Empty(att.Recent);
-    }
-
-    [Fact(DisplayName = "PPL | Hồ sơ học sinh | Chuyên cần | chủ nhiệm chỉ thấy tiết của lớp mình chủ nhiệm")]
-    public async Task Attendance_HomeroomScope()
-    {
-        using var e = new PplEnv(AccountTypes.Teacher, PplEnv.Teacher);
-        e.Seed("homeroom", PplEnv.Class6A, PplEnv.Teacher, YearStart);
-        var s = PplEnv.StudentNoClass;
-        e.Db.Enrollment.AddRange(
-            new Enrollment { StudentId = s, ClassId = PplEnv.Class6A, StartDate = YearStart, EndDate = new(2026, 10, 1), Reason = EnrollmentCloseReasons.ClassTransfer, CreatedAt = e.Clock.Now },
-            new Enrollment { StudentId = s, ClassId = PplEnv.Class9A, StartDate = new(2026, 10, 2), CreatedAt = e.Clock.Now });
-        e.Db.SaveChanges();
-        AddSession(e, 1, PplEnv.Class6A, new(2026, 9, 30), s, AttendanceStatuses.Absent);
-        AddSession(e, 2, PplEnv.Class9A, new(2026, 10, 20), s, AttendanceStatuses.Absent);
-
-        var att = (await e.Students.GetDetailAsync(s)).Attendance!;
-        Assert.Equal(1, att.Counts.UnexcusedAbsent);
-        Assert.Equal(new DateOnly(2026, 9, 30), Assert.Single(att.Recent).Date);
     }
 }

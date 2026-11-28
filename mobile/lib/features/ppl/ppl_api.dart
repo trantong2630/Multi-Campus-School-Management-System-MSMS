@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/json.dart';
-import '../att/att_api.dart';
 
 /// Hồ sơ một học sinh, chỉ xem (PPL-02, 4.3.12). Backend giới hạn chủ nhiệm ở học sinh lớp mình.
 class StudentProfile {
@@ -22,8 +21,7 @@ class StudentProfile {
       className = j.strOrNull('className'),
       campusName = j.strOrNull('campusName'),
       guardian = j.objOrNull('guardian') == null ? null : StudentGuardian.fromJson(j.obj('guardian')),
-      enrollments = j.list('enrollments', StudentEnrollment.fromJson),
-      attendance = j.objOrNull('attendance') == null ? null : StudentAttOverview.fromJson(j.obj('attendance'));
+      enrollments = j.list('enrollments', StudentEnrollment.fromJson);
 
   final int id;
   final String code;
@@ -41,7 +39,6 @@ class StudentProfile {
   final String? campusName;
   final StudentGuardian? guardian;
   final List<StudentEnrollment> enrollments;
-  final StudentAttOverview? attendance;
 
   bool get isStudying => status == 'Studying';
 }
@@ -78,22 +75,6 @@ class StudentEnrollment {
   final DateTime end;
   final String? reason;
   final bool isCurrent;
-}
-
-/// Chuyên cần năm học hiện hành; [rate] null khi chưa có lượt điểm danh nào.
-class StudentAttOverview {
-  StudentAttOverview.fromJson(Json j)
-    : yearName = j.str('academicYearName'),
-      to = DateTime.parse(j.str('to')),
-      rate = j.dbl('rate'),
-      counts = AttCounts.fromJson(j.obj('counts')),
-      recent = j.list('recent', StudentAttItem.fromJson);
-
-  final String yearName;
-  final DateTime to;
-  final double? rate;
-  final AttCounts counts;
-  final List<StudentAttItem> recent;
 }
 
 final studentProfileProvider = FutureProvider.autoDispose.family<StudentProfile, int>((ref, id) async {

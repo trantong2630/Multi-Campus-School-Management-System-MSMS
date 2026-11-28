@@ -77,8 +77,7 @@ public record StudentDetailDto(
     string Status, string? Note, DateOnly? AdmissionDate, DateOnly? LeftDate,
     int? ClassId, string? ClassName, string? CampusName,
     StudentGuardianDto? Guardian,
-    IReadOnlyList<StudentEnrollmentDto> Enrollments,
-    StudentAttendanceOverviewDto? Attendance);
+    IReadOnlyList<StudentEnrollmentDto> Enrollments);
 
 public record StudentGuardianDto(int ParentId, string PersonCode, string FullName, string? Relationship, string? PhoneNumber, string? Email);
 
