@@ -106,9 +106,9 @@ public class RolloverTests(ApiFactory f)
         var rows = ov.Body!.AsArray();
         var r6 = rows.Single(x => x!["sourceClassId"]!.GetValue<int>() == c6)!;
         var r9 = rows.Single(x => x!["sourceClassId"]!.GetValue<int>() == c9)!;
-        Assert.Equal("7A1", r6["suggestedName"]!.GetValue<string>());
-        Assert.Equal(7, r6["suggestedGrade"]!.GetValue<int>());
-        Assert.Null(r9["suggestedGrade"]);
+        Assert.Equal("6A1", r6["suggestedName"]!.GetValue<string>());
+        Assert.Equal(6, r6["suggestedGrade"]!.GetValue<int>());
+        Assert.Equal(9, r9["suggestedGrade"]!.GetValue<int>());
         // ENR-13: tạo lớp
         var create = await admin.PostAsync("/api/sch/rollover/classes", new { fromYearId = fromY, toYearId = toY, items = new[] { new { sourceClassId = c6, name = "7A1", gradeLevel = 7 } } });
         Assert.Equal(200, create.Status);

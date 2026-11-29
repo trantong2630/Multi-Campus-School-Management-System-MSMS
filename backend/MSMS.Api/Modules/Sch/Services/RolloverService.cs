@@ -44,8 +44,9 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock)
 
         return sources.Select(s =>
         {
-            var nextGrade = RolloverRules.NextGrade(s.GradeLevel);
-            var suggestedName = nextGrade is byte g ? RolloverRules.SuggestName(s.Name, s.GradeLevel, g) : s.Name;
+            // Lớp giữ nguyên tên và khối sang năm mới (6A1 năm cũ → 6A1 năm mới), không tự nâng khối, kể cả khối 9.
+            byte? nextGrade = s.GradeLevel;
+            var suggestedName = s.Name;
             var target = targets.FirstOrDefault(t => t.CopiedFromClassId == s.ClassId)
                          ?? (nextGrade is byte ng
                              ? targets.FirstOrDefault(t => t.CampusId == s.CampusId && t.GradeLevel == ng
