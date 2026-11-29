@@ -21,6 +21,9 @@ import { pplApi } from '../api';
 import { HandoverPopover, hasHandover } from '../components/HandoverPopover';
 import type { ResponsibilityHistoryRow, ResponsibilityKind, ResponsibilityRow } from '../types';
 
+/** Bỏ dấu và hoa thường để tìm "hung" ra "Hùng", "dang" ra "Đặng". */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+
 /** Giờ trong ngày, chỉ hiện khi sự kiện xảy ra đúng ngày đó (nhận ngay, mất quyền ngay). */
 const timeOn = (at: string | null | undefined, date: string | null | undefined) =>
   at && date && dayjs(at).isSame(dayjs(date), 'day') ? ` lúc ${dayjs(at).format('HH:mm')}` : '';
@@ -335,7 +338,8 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
             rules={[{ required: true, message: `Chọn cán bộ có tài khoản loại ${meta.accountLabel}.` }]}
           >
             <Select
-              showSearch optionFilterProp="label" placeholder="Chọn cán bộ"
+              showSearch placeholder="Chọn cán bộ"
+              filterOption={(input, option) => fold(String(option?.label ?? '')).includes(fold(input.trim()))}
               options={staff.data?.items.filter((s) => s.isActive && s.staffId !== target?.staffId)
                 .map((s) => ({
                   value: s.staffId,
