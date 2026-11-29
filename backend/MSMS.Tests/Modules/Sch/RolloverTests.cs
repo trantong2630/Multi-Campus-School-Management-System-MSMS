@@ -72,7 +72,7 @@ public class RolloverTests
 
     // ---- 4.2.35 Gợi ý ----
     [Fact]
-    public async Task Overview_SuggestsNameAndGradePlusOne_AndNothingForGrade9()
+    public async Task Overview_SuggestsSameNameAndGrade_AndNothingForGrade9()
     {
         var (_, svc) = Create();
 
@@ -80,9 +80,9 @@ public class RolloverTests
 
         Assert.Equal(["6A1", "7A1", "9A1", "6B1"], rows.Select(r => r.SourceName));   // theo phân hiệu rồi khối rồi tên
         var r6 = rows.Single(r => r.SourceName == "6A1");
-        Assert.Equal("7A1", r6.SuggestedName);
-        Assert.Equal((byte)7, r6.SuggestedGrade);
-        Assert.Null(rows.Single(r => r.SourceName == "9A1").SuggestedGrade);
+        Assert.Equal("6A1", r6.SuggestedName);
+        Assert.Equal((byte)6, r6.SuggestedGrade);
+        Assert.Equal((byte)9, rows.Single(r => r.SourceName == "9A1").SuggestedGrade);
         Assert.All(rows, r => Assert.Null(r.Target));
     }
 
@@ -109,22 +109,22 @@ public class RolloverTests
     {
         var (db, svc) = Create();
         await svc.CreateClassesAsync(new RolloverCreateRequest(Year1, Year2, [Item(C6A1, "7A1", 7)]));   // có liên kết lớp gốc
-        AddClass(db, 31, Campus1, Year2, "8A1", 8);                                                        // tạo tay, không liên kết
+        AddClass(db, 31, Campus1, Year2, "7A1", 7);                                                        // tạo tay, không liên kết
 
         var rows = await svc.OverviewAsync(Year1, Year2, null);
 
         Assert.Equal("7A1", rows.Single(r => r.SourceName == "6A1").Target!.Name);
-        Assert.Equal("8A1", rows.Single(r => r.SourceName == "7A1").Target!.Name);   // gợi ý 8A1, cùng phân hiệu, khối 8
+        Assert.Equal("7A1", rows.Single(r => r.SourceName == "7A1").Target!.Name);   // gợi ý 7A1, cùng phân hiệu, cùng khối 7
         Assert.Null(rows.Single(r => r.SourceName == "6B1").Target);
     }
 
     [Fact]
-    public async Task Overview_Grade9_IsNotMatchedToAnUnrelatedGrade9ClassOfTheNewYear()
+    public async Task Overview_Grade9_IsMatchedToTheSameNameGrade9ClassOfTheNewYear()
     {
         var (db, svc) = Create();
-        AddClass(db, 32, Campus1, Year2, "9A1", 9);   // lớp khối 9 năm sau là của cohort khối 8 lên, không phải kế tiếp của 9A1
+        AddClass(db, 32, Campus1, Year2, "9A1", 9);
 
-        Assert.Null((await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "9A1").Target);
+        Assert.Equal("9A1", (await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "9A1").Target!.Name);
     }
 
     [Fact]

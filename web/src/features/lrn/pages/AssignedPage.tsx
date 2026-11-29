@@ -39,7 +39,8 @@ export function AssignedPage() {
   const open = items.filter((a) => !a.isClosed);
   const closed = items.filter((a) => a.isClosed);
 
-  const wanted = Number(params.get('id')) || null;
+  const rawId = params.get('id');
+  const wanted = rawId !== null && rawId !== '' && Number.isFinite(Number(rawId)) ? Number(rawId) : null;   // mã 0 vẫn là mã hợp lệ
   const selected = items.find((a) => a.assignmentId === wanted) ?? open[0] ?? closed[0];
 
   const card = (a: AssignmentItem) => (

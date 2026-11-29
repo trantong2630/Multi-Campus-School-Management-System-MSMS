@@ -25,7 +25,7 @@ const GRADES = [6, 7, 8, 9].map((g) => ({ value: g, label: `Khối ${g}` }));
 
 /**
  * SCH-06 (4.2.35–4.2.36): danh sách lớp gợi ý cho năm học mới. Sửa tên, đổi khối hoặc bỏ bớt lớp ngay tại đây rồi mới tạo.
- * Khối 9 không có khối 10 (học sinh tốt nghiệp) nên không được chọn sẵn, chỉ tích khi có em học lại lớp 9. Chỉ tạo lớp, không sao chép thời khóa biểu hay trách nhiệm.
+ * Lớp giữ nguyên tên và khối, mọi lớp (kể cả khối 9) đều được chọn sẵn. Chỉ tạo lớp, không sao chép thời khóa biểu hay trách nhiệm.
  */
 export function RolloverSuggestModal({ fromYear, toYear, rows, onClose, onCreated }: Props) {
   const qc = useQueryClient();
@@ -90,7 +90,7 @@ export function RolloverSuggestModal({ fromYear, toYear, rows, onClose, onCreate
       )}
     >
       <p className="import-modal__hint">
-        Gợi ý lấy từ lớp năm học {fromYear.name}: tên và khối tăng 1. Sửa tên hoặc bỏ tích những lớp không tạo, rồi bấm Tạo.
+        Gợi ý lấy từ lớp năm học {fromYear.name}: giữ nguyên tên và khối. Sửa tên hoặc bỏ tích những lớp không tạo, rồi bấm Tạo.
         Chỉ tạo lớp, thời khóa biểu, chủ nhiệm và trách nhiệm của năm cũ không được sao chép.
       </p>
       <DataTable<RolloverRow>
@@ -139,12 +139,6 @@ export function RolloverSuggestModal({ fromYear, toYear, rows, onClose, onCreate
           },
         ]}
       />
-      {rows.some((r) => r.suggestedGrade === null) && (
-        <p className="muted">
-          Lớp khối 9 không có khối 10 (học sinh tốt nghiệp) nên không được chọn sẵn. Học sinh lớp 9 lưu ban vẫn xếp được vào lớp 9 sinh từ lớp 8,
-          nên chỉ tích hàng này khi muốn mở một lớp 9 riêng cho các em học lại, và đặt tên khác (ví dụ 9A2).
-        </p>
-      )}
       {hasDuplicate &&<InlineAlert type="warning" title="Có hai lớp trùng tên trong cùng phân hiệu (ô viền đỏ). Đổi tên hoặc bỏ tích một trong hai." />}
       {error && <InlineAlert type="error" title={error} />}
     </Modal>
