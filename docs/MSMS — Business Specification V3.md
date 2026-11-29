@@ -148,7 +148,7 @@ Mọi tính năng phục vụ một trong bốn luồng. Tính năng không nằ
 
 1. **Vice Principal** tải file mẫu thời khóa biểu — hệ thống sinh theo cấu hình và điền sẵn bản phát hành gần nhất — sửa rồi import theo học kỳ; file chỉ cần gồm các lớp muốn đổi. Hệ thống đối chiếu viết tắt, báo ô lỗi; file hợp lệ thành bản Nháp (BR-12).
 2. **Vice Principal** sửa bản Nháp ngay trên lưới — kéo tiết, thêm tiết, đổi giáo viên, xóa tiết — và xem các xung đột lịch toàn trường được đánh dấu tại ô (BR-12, BR-13).
-3. **Vice Principal** xem trước kết quả, xác nhận cảnh báo về tiết sẽ bị xóa, rồi Phát hành. Hệ thống sinh tiết học tới hết học kỳ cho các lớp trong bản Nháp, trừ ngày nghỉ (BR-14).
+3. **Vice Principal** chọn ngày bắt đầu áp dụng (mặc định hôm nay), xem trước kết quả, xác nhận cảnh báo về tiết sẽ bị xóa, rồi Phát hành. Hệ thống sinh tiết học từ ngày bắt đầu tới hết học kỳ cho các lớp trong bản Nháp, trừ ngày nghỉ (BR-14).
 4. Sau khi Phát hành, phụ trách chuyên môn của giáo viên tự có theo thời khóa biểu; **Vice Principal** xem ở màn hình Phụ trách chuyên môn, không nhập tay (BR-14, SCD-04).
 5. Khi có việc phát sinh, **Vice Principal** đổi giáo viên, hủy tiết hoặc thêm tiết bù (BR-15).
 6. Giáo viên vắng: **tổ trưởng** khai báo cho giáo viên của tổ, hệ thống đưa các tiết bị ảnh hưởng (ở mọi phân hiệu) về Chờ xử lý và gợi ý giáo viên rảnh trong tổ; tổ trưởng quyết định từng tiết bằng một đề xuất (dạy thay hoặc hủy) rồi **gửi duyệt**; **Vice Principal** của mỗi phân hiệu có tiết duyệt một lần, hoặc trả lại kèm lý do để tổ trưởng sửa và gửi lại (BR-16).
@@ -225,7 +225,7 @@ SA là người duy nhất ghi. HT có các màn hình xem Thông tin trường,
 | ID | Feature | Nội dung chính | Ghi | Đọc | BR |
 | --- | --- | --- | --- | --- | --- |
 | PPL-01 | Danh bạ cán bộ | Hồ sơ cán bộ, import Excel, gán viết tắt giáo viên; trang Hồ sơ cán bộ chỉ xem gồm thông tin cá nhân, trách nhiệm đang giữ và đã kết thúc, giảng dạy học kỳ hiện hành | SA | HT, HP | BR-03, 10, 11 |
-| PPL-02 | Danh bạ học sinh | Hồ sơ học sinh, import kèm xếp lớp và phụ huynh, chuyển trường, tốt nghiệp (khối cuối cấp); trang Hồ sơ học sinh chỉ xem gồm thông tin cá nhân, ghi chú, phụ huynh đại diện, chuyên cần năm học hiện hành và lịch sử lớp | SA | HT, HP, CN 📱 (hồ sơ học sinh lớp mình) | BR-03, 10, 11 |
+| PPL-02 | Danh bạ học sinh | Hồ sơ học sinh, import kèm xếp lớp và phụ huynh, chuyển trường, tốt nghiệp (khối cuối cấp); trang Hồ sơ học sinh chỉ xem gồm thông tin cá nhân, ghi chú, phụ huynh đại diện và lịch sử lớp | SA | HT, HP, CN 📱 (hồ sơ học sinh lớp mình) | BR-03, 10, 11 |
 | PPL-03 | Danh bạ phụ huynh & Liên kết | Hồ sơ phụ huynh; mỗi học sinh một phụ huynh đại diện, một phụ huynh nhiều con; đổi phụ huynh đại diện | SA | HT, HP | BR-10 |
 | PPL-04 | Trách nhiệm | Gán và thay phụ trách phân hiệu, tổ trưởng, chủ nhiệm; cảnh báo lớp chưa có chủ nhiệm | HT | HP, cán bộ (phần của mình) | BR-09 |
 
@@ -296,8 +296,8 @@ Giáo viên không giữ trách nhiệm nào không có Bảng điều khiển; 
 
 | Chỉ số | Cách tính |
 | --- | --- |
-| Chuyên cần | (Có mặt + Muộn) trên số lượt đã điểm danh của các tiết Đã xếp lịch; vắng tách có phép và không phép theo BR-18 (cùng quy tắc với màn Điểm danh, spec 6.2). Tiết chưa có bản ghi nào không làm giảm tỷ lệ mà được đếm riêng là **tiết chưa điểm danh** |
-| Vắng không phép | Lượt vắng không phép trên số lượt đã điểm danh |
+| Chuyên cần | (Có mặt + Muộn) trên **tổng lượt cần điểm danh**: 1 lượt là 1 học sinh ở 1 tiết Đã xếp lịch đã diễn ra, học sinh đang học ở lớp vào ngày của tiết; không tính tiết hủy, tiết Chờ xử lý và tiết chưa diễn ra. Lượt chưa điểm danh nằm trong tổng nên làm giảm tỷ lệ và được đếm riêng là **chưa điểm danh**, tách khỏi vắng; vắng tách có phép và không phép theo BR-18 (cùng quy tắc với màn Điểm danh, spec 6.2). Cơ cấu điểm danh gồm năm phần: có mặt, muộn, vắng có phép, vắng không phép, chưa điểm danh. MSMS AI tính cùng cách và luôn nêu kèm số lượt chưa điểm danh. Hồ sơ học sinh không có phần chuyên cần |
+| Vắng không phép | Lượt vắng không phép trên tổng lượt cần điểm danh |
 | Học sinh vắng liên tiếp | Vắng **mọi tiết** đã điểm danh trong ngày, từ 3 ngày học liên tiếp trở lên tính tới hôm qua (có phép hay không đều tính; ngày học là ngày lớp có điểm danh) |
 | Tiết bị ảnh hưởng | Tiết của giáo viên vắng (đã dạy thay, đã hủy hoặc còn Chờ xử lý) cộng tiết đã hủy vì lý do khác; không tính tiết hủy rơi vào ngày nghỉ của trường hoặc của phân hiệu (lịch nghỉ có kế hoạch, và số không được phụ thuộc việc ngày nghỉ khai trước hay sau khi phát hành) |
 | Tiết chưa có người dạy | Tiết Chờ xử lý chưa diễn ra |
@@ -410,7 +410,7 @@ Phụ trách phân hiệu chỉ gán cho Vice Principal; tổ trưởng và ch�
 
 ### 7.3. Import Excel
 
-**BR-11 — Import Excel.** Ba file hồ sơ: cán bộ, học sinh và phụ huynh (file thời khóa biểu theo BR-12). **Import một bước:** người dùng gửi file, hệ thống validate **toàn bộ file** rồi ghi, tất cả trong một transaction. Có bất kỳ lỗi nào thì **không ghi gì**, trả bảng lỗi kèm số dòng, cột, giá trị gốc; người dùng sửa file và gửi lại.
+**BR-11 — Import Excel.** Hai file hồ sơ: cán bộ và học sinh (file học sinh kèm xếp lớp và phụ huynh đại diện; file thời khóa biểu theo BR-12). Phụ huynh không có file riêng: tạo hồ sơ phụ huynh khác làm trên giao diện. **Import một bước:** người dùng gửi file, hệ thống validate **toàn bộ file** rồi ghi, tất cả trong một transaction. Có bất kỳ lỗi nào thì **không ghi gì**, trả bảng lỗi kèm số dòng, cột, giá trị gốc; người dùng sửa file và gửi lại.
 
 **Nhận diện người đã tồn tại:** học sinh và cán bộ theo **Số định danh cá nhân** (cột bắt buộc, duy nhất; hai người trùng họ tên và ngày sinh vẫn là hai người nếu khác số định danh); phụ huynh theo **số điện thoại**. Hai dòng trong cùng file trùng khóa nhận diện là lỗi. Người đã tồn tại thì **bỏ qua cả dòng** và báo ở mục "Đã có, bỏ qua" — import **không cập nhật** hồ sơ cũ; sửa hồ sơ làm trên giao diện. Nhờ vậy chạy lại cùng một file không tạo bản trùng.
 
@@ -447,8 +447,12 @@ Giáo viên được chọn phải đủ điều kiện như file import (BR-06,
 
 Phát hành chạy trong **một transaction**, hai bước:
 
-1. **Xóa** mọi tiết của **các lớp có trong phiên bản**, trong học kỳ đó, **từ ngày mai trở đi** — **ghi đè sạch**, không giữ lại tiết đã chỉnh tay. Lớp không có trong phiên bản không bị đụng tới.
-2. **Sinh lại** từ phiên bản, khoảng từ **max(ngày mai, ngày bắt đầu học kỳ)** đến hết học kỳ, chỉ các ngày không phải ngày nghỉ của toàn trường hoặc của phân hiệu đó.
+1. **Xóa** mọi tiết của **các lớp có trong phiên bản**, trong học kỳ đó, **từ ngày bắt đầu trở đi** — **ghi đè sạch**, không giữ lại tiết đã chỉnh tay. Lớp không có trong phiên bản không bị đụng tới.
+2. **Sinh lại** từ phiên bản, khoảng từ **ngày bắt đầu** đến hết học kỳ, chỉ các ngày không phải ngày nghỉ của toàn trường hoặc của phân hiệu đó.
+
+**Ngày bắt đầu** mặc định là hôm nay; Vice Principal chọn được bất kỳ ngày nào từ hôm nay đến hết học kỳ, không chọn được ngày đã qua. Học kỳ chưa bắt đầu thì ngày bắt đầu là ngày đầu học kỳ. Ngày bắt đầu là Chủ nhật, ngày nghỉ hoặc ngày thời khóa biểu không có tiết thì không sinh tiết cho ngày đó, tiết đầu tiên rơi vào ngày học kế tiếp. Phát hành xong thì phụ trách chuyên môn (BR-14) theo phiên bản mới ngay, không chờ tới ngày bắt đầu.
+
+**Hôm nay đã có tiết thì chặn.** Ngày bắt đầu là hôm nay mà các lớp trong phiên bản đã có tiết hôm nay (không tính tiết đã hủy) thì không Phát hành được, vì tiết đó có thể đang diễn ra hoặc đã điểm danh; thông báo nhắc chọn ngày bắt đầu từ ngày mai. Ngày bắt đầu từ ngày mai trở đi không bị chặn, các tiết đã có từ ngày đó bị ghi đè như trên.
 
 **Tiết đã qua và tiết đã có điểm danh không bao giờ bị đụng tới.**
 

@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Modal, Skeleton } from 'antd';
+import { Button, Checkbox, DatePicker, Modal, Skeleton } from 'antd';
+import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { message } from '@/shared/lib/antdStatic';
 import { Rocket } from 'lucide-react';
@@ -21,6 +23,7 @@ interface Props {
 /**
  * Hộp xác nhận khi Phát hành (BR-14): số tiết xóa và tạo của các lớp trong bản Nháp, cảnh báo tiết Chỉnh tay / tiết bù / tiết Chờ xử lý
  * sẽ bị xóa, lớp vẫn chưa có tiết nào, danh sách xung đột giáo viên. Còn xung đột là chặn Phát hành.
+ * Ngày bắt đầu mặc định là hôm nay, chọn được tới hết học kỳ; hôm nay đã có tiết thì hệ thống chặn và nhắc chọn từ ngày mai.
  * Xem trước không lưu gì; lúc phát hành hệ thống tính lại.
  */
 export function PublishPreviewModal({ versionId, onClose, onPublished }: Props) {
@@ -28,25 +31,31 @@ export function PublishPreviewModal({ versionId, onClose, onPublished }: Props) 
   const [confirmed, setConfirmed] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedRef, setPublishedRef] = useState(false);
+  const [startDate, setStartDate] = useState<Dayjs | null>(null);
+  // Ngày sớm nhất chọn được = ngày bắt đầu mặc định của bản xem trước (hôm nay, hoặc đầu học kỳ nếu học kỳ chưa bắt đầu).
+  const [earliest, setEarliest] = useState<string | null>(null);
+  const startParam = startDate?.format('YYYY-MM-DD');
 
   const preview = useQuery({
-    queryKey: ['scd', 'preview', versionId],
-    queryFn: () => scdApi.preview(versionId!),
+    queryKey: ['scd', 'preview', versionId, startParam ?? null],
+    queryFn: () => scdApi.preview(versionId!, startParam),
     enabled: versionId !== null && !publishedRef,
     gcTime: 0,
+    placeholderData: (prev) => prev,
   });
   const p = preview.data;
 
   // Mở lại cho bản khác thì bật xem trước trở lại.
   useEffect(() => { if (versionId === null) setPublishedRef(false); }, [versionId]);
+  useEffect(() => { if (p && startDate === null) setEarliest(p.fromDate); }, [p, startDate]);
 
-  const close = () => { setConfirmed(false); onClose(); };
+  const close = () => { setConfirmed(false); setStartDate(null); setEarliest(null); onClose(); };
 
   const publish = async () => {
     if (!p) return;
     setPublishing(true);
     try {
-      const res = await scdApi.publish(p.versionId, confirmed);
+      const res = await scdApi.publish(p.versionId, confirmed, startParam);
       // Bản xem trước chỉ dựng được cho bản Nháp; bỏ nó đi trước, kẻo làm mới lại gọi vào bản đã phát hành và báo lỗi.
       setPublishedRef(true);
       qc.removeQueries({ queryKey: ['scd', 'preview'] });
@@ -100,6 +109,17 @@ export function PublishPreviewModal({ versionId, onClose, onPublished }: Props) 
               <div className="stat-tile__value tabular" style={{ fontSize: 18 }}>{formatDate(p.fromDate)} – {formatDate(p.toDate)}</div>
               <div className="stat-tile__label">khoảng ngày sinh lại</div>
             </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <span>Áp dụng từ ngày</span>
+            <DatePicker
+              format="DD/MM/YYYY" allowClear={false}
+              value={startDate ?? dayjs(p.fromDate)}
+              onChange={(d) => { setStartDate(d); setConfirmed(false); }}
+              disabledDate={(d) => d.isBefore(dayjs(earliest ?? p.fromDate), 'day') || d.isAfter(dayjs(p.toDate), 'day')}
+            />
+            <span style={{ color: 'var(--ant-color-text-secondary)' }}>Mặc định là hôm nay (hoặc đầu học kỳ nếu chưa bắt đầu); chọn được tới hết học kỳ.</span>
           </div>
 
           {p.blockingIssues.map((issue) => <InlineAlert key={issue} type="error" title={issue} />)}

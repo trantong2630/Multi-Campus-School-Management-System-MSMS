@@ -5,19 +5,28 @@ using MSMS.Api.Modules.Adm.Dtos;
 
 namespace MSMS.Api.Modules.Adm.Services;
 
-/// <summary>Số lượt điểm danh của một lớp trong một ngày, đã tách vắng có phép và không phép theo BR-18.</summary>
-internal sealed record AttendanceDay(int ClassId, DateOnly Date, int Present, int Late, int AbsentExcused, int AbsentUnexcused)
+/// <summary>
+/// Số lượt điểm danh của một lớp trong một ngày, đã tách vắng có phép và không phép theo BR-18.
+/// <paramref name="Expected"/> là số lượt cần điểm danh: số tiết đã diễn ra của lớp trong ngày nhân với số học sinh đang học lớp vào ngày đó.
+/// </summary>
+internal sealed record AttendanceDay(int ClassId, DateOnly Date, int Present, int Late, int AbsentExcused, int AbsentUnexcused, int Expected = 0)
 {
     public int Marked => Present + Late + AbsentExcused + AbsentUnexcused;
+
+    /// <summary>Tổng lượt cần điểm danh; không bao giờ nhỏ hơn số lượt đã ghi (ghi danh đổi sau khi điểm danh).</summary>
+    public int Total => Math.Max(Expected, Marked);
+
+    public int NotMarked => Total - Marked;
 }
 
 /// <summary>
 /// Thống kê điểm danh cho Bảng điều khiển. Chỉ đọc; nhãn có phép đi qua <see cref="AttendanceRules.IsExcused"/> nên khớp màn Điểm danh (spec 6.2).
-/// Chỉ tính tiết Đã xếp lịch. Tỷ lệ có mặt = (Có mặt + Muộn) trên số lượt đã ghi; tiết chưa điểm danh không làm giảm tỷ lệ mà được đếm riêng.
+/// Chỉ tính tiết Đã xếp lịch đã kết thúc (hoặc đã có điểm danh). Tỷ lệ có mặt = (Có mặt + Muộn) trên tổng lượt cần điểm danh;
+/// lượt chưa điểm danh nằm trong tổng nên làm giảm tỷ lệ và được đếm riêng ở cơ cấu điểm danh.
 /// </summary>
 internal static class AttendanceSupport
 {
-    public static async Task<List<AttendanceDay>> DaysAsync(MsmsDbContext db, List<int> classIds, DateOnly from, DateOnly to, List<int>? subjectIds = null)
+    public static async Task<List<AttendanceDay>> DaysAsync(MsmsDbContext db, List<int> classIds, DateOnly from, DateOnly to, DateTime now, List<int>? subjectIds = null)
     {
         if (classIds.Count == 0) return [];
         var sessions = db.AttendanceRecord.AsNoTracking()
@@ -44,13 +53,40 @@ internal static class AttendanceSupport
             .Where(a => AttendanceRules.IsExcused(a.StudentId, a.Date, a.SessionOfDay, a.PeriodNo, leaves))
             .GroupBy(a => (a.ClassId, a.Date)).ToDictionary(g => g.Key, g => g.Count());
 
-        return tallies.GroupBy(t => (t.ClassId, t.Date)).Select(g =>
+        var expected = await ExpectedByDayAsync(db, classIds, from, to, now, subjectIds);
+        var marked = tallies.GroupBy(t => (t.ClassId, t.Date)).ToDictionary(g => g.Key, g => g.ToList());
+        return marked.Keys.Union(expected.Keys).Select(key =>
         {
-            int Of(string status) => g.Where(t => t.Status == status).Sum(t => t.Count);
+            var rows = marked.GetValueOrDefault(key) ?? [];
+            int Of(string status) => rows.Where(t => t.Status == status).Sum(t => t.Count);
             var absent = Of(AttendanceStatuses.Absent);
-            var ex = excused.GetValueOrDefault(g.Key);
-            return new AttendanceDay(g.Key.ClassId, g.Key.Date, Of(AttendanceStatuses.Present), Of(AttendanceStatuses.Late), ex, absent - ex);
+            var ex = excused.GetValueOrDefault(key);
+            return new AttendanceDay(key.ClassId, key.Date, Of(AttendanceStatuses.Present), Of(AttendanceStatuses.Late), ex, absent - ex,
+                expected.GetValueOrDefault(key));
         }).ToList();
+    }
+
+    /// <summary>Số lượt cần điểm danh theo (lớp, ngày): số tiết Đã xếp lịch đã kết thúc hoặc đã điểm danh, nhân số học sinh đang học lớp vào ngày đó.</summary>
+    private static async Task<Dictionary<(int ClassId, DateOnly Date), int>> ExpectedByDayAsync(MsmsDbContext db, List<int> classIds, DateOnly from, DateOnly to,
+        DateTime now, List<int>? subjectIds)
+    {
+        var today = DateOnly.FromDateTime(now);
+        var time = TimeOnly.FromDateTime(now);
+        var sessions = db.TeachingSession.AsNoTracking()
+            .Where(s => classIds.Contains(s.ClassId) && s.Status == AttendanceRules.SessionScheduled && s.SessionDate >= from && s.SessionDate <= to
+                && (s.SessionDate < today || (s.SessionDate == today && s.PeriodSlot.EndTime <= time) || s.AttendanceRecord.Any()));
+        if (subjectIds is not null) sessions = sessions.Where(s => subjectIds.Contains(s.SubjectId));
+        var perDay = (await sessions.Select(s => new { s.ClassId, s.SessionDate }).ToListAsync())
+            .GroupBy(s => (s.ClassId, s.SessionDate)).ToDictionary(g => g.Key, g => g.Count());
+        if (perDay.Count == 0) return [];
+
+        var rosters = (await db.Enrollment.AsNoTracking()
+                .Where(e => classIds.Contains(e.ClassId) && e.StartDate <= to && (e.EndDate ?? e.Class.AcademicYear.EndDate) >= from)
+                .Select(e => new { e.ClassId, e.StartDate, End = e.EndDate ?? e.Class.AcademicYear.EndDate }).ToListAsync())
+            .ToLookup(e => e.ClassId);
+        return perDay
+            .Select(d => (d.Key, Count: d.Value * rosters[d.Key.ClassId].Count(e => e.StartDate <= d.Key.SessionDate && e.End >= d.Key.SessionDate)))
+            .Where(x => x.Count > 0).ToDictionary(x => x.Key, x => x.Count);
     }
 
     /// <summary>Số tiết đã qua ngày, Đã xếp lịch mà chưa có bản ghi điểm danh nào, theo lớp.</summary>
@@ -64,19 +100,20 @@ internal static class AttendanceSupport
             .ToDictionaryAsync(x => x.Key, x => x.Count);
     }
 
+    /// <summary>Chuyên cần: (Có mặt + Muộn) trên tổng lượt cần điểm danh; null khi chưa có tiết nào đã diễn ra.</summary>
     public static double? Rate(IEnumerable<AttendanceDay> days)
     {
-        int present = 0, marked = 0;
-        foreach (var d in days) { present += d.Present + d.Late; marked += d.Marked; }
-        return marked == 0 ? null : Math.Round(present * 100.0 / marked, 1);
+        int present = 0, total = 0;
+        foreach (var d in days) { present += d.Present + d.Late; total += d.Total; }
+        return DashboardSupport.Percent(present, total);
     }
 
-    /// <summary>Tỷ lệ lượt vắng không phép trên số lượt đã ghi.</summary>
+    /// <summary>Tỷ lệ lượt vắng không phép trên tổng lượt cần điểm danh.</summary>
     public static double? UnexcusedRate(IEnumerable<AttendanceDay> days)
     {
-        int unexcused = 0, marked = 0;
-        foreach (var d in days) { unexcused += d.AbsentUnexcused; marked += d.Marked; }
-        return DashboardSupport.Percent(unexcused, marked);
+        int unexcused = 0, total = 0;
+        foreach (var d in days) { unexcused += d.AbsentUnexcused; total += d.Total; }
+        return DashboardSupport.Percent(unexcused, total);
     }
 
     /// <summary>Một chỉ số chuyên cần theo từng tuần (tuần bắt đầu thứ Hai), đúng thứ tự weekStarts.</summary>
@@ -89,7 +126,8 @@ internal static class AttendanceSupport
     public static AttendanceMix Mix(IEnumerable<AttendanceDay> days)
     {
         var list = days.ToList();
-        return new AttendanceMix(list.Sum(d => d.Present), list.Sum(d => d.Late), list.Sum(d => d.AbsentExcused), list.Sum(d => d.AbsentUnexcused));
+        return new AttendanceMix(list.Sum(d => d.Present), list.Sum(d => d.Late), list.Sum(d => d.AbsentExcused), list.Sum(d => d.AbsentUnexcused),
+            list.Sum(d => d.NotMarked));
     }
 
     /// <summary>Chuyên cần theo thứ Hai tới thứ Bảy.</summary>

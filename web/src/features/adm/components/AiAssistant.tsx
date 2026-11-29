@@ -8,7 +8,7 @@ import { AiChartView, AiText, MeText } from './AiAnswer';
 import './ai-assistant.css';
 
 /** text là chữ hiển thị; wire là bản gửi lại server ở các câu sau (tên người chọn bằng @ đã đổi thành mã). */
-interface Message { id: number; from: 'ai' | 'me'; text: string; wire: string; names?: string[]; charts?: AiChart[]; steps?: string[]; failed?: boolean }
+interface Message { id: number; from: 'ai' | 'me'; text: string; wire: string; names?: string[]; charts?: AiChart[]; failed?: boolean }
 
 const GREETING = 'Chào thầy cô! Mình là MSMS AI. Thầy cô có thể hỏi mình để báo cáo nhanh, so sánh hay xếp hạng số liệu chuyên cần, bài tập, giáo viên vắng và tải dạy.';
 const HINT = 'Cần báo cáo, phân tích hãy hỏi mình nhé!';
@@ -116,7 +116,7 @@ export function AiAssistant({ suggestions }: { suggestions: string[] }) {
     setThinking(true);
     try {
       const a = await admApi.aiChat(q, history);
-      setMessages((m) => [...m, { id: nextId.current++, from: 'ai', text: a.text, wire: a.historyText, charts: a.charts, steps: a.steps }]);
+      setMessages((m) => [...m, { id: nextId.current++, from: 'ai', text: a.text, wire: a.historyText, charts: a.charts }]);
     } catch (e) {
       setMessages((m) => [...m, { id: nextId.current++, from: 'ai', text: getErrorMessage(e), wire: '', failed: true }]);
     } finally {
@@ -212,13 +212,12 @@ export function AiAssistant({ suggestions }: { suggestions: string[] }) {
                   <AiBubble tail="none" tone={m.failed ? 'warn' : 'plain'}>
                     <AiText text={m.text} />
                     {m.charts?.map((c, k) => <AiChartView key={k} chart={c} />)}
-                    {m.steps && m.steps.length > 0 && <small className="aia-steps">Đã xem: {m.steps.join(' · ')}</small>}
                   </AiBubble>
                 )}
               </div>
             ))
           )}
-          {thinking && <div className="aia-msg aia-msg--ai"><AiBubble tail="none"><AiDots /></AiBubble></div>}
+          {thinking && <div className="aia-msg aia-msg--ai aia-msg--think"><AiBubble tail="none"><AiDots /></AiBubble></div>}
         </div>
       </div>
 

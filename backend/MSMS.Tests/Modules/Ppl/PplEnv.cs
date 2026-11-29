@@ -36,7 +36,7 @@ internal sealed class PplEnv : IDisposable
     public ResponsibilityService Resp => new(Db, User, Clock, Scope, new MSMS.Api.Common.Audit.AuditWriter(Db, User, Clock));
     public EnrollmentService Enrollments => new(Db, Clock, User, Scope, new AuditWriter(Db, User, Clock), new SessionService(Db, Clock, Options.Create(new JwtOptions())));
     public AttendanceService Attendance => new(Db, User, Scope, new AccountScopeResolver(Db, Clock), Clock, new MSMS.Api.Common.Audit.AuditWriter(Db, User, Clock));
-    public StudentService Students => new(Db, Clock, User, Scope, Enrollments, Attendance);
+    public StudentService Students => new(Db, Clock, User, Scope, Enrollments);
 
     public PplEnv(string accountType = AccountTypes.SchoolAdmin, int personId = Admin)
     {

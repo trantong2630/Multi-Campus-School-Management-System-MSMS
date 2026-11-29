@@ -29,7 +29,7 @@ export function weekLabel(weekStarts: string[], index: number, weekNo: number | 
 
 
 /** Một phần của thanh cơ cấu. */
-export interface Segment { key: string; label: string; value: number; tone: 'good' | 'soft' | 'warn' | 'low' | 'ink' }
+export interface Segment { key: string; label: string; value: number; tone: 'good' | 'soft' | 'warn' | 'low' | 'ink' | 'none' }
 
 /** Nhãn và màu của kết quả xử lý tiết bị ảnh hưởng. */
 export const OUTCOME: Record<string, { label: string; tone: 'good' | 'warn' | 'low' }> = {

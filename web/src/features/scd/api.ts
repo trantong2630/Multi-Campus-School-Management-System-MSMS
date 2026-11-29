@@ -10,9 +10,10 @@ export const scdApi = {
   versions: (campusId: number, semesterId: number) =>
     apiClient.get<TimetableVersion[]>('/scd/timetable/versions', { params: { campusId, semesterId } }).then((r) => r.data),
   versionGrid: (id: number) => apiClient.get<VersionGrid>(`/scd/timetable/versions/${id}`).then((r) => r.data),
-  preview: (id: number) => apiClient.get<PublishPreview>(`/scd/timetable/versions/${id}/preview`).then((r) => r.data),
-  publish: (id: number, confirmWarnings: boolean) =>
-    apiClient.post<PublishResult>(`/scd/timetable/versions/${id}/publish`, { confirmWarnings }).then((r) => r.data),
+  preview: (id: number, effectiveDate?: string) =>
+    apiClient.get<PublishPreview>(`/scd/timetable/versions/${id}/preview`, { params: { effectiveDate } }).then((r) => r.data),
+  publish: (id: number, confirmWarnings: boolean, effectiveDate?: string) =>
+    apiClient.post<PublishResult>(`/scd/timetable/versions/${id}/publish`, { confirmWarnings, effectiveDate }).then((r) => r.data),
   draftOptions: (campusId: number) =>
     apiClient.get<DraftOptions>('/scd/timetable/draft-options', { params: { campusId } }).then((r) => r.data),
   moveEntry: (id: number, body: { classId: number; fromDayOfWeek: number; fromPeriodSlotId: number; toDayOfWeek: number; toPeriodSlotId: number }) =>

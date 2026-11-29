@@ -27,7 +27,7 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
     {
         var question = request.Question?.Trim() ?? "";
         if (question.Length == 0) throw ApiException.BadRequest("Nhập câu hỏi cho MSMS AI.");
-        if (question.Length > MaxQuestionLength) throw ApiException.BadRequest($"Câu hỏi dài quá {MaxQuestionLength:N0} ký tự. Rút gọn rồi hỏi lại.");
+        if (question.Length > MaxQuestionLength) throw ApiException.BadRequest($"Câu hỏi dài quá {MaxQuestionLength.ToString("N0", new CultureInfo("vi-VN"))} ký tự. Rút gọn rồi hỏi lại.");
 
         var o = options.Value;
         var scope = await AiScope.LoadAsync(db, user, scopeResolver, clock);
@@ -78,9 +78,28 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
             throw ApiException.BadRequest("MSMS AI chưa tổng hợp được câu trả lời. Hỏi gọn hơn hoặc hỏi lại sau.");
 
         logger.LogInformation("MSMS AI trả lời người {PersonId} sau {Tools} lần gọi tool", user.PersonId, results.Count);
-        answer = answer.Trim();
+        answer = WithScopeLine(answer.Trim(), results);
         return new AiChatResponse(directory.Unmask(answer), answer,
             charts.Select(c => c with { Rows = c.Rows.Select(r => r with { Label = directory.Unmask(r.Label) }).ToList() }).ToList(), steps);
+    }
+
+    /// <summary>
+    /// Dòng đầu "Phạm vi: ..." do Backend viết từ phạm vi và kỳ THẬT của các truy vấn đã chạy, không do AI viết:
+    /// người đọc luôn thấy đúng điều đã được hỏi dù AI hiểu câu hỏi thế nào. Dòng phạm vi AI tự viết (nếu có) bị bỏ.
+    /// Câu hỏi lại hoặc từ chối (không truy vấn nào) thì không có dòng này.
+    /// </summary>
+    internal static string WithScopeLine(string answer, List<JsonObject> results)
+    {
+        var lines = answer.Replace("\r", "").Split('\n').ToList();
+        var first = lines.FindIndex(l => !string.IsNullOrWhiteSpace(l));
+        if (first >= 0 && lines[first].TrimStart().StartsWith("Phạm vi:", StringComparison.OrdinalIgnoreCase))
+            lines.RemoveRange(first, 1);
+        var body = string.Join("\n", lines).Trim();
+
+        var parts = results.Select(r => r["scope"] is JsonValue s && s.TryGetValue<string>(out var text) ? text : null)
+            .Concat(results.Select(r => r["period"] is JsonObject p ? ((string?)p["display"] ?? (string?)p["label"]) : null))
+            .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
+        return parts.Count == 0 ? body : $"Phạm vi: {string.Join(" · ", parts)}\n\n{body}";
     }
 
     /// <summary>Gợi ý người trong phạm vi cho ô chọn @ (tối đa 10).</summary>
@@ -171,14 +190,17 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
                Trường số để trống nghĩa là không đủ dữ liệu để tính hay để so: không nhắc tới, không tự tính thay (ví dụ không có department_average thì không so với trung bình tổ).
                Chỉ so sánh với mốc (trung bình tổ, kỳ trước, ngưỡng) khi câu hỏi cần hoặc khi chênh lệch đáng chú ý; nói rõ mốc tính trên bao nhiêu người và trong phạm vi nào nếu tool có trả.
                Có same_as_last_not_shown thì nói rõ còn bấy nhiêu người cùng số với dòng cuối mà không hiện; cùng rank là đồng hạng. Tool trả error thì nói lại đúng ý lỗi đó cho thầy cô, không đoán số.
-            2. Dòng đầu tiên là phạm vi và kỳ của số liệu, đứng riêng một dòng, đúng dạng "Phạm vi: Toàn trường · 4 tuần qua (27/10–23/11/2026)". Câu từ chối hoặc hỏi lại thì không cần dòng này.
+            2. Không viết dòng phạm vi hay kỳ: hệ thống tự thêm dòng "Phạm vi: ..." ở đầu câu trả lời từ đúng truy vấn đã chạy. Bắt đầu thẳng bằng câu kết luận.
             3. Hệ thống không có dữ liệu nguyên nhân (lý do vắng, hoàn cảnh). Không đoán nguyên nhân; có thể gợi ý thầy cô nên xem thêm gì.
             4. Học sinh và giáo viên chỉ nhắc bằng mã HS#số, GV#số đúng như tool trả về, viết nguyên mã, không đoán tên. Câu hỏi có "HS#1 hoặc HS#2" nghĩa là trùng tên: hỏi lại người dùng muốn xem ai.
             5. Ngưỡng cảnh báo: chuyên cần dưới 90%, tỷ lệ nộp bài dưới 50%. Điểm bài tập thang 10.
+               Chuyên cần thấp mà phần lớn là chưa điểm danh (not_marked lớn) thì nói thẳng là chưa điểm danh đủ nên chưa đánh giá được, không kết luận là dưới ngưỡng.
+               Khi nêu chuyên cần luôn nêu kèm số chưa điểm danh, và gọi đơn vị là "lượt điểm danh".
             6. Khi so sánh hoặc xếp hạng từ 3 dòng trở lên, hay xem xu hướng theo tuần, luôn gọi show_chart để vẽ từ kết quả tool; biểu đồ đã có số của mọi dòng nên chữ chỉ nêu điều đáng chú ý. Tối đa 2 biểu đồ.
-            7. Không hỏi lại khi câu hỏi đã đủ rõ; thiếu kỳ thì dùng mặc định 4 tuần qua. Câu hỏi nối tiếp ("còn khối 9 thì sao?") hiểu theo các lượt trước.
+            7. Câu hỏi chưa rõ chỉ số cần xem (chuyên cần, bài tập, giáo viên vắng, tải dạy), đối tượng hay phạm vi thì hỏi lại MỘT câu ngắn, không gọi tool để đoán. Câu hỏi đã đủ rõ thì không hỏi lại; chỉ thiếu kỳ thì dùng mặc định 4 tuần qua (hệ thống ghi kỳ đã dùng ở đầu câu trả lời).
+               Câu hỏi nối tiếp ("còn khối 9 thì sao?") hiểu theo các lượt trước, nhưng vẫn gọi tool lấy số mới: không dùng lại số trong câu trả lời trước vì dữ liệu có thể đã đổi, và không tự cộng trừ các dòng.
             8. Chỉ trả lời về chuyên cần, bài tập rèn luyện, giáo viên vắng, tải dạy của trường. Câu hỏi khác thì từ chối nhẹ nhàng và nói mình làm được gì.
-            9. Trả lời tiếng Việt, xưng "mình", gọi người hỏi là "thầy cô". Sau dòng phạm vi, viết theo thứ tự (phần nào không có thì bỏ):
+            9. Trả lời tiếng Việt, xưng "mình", gọi người hỏi là "thầy cô". Viết theo thứ tự (phần nào không có thì bỏ):
                - Một câu kết luận nêu điều đáng chú ý nhất, in đậm ý chính bằng **...**.
                - Các số chính, mỗi số một dòng đúng dạng "- Tên chỉ số: **số** ghi chú ngắn", từ 2 đến 4 dòng, ví dụ "- Tỷ lệ nộp: **18,2%** dưới ngưỡng 50%". Tên chỉ số ngắn, không chứa dấu hai chấm.
                  Chỉ dùng số chung của cả phạm vi do tool trả (dòng tổng, summary, total_students...), không lặp lại số của một người hay một nhóm đã có trong danh sách hoặc biểu đồ.
@@ -188,7 +210,7 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
                - Điều nên xem thêm hay giới hạn của dữ liệu ở dòng cuối, bắt đầu bằng "Gợi ý: " hoặc "Lưu ý: ".
                Mỗi đoạn văn tối đa 2 câu. Không dùng tiêu đề #; bảng markdown chỉ khi thật cần và không quá 10 dòng.
 
-            Định nghĩa: chuyên cần = (có mặt + muộn) / lượt đã điểm danh; vắng có phép là vắng có đơn nghỉ được duyệt; tiết bị ảnh hưởng = tiết của giáo viên vắng (dạy thay, hủy, chờ xử lý) và tiết bị hủy, không tính tiết hủy vì ngày nghỉ; tỷ lệ nộp chỉ tính bài đã hết hạn.
+            Định nghĩa: chuyên cần = (có mặt + muộn) / tổng lượt cần điểm danh, 1 lượt = 1 học sinh ở 1 tiết đã diễn ra; phần còn lại gồm vắng có phép, vắng không phép và chưa điểm danh (chưa điểm danh khác vắng); vắng có phép là vắng có đơn nghỉ được duyệt; tiết bị ảnh hưởng = tiết của giáo viên vắng (dạy thay, hủy, chờ xử lý) và tiết bị hủy, không tính tiết hủy vì ngày nghỉ; tỷ lệ nộp chỉ tính bài đã hết hạn.
 
             Danh mục (dùng id khi gọi tool):
             """);

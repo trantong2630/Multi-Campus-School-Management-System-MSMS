@@ -77,8 +77,7 @@ public record StudentDetailDto(
     string Status, string? Note, DateOnly? AdmissionDate, DateOnly? LeftDate,
     int? ClassId, string? ClassName, string? CampusName,
     StudentGuardianDto? Guardian,
-    IReadOnlyList<StudentEnrollmentDto> Enrollments,
-    StudentAttendanceOverviewDto? Attendance);
+    IReadOnlyList<StudentEnrollmentDto> Enrollments);
 
 public record StudentGuardianDto(int ParentId, string PersonCode, string FullName, string? Relationship, string? PhoneNumber, string? Email);
 
@@ -91,8 +90,3 @@ public record StudentEnrollmentDto(
 /// <summary>Chuyển trường (SchoolTransfer) hoặc tốt nghiệp (Graduated) cho một hoặc nhiều học sinh (4.3.19–4.3.20).</summary>
 public record StudentLeaveRequest(List<int> StudentIds, string Reason);
 
-// Import phụ huynh từ Excel (chỉ tạo hồ sơ, số điện thoại là khóa nhận diện)
-public record GuardianImportSkipped(int Row, string FullName, string Reason, string? PersonCode = null);
-
-public record GuardianImportResult(bool Accepted, int Created, IReadOnlyList<GuardianImportSkipped> Skipped,
-    IReadOnlyList<ImportError> Errors, int TotalErrors);
