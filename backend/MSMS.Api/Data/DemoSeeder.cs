@@ -8,8 +8,8 @@ namespace MSMS.Api.Data;
 
 /// <summary>
 /// Seeder cho demo: cơ sở dữ liệu trống chỉ có MỘT School Admin (admin123 / Msms123#), không có phân hiệu, lớp, cán bộ hay học sinh nào;
-/// phần còn lại được thiết lập ngay trên giao diện và import Excel. CHƯA được nối vào <c>Program.cs</c> nên không chạy ở đâu cả;
-/// khi cần demo thì gọi nó thay cho <see cref="DevSeeder"/> (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng).
+/// phần còn lại được thiết lập ngay trên giao diện và import Excel. Chỉ chạy ở Development khi đặt <c>Seed:Demo=true</c> (biến môi trường <c>Seed__Demo</c>), thay cho <see cref="DevSeeder"/>
+/// (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng).
 /// Tài khoản ở trạng thái Hoạt động nên đăng nhập được ngay, không bắt đổi mật khẩu. Chỉ tạo Person và Account, không có hồ sơ cán bộ
 /// vì hồ sơ cần một phân hiệu mà lúc này chưa có.
 /// </summary>

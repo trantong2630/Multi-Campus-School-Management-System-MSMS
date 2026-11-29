@@ -50,7 +50,7 @@ Triển khai thật (VPS Windows + IIS, Docker, CI/CD) **có thể làm sau**, c
 
 School Admin đầu tiên: dữ liệu mẫu `DevSeeder` chỉ chạy ở Development, nên cơ sở dữ liệu trống của môi trường thật chưa có tài khoản nào và không ai tạo được hồ sơ hay tài khoản (các chức năng đó chỉ School Admin gọi được). Đặt `Seed:AdminUsername` và `Seed:AdminPassword` (biến môi trường `Seed__AdminUsername`, `Seed__AdminPassword`, hoặc `dotnet user-secrets`; hai khóa trong `appsettings.json` để trống, không ghi giá trị vào mã nguồn). Khi khởi động, nếu chưa có tài khoản nào thì `AdminSeeder` tạo một School Admin ở trạng thái Chờ đổi mật khẩu; mật khẩu tối thiểu 8 ký tự, ngắn hơn thì ứng dụng không khởi động. Đã có tài khoản thì bỏ qua, nên đăng nhập và đổi mật khẩu xong có thể xóa hai biến.
 
-Seeder cho demo: `DemoSeeder` tạo một DB chỉ có đúng một School Admin (`admin123` / `Msms123#`, trạng thái Hoạt động, không bắt đổi mật khẩu) để thiết lập từ đầu bằng giao diện và import Excel. Nó chưa được nối vào `Program.cs`, nên mặc định Development vẫn chạy `DevSeeder` và các test tích hợp không đổi; khi cần demo thì gọi `DemoSeeder` thay cho `DevSeeder` trong `Program.cs` (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng). DB demo dựng bằng `dotnet ef database update --connection "<chuỗi kết nối>"`.
+Seeder cho demo: `DemoSeeder` tạo một DB chỉ có đúng một School Admin (`admin123` / `Msms123#`, trạng thái Hoạt động, không bắt đổi mật khẩu) để thiết lập từ đầu bằng giao diện và import Excel. Ở Development, `Program.cs` chạy `DemoSeeder` thay cho `DevSeeder` khi đặt `Seed:Demo=true` (biến môi trường `Seed__Demo`); mặc định vẫn chạy `DevSeeder` nên các test tích hợp không đổi (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng). DB demo dựng bằng `dotnet ef database update --connection "<chuỗi kết nối>"`.
 
 ### Không dùng
 
@@ -116,7 +116,7 @@ MSMS.Api/
     Entities/        mỗi file một entity, tên số ít (Campus.cs, TeachingSession.cs)
     DevSeeder.cs     dữ liệu mẫu cho môi trường dev
     AdminSeeder.cs   School Admin đầu tiên từ cấu hình (môi trường thật)
-    DemoSeeder.cs    seeder demo: chỉ một School Admin cố định (chưa nối vào Program.cs)
+    DemoSeeder.cs    seeder demo: chỉ một School Admin cố định (chạy khi `Seed:Demo=true`)
     TextbookSeeder.cs, Textbooks/   mục lục sách giáo khoa (JSON)
     PersonCodes.cs   sinh mã người
 

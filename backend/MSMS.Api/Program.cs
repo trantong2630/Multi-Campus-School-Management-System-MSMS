@@ -123,10 +123,12 @@ app.MapHub<CommunicationHub>("/signalr", o => o.CloseOnAuthenticationExpiration 
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
-    await DevSeeder.RunAsync(
-        scope.ServiceProvider.GetRequiredService<MsmsDbContext>(),
-        scope.ServiceProvider.GetRequiredService<IClock>(),
-        scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
+    var db = scope.ServiceProvider.GetRequiredService<MsmsDbContext>();
+    var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    // Seed:Demo=true (biến môi trường Seed__Demo) thì chỉ tạo School Admin demo thay cho dữ liệu mẫu đầy đủ.
+    if (app.Configuration.GetValue<bool>("Seed:Demo")) await DemoSeeder.RunAsync(db, clock, logger);
+    else await DevSeeder.RunAsync(db, clock, logger);
 }
 
 // School Admin đầu tiên cho môi trường thật; bỏ qua khi đã có tài khoản (kể cả dữ liệu mẫu ở trên) hoặc chưa đặt cấu hình.
