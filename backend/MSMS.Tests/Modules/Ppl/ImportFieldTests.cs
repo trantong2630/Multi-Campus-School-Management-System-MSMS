@@ -169,7 +169,42 @@ public class StaffImportFieldTests
     public async Task SameNameAndDob_DifferentNid_Allowed()
     {
         using var e = new PplEnv();
-        Assert.True((await ImportRun.Staff(e, null, Row(), Row((9, "333333333333"), (8, "NVB")))).Passed);
+        Assert.True((await ImportRun.Staff(e, null, Row(), Row((9, "333333333333"), (8, "NVB"), (5, "b@school.vn")))).Passed);
+    }
+
+    [Fact(DisplayName = "PPL | Import cán bộ | Trùng email trong file | hai dòng cùng email (khác hoa thường) bị báo lỗi ở dòng sau")]
+    public async Task DuplicateEmail_InsideFile_IsRejected()
+    {
+        using var e = new PplEnv();
+        var o = await ImportRun.Staff(e, null, Row(), Row((9, "333333333333"), (8, "NVB"), (5, "A@School.vn")));
+        Assert.False(o.Passed);
+        Assert.True(o.HasError("Email", "dòng 5"));
+        Assert.Single(o.Errors);
+        Assert.Equal("Dòng 6", o.Errors[0].Location);
+    }
+
+    [Fact(DisplayName = "PPL | Import cán bộ | Trùng email đã có | email đã thuộc một cán bộ khác trong hệ thống bị báo lỗi kèm mã hồ sơ")]
+    public async Task DuplicateEmail_WithExistingStaff_IsRejected()
+    {
+        using var e = new PplEnv();
+        e.Db.Person.Find(PplEnv.Teacher)!.Email = "co.san@school.vn";
+        e.Db.SaveChanges();
+
+        var o = await ImportRun.Staff(e, null, Row((5, "Co.San@school.vn")));
+
+        Assert.False(o.Passed);
+        Assert.True(o.HasError("Email", "CB000010"));
+    }
+
+    [Fact(DisplayName = "PPL | Import cán bộ | Email của phụ huynh | không tính là trùng với email cán bộ")]
+    public async Task EmailOfAParent_DoesNotBlockStaff()
+    {
+        using var e = new PplEnv();
+        e.AddPerson(9001, "Parent", "Phụ huynh có email", null);
+        e.Db.Person.Find(9001)!.Email = "a@school.vn";
+        e.Db.SaveChanges();
+
+        Assert.True((await ImportRun.Staff(e, null, Row())).Passed);
     }
 
     [Fact(DisplayName = "PPL | Import cán bộ | Nhiều lỗi | một dòng nhiều cột sai thì báo đủ từng cột, một ô sai là không ghi gì")]
