@@ -200,6 +200,7 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
 
         var email = Guard.Optional(r.Email, "Email", 150);
         if (email is not null && !Guard.IsEmail(email)) throw ApiException.BadRequest("Email chưa đúng định dạng. Kiểm tra lại địa chỉ email.");
+        await StaffEmailRules.EnsureUniqueAsync(db, email, selfId);
 
         var campus = await db.Campus.FindAsync(r.PrimaryCampusId) ?? throw ApiException.BadRequest("Chọn phân hiệu chính cho cán bộ.");
         if (!campus.IsActive) throw ApiException.BadRequest("Phân hiệu chính đã ngừng hoạt động. Chọn phân hiệu khác.");

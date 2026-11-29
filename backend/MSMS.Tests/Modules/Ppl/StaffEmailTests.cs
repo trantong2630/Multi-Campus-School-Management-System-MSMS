@@ -36,3 +36,48 @@ public class StaffEmailTests
         Assert.Empty(db.Person);
     }
 }
+
+/// <summary>Hai cán bộ không dùng chung một email (không phân biệt hoa thường), khi tạo mới và khi sửa hồ sơ.</summary>
+public class StaffEmailUniqueTests
+{
+    private static StaffRequest Request(string email, string nid = "222222222222") =>
+        new("Nguyễn Văn A", new DateOnly(1990, 1, 1), nid, "Nam", "0912345678", email, PplEnv.Campus1, PplEnv.Dept1, "NEW1", "Giáo viên");
+
+    private static PplEnv WithTakenEmail()
+    {
+        var e = new PplEnv();
+        e.Db.Person.Find(PplEnv.OtherTeacher)!.Email = "da.co@school.vn";
+        e.Db.SaveChanges();
+        return e;
+    }
+
+    [Fact(DisplayName = "PPL | Cán bộ | Tạo mới với email đã có | bị từ chối, không phân biệt hoa thường")]
+    public async Task Create_WithAnExistingEmail_IsRejected()
+    {
+        using var e = WithTakenEmail();
+        await PplEnv.Rejects(() => e.Staff.CreateAsync(Request("DA.CO@School.vn")), "email riêng");
+    }
+
+    [Fact(DisplayName = "PPL | Cán bộ | Sửa sang email của người khác | bị từ chối, hồ sơ giữ nguyên")]
+    public async Task Update_ToAnotherStaffsEmail_IsRejected()
+    {
+        using var e = WithTakenEmail();
+        var before = e.Db.Person.Find(PplEnv.Teacher)!.Email;
+
+        await PplEnv.Rejects(() => e.Staff.UpdateAsync(PplEnv.Teacher, Request("da.co@school.vn")), "email riêng");
+
+        Assert.Equal(before, e.Db.Person.Find(PplEnv.Teacher)!.Email);
+    }
+
+    [Fact(DisplayName = "PPL | Cán bộ | Sửa giữ nguyên email của chính mình | không bị tính là trùng")]
+    public async Task Update_KeepingOwnEmail_IsAllowed()
+    {
+        using var e = new PplEnv();
+        e.Db.Person.Find(PplEnv.Teacher)!.Email = "toi@school.vn";
+        e.Db.SaveChanges();
+
+        await e.Staff.UpdateAsync(PplEnv.Teacher, Request("TOI@school.vn", PplEnv.ExistingNid));
+
+        Assert.Equal("TOI@school.vn", e.Db.Person.Find(PplEnv.Teacher)!.Email);
+    }
+}
