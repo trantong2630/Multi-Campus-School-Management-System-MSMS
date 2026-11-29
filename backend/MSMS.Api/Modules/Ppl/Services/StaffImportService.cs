@@ -93,6 +93,12 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var existingIds = await db.Person.Where(p => p.NationalId != null)
                 .ToDictionaryAsync(p => p.NationalId!, p => p.PersonCode);
+            // Email cán bộ dùng nhận mã OTP nên không được dùng chung giữa hai cán bộ.
+            var existingEmails = (await db.Person.AsNoTracking().Where(p => p.PersonType == "Staff" && p.Email != null)
+                    .Select(p => new { p.Email, p.PersonCode }).ToListAsync())
+                .GroupBy(p => p.Email!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().PersonCode, StringComparer.OrdinalIgnoreCase);
+            var fileEmails = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             var skipped = new List<StaffImportSkipped>();
             var valid = new List<(int Row, string Name, DateOnly Dob, string NationalId, string? Gender, string? Phone, string? Email, int? DeptId, int CampusId, string? Abbr)>();
@@ -145,6 +151,11 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 var email = ws.Cell(row, 5).Text();
                 if (email.Length == 0) Err(5, "Thiếu email. Email dùng để nhận mã OTP của tài khoản.");
                 else if (!Guard.IsEmail(email) || email.Length > 150) Err(5, "Email chưa đúng định dạng.");
+                else if (existingEmails.TryGetValue(email, out var emailOwner))
+                    Err(5, $"Email này đã thuộc hồ sơ {emailOwner}. Mỗi cán bộ dùng một email riêng.");
+                else if (fileEmails.TryGetValue(email, out var emailRow))
+                    Err(5, $"Trùng email với dòng {emailRow} trong cùng file. Xóa hoặc sửa một trong hai dòng.");
+                else fileEmails[email] = row;
 
                 int? deptId = null;
                 var deptName = ws.Cell(row, 6).Text();
