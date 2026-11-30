@@ -177,23 +177,63 @@ function WeekGrid({ monday, sessions, loading, detail }: {
   );
 }
 
-/** Lịch dạy của giáo viên đang đăng nhập. */
+type TeacherView = 'mine' | 'department';
+
+/** Lịch dạy của giáo viên đang đăng nhập; tổ trưởng xem thêm lịch tuần của giáo viên trong tổ, chỉ đọc. */
 function MySchedule() {
+  const { user } = useAuth();
+  const isHead = !!user?.scope?.headDepartmentIds.length;
+  const [view, setView] = useState<TeacherView>('mine');
+  const [teacherId, setTeacherId] = useState<number | undefined>();
   const [monday, setMonday] = useState<Dayjs>(() => dayjs().startOf('week'));
   const from = toDateString(monday);
   const to = toDateString(monday.add(5, 'day'));
-  const sessions = useQuery({ queryKey: ['scd', 'mine', from, to], queryFn: () => scdApi.mine(from, to) });
+  const department = isHead && view === 'department';
+
+  const mine = useQuery({ queryKey: ['scd', 'mine', from, to], queryFn: () => scdApi.mine(from, to), enabled: !department });
+  const teachers = useQuery({
+    queryKey: ['scd', 'departmentTeachers'], queryFn: scdApi.departmentTeachers, enabled: department,
+    select: (list) => list.filter((t) => t.teacherId !== user?.personId)
+      .map((t) => ({ value: t.teacherId, label: t.abbr ? `${t.name} (${t.abbr})` : t.name })),
+  });
+  const colleague = useQuery({
+    queryKey: ['scd', 'departmentTeacherWeek', teacherId, from, to],
+    queryFn: () => scdApi.departmentTeacherWeek(teacherId!, from, to),
+    enabled: department && teacherId !== undefined,
+  });
+  const sessions = department ? colleague : mine;
 
   return (
     <>
-      <PageHeader title="Lịch dạy của tôi" />
-      {sessions.isSuccess && sessions.data.length === 0 && (
-        <InlineAlert type="info" title="Tuần này không có tiết dạy nào" description="Tuần nghỉ, tuần chưa phát hành thời khóa biểu hoặc bạn chưa được phân công dạy." />
+      <PageHeader title={isHead ? 'Lịch dạy' : 'Lịch dạy của tôi'} />
+      {department && teacherId === undefined ? (
+        <InlineAlert type="info" title="Chọn một giáo viên trong tổ để xem lịch" description="Lịch hiện theo tuần, Thứ 2 đến Thứ 7, gồm tiết ở mọi phân hiệu." />
+      ) : sessions.isSuccess && sessions.data.length === 0 && (
+        <InlineAlert
+          type="info" title="Tuần này không có tiết dạy nào"
+          description={department ? 'Tuần nghỉ, tuần chưa phát hành thời khóa biểu hoặc thầy cô chưa được phân công dạy.' : 'Tuần nghỉ, tuần chưa phát hành thời khóa biểu hoặc bạn chưa được phân công dạy.'}
+        />
       )}
-      <FilterBar><WeekNav monday={monday} onChange={setMonday} /></FilterBar>
-      <Card className="table-card">
-        <WeekGrid monday={monday} sessions={sessions.data} loading={sessions.isLoading} detail={(s) => s.className} />
-      </Card>
+      <FilterBar>
+        {isHead && (
+          <Segmented
+            value={view} onChange={(v) => setView(v as TeacherView)}
+            options={[{ value: 'mine', label: 'Của tôi' }, { value: 'department', label: 'Giáo viên trong tổ' }]}
+          />
+        )}
+        {department && (
+          <Select
+            showSearch filterOption={filterByLabel} style={{ minWidth: 220 }} value={teacherId} onChange={setTeacherId}
+            placeholder="Chọn giáo viên" loading={teachers.isLoading} options={teachers.data}
+          />
+        )}
+        <WeekNav monday={monday} onChange={setMonday} />
+      </FilterBar>
+      {!(department && teacherId === undefined) && (
+        <Card className="table-card">
+          <WeekGrid monday={monday} sessions={sessions.data} loading={sessions.isLoading} detail={(s) => s.className} />
+        </Card>
+      )}
     </>
   );
 }

@@ -559,7 +559,7 @@ Màn hình Lịch dạy của Principal (mọi phân hiệu) và Vice Principal 
 
 **4.4.15 — Xem lịch dạy của mình / View My Teaching Schedule**  
 `BE + Web + Mobile` · 2 MD · dep: 4.4.11  
-Giáo viên xem lịch dạy theo ngày và theo tuần, gồm tiết bù và tiết được phân dạy thay; tiết Chờ xử lý và Đã hủy hiện rõ trạng thái.
+Giáo viên xem lịch dạy theo ngày và theo tuần, gồm tiết bù và tiết được phân dạy thay; tiết Chờ xử lý và Đã hủy hiện rõ trạng thái. Tổ trưởng có thêm cách xem Giáo viên trong tổ trên web: chọn một giáo viên thuộc tổ mình (theo tổ ghi trong hồ sơ) để xem lưới tuần Thứ 2–7 của người đó, gồm tiết ở mọi phân hiệu, chỉ đọc; Backend từ chối giáo viên ngoài tổ và người không còn giữ trách nhiệm tổ trưởng (BR-09).
 
 **4.4.16 — Xem lịch học của lớp / View Class Schedule**  
 `BE + Web + Mobile` · 1.5 MD · dep: 4.4.11  

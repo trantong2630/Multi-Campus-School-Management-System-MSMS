@@ -183,6 +183,21 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
         return await ProjectSessions(query);
     }
 
+    /// <summary>
+    /// Tổ trưởng xem lịch dạy của một giáo viên thuộc tổ mình (theo tổ ghi trong hồ sơ), gồm tiết ở mọi phân hiệu, chỉ đọc.
+    /// Cùng phạm vi giáo viên với khai báo vắng (BR-09, BR-16).
+    /// </summary>
+    public async Task<List<ViewSessionDto>> GetDepartmentTeacherSessionsAsync(int teacherId, DateOnly from, DateOnly to)
+    {
+        CheckRange(from, to);
+        var departments = await scope.HeadDepartmentIdsAsync();
+        if (departments.Count == 0) throw ApiException.Forbidden("Chỉ tổ trưởng đang giữ trách nhiệm mới xem được lịch dạy của giáo viên trong tổ.");
+        if (!await db.StaffProfile.AnyAsync(t => t.StaffId == teacherId && t.DepartmentId != null && departments.Contains(t.DepartmentId.Value)))
+            throw ApiException.Forbidden("Giáo viên này không thuộc tổ bạn đang làm tổ trưởng.");
+        return await ProjectSessions(db.TeachingSession.AsNoTracking()
+            .Where(s => s.TeacherId == teacherId && s.SessionDate >= from && s.SessionDate <= to));
+    }
+
     /// <summary>Học sinh xem lịch học của mình: các tiết của lớp em có ghi danh hiệu lực vào ngày của tiết (BR-17).</summary>
     public async Task<List<ViewSessionDto>> GetStudentSessionsAsync(DateOnly from, DateOnly to)
     {
