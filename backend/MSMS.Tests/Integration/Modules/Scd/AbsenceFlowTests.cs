@@ -453,4 +453,41 @@ public class AbsenceFlowTests(ApiFactory f)
         var r = await (await f.LoginAsync(w.ViceA.Username)).PostAsync($"/api/scd/absences/pending/{sess}/resolve", new { action = "Cancel" });
         Assert.Equal(200, r.Status);
     }
+
+    // ------------------------------------------------------------------ Xem các tiết của một khai báo
+
+    [Fact]
+    public async Task ADJ_31_Sessions_of_an_absence_stay_viewable_after_approval_with_their_current_state()
+    {
+        var x = await DeclaredAsync();
+        await ProposeAllAsync(x);
+        Assert.Equal(200, (await x.Head.PostAsync($"/api/scd/absences/department/{x.AbsenceId}/submit")).Status);
+        var viceA = await f.LoginAsync(w.ViceA.Username);
+        Assert.Equal(200, (await viceA.PostAsync($"/api/scd/absences/{x.AbsenceId}/approve")).Status);
+
+        // hiệu phó A: hai tiết ở phân hiệu A, đã xử lý nhưng vẫn xem được, theo tình trạng hiện tại
+        var a = await viceA.GetAsync($"/api/scd/absences/{x.AbsenceId}/sessions?campusId={w.CampusAId}");
+        Assert.Equal(200, a.Status);
+        var rows = a.Body!.AsArray();
+        Assert.Equal(2, rows.Count);
+        var a1 = rows.Single(r => r!["sessionId"]!.GetValue<long>() == x.SessA1)!;
+        Assert.Equal("Scheduled", a1["status"]!.GetValue<string>());
+        Assert.Equal(x.S.Sub.FullName, a1["teacherName"]!.GetValue<string>());
+        Assert.Equal("Cancelled", rows.Single(r => r!["sessionId"]!.GetValue<long>() == x.SessA2)!["status"]!.GetValue<string>());
+        // hiệu phó A không xem phân hiệu B
+        Assert.Equal(403, (await viceA.GetAsync($"/api/scd/absences/{x.AbsenceId}/sessions?campusId={w.CampusBId}")).Status);
+        // Hiệu trưởng xem phân hiệu B: tiết còn chờ, kèm đề xuất của tổ trưởng
+        var principal = await f.LoginAsync(w.Principal.Username);
+        var b = (await principal.GetAsync($"/api/scd/absences/{x.AbsenceId}/sessions?campusId={w.CampusBId}")).Body!.AsArray();
+        Assert.Equal("Pending", Assert.Single(b)!["status"]!.GetValue<string>());
+        Assert.Equal("Substitute", b[0]!["proposedAction"]!.GetValue<string>());
+        Assert.Null(b[0]!["teacherName"]);
+
+        // tổ trưởng xem cả ba tiết ở mọi phân hiệu; tổ trưởng tổ khác thì không
+        Assert.Equal(3, (await x.Head.GetAsync($"/api/scd/absences/department/{x.AbsenceId}/sessions")).Body!.AsArray().Count);
+        var other = await w.NewScenarioAsync();
+        var otherHead = await f.LoginAsync(other.Head.Username);
+        Assert.Equal(403, (await otherHead.GetAsync($"/api/scd/absences/department/{x.AbsenceId}/sessions")).Status);
+        Assert.Equal(404, (await x.Head.GetAsync("/api/scd/absences/department/999999/sessions")).Status);
+    }
 }

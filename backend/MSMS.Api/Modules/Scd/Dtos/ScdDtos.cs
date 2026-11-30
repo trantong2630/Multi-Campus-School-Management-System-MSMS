@@ -94,6 +94,14 @@ public record AbsenceDto(
     int AbsenceId, int TeacherId, string TeacherName, string? TeacherAbbr, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int> SlotIds,
     string? Reason, string? DeclaredByName, DateTime CreatedAt, int PendingCount, int HandledCount, bool CanDelete, int MissedCount, bool IsPast,
     int AwaitingCount, int DecidedCount, bool CanApprove, string Status, DateTime? SubmittedAt, string? ReturnReason, int DecidableCount, bool CanSubmit, bool CanReturn);
+/// <summary>
+/// Một tiết của khai báo vắng, theo tình trạng HIỆN TẠI (kể cả khi hiệu phó sửa tay sau khi duyệt). Status: Pending (còn chờ, kèm đề xuất của tổ trưởng nếu có),
+/// Scheduled (có người dạy, TeacherName) hoặc Cancelled (đã hủy). Ended: tiết đã kết thúc; Pending mà Ended là tiết bỏ lỡ.
+/// </summary>
+public record AbsenceSessionDto(
+    long SessionId, DateOnly Date, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
+    string ClassName, string SubjectName, string CampusName, string Status, string? TeacherName,
+    string? ProposedAction, string? ProposedTeacherName, bool Ended);
 public record DeclareAbsenceRequest(int TeacherId, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int>? SlotIds, string? Reason);
 public record DeclareAbsenceResultDto(int AbsenceId, int PendingCount);
 public record DeleteAbsenceResultDto(int RestoredCount);

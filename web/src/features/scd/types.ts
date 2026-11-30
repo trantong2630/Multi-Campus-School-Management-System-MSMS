@@ -330,6 +330,27 @@ export interface PendingSession {
   absenceTo: string | null;
 }
 
+/** Một tiết của khai báo vắng theo tình trạng hiện tại, kể cả khi đã xử lý hay đã qua. */
+export interface AbsenceSession {
+  sessionId: number;
+  date: string;
+  sessionOfDay: 'Morning' | 'Afternoon';
+  periodNo: number;
+  startTime: string;
+  endTime: string;
+  className: string;
+  subjectName: string;
+  campusName: string;
+  /** Pending: còn chờ (kèm đề xuất nếu có); Scheduled: có người dạy; Cancelled: đã hủy. */
+  status: 'Pending' | 'Scheduled' | 'Cancelled';
+  /** Người đang dạy tiết, chỉ có khi Scheduled. */
+  teacherName: string | null;
+  proposedAction: 'Substitute' | 'Cancel' | null;
+  proposedTeacherName: string | null;
+  /** Tiết đã kết thúc; Pending mà đã kết thúc là tiết bỏ lỡ. */
+  ended: boolean;
+}
+
 export interface ProposeBody {
   /** Clear là bỏ đề xuất. */
   action: 'Substitute' | 'Cancel' | 'Clear';

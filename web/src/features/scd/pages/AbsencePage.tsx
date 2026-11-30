@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, DatePicker, Select, Switch, Tabs, Tag, Tooltip } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { BadgeCheck, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Key } from 'react';
 import { useAuth } from '@/app/AuthProvider';
 import { schApi } from '@/features/sch/api';
@@ -15,9 +15,11 @@ import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, formatTime, sessionOfDayLabel, toDateString, weekdayOfDate } from '@/shared/lib/format';
 import { scdApi } from '../api';
 import { ReturnAbsenceModal } from '../components/AbsenceModals';
+import { AbsenceSessionList } from '../components/AbsenceSessionList';
 import { absenceScopeLabel } from '../labels';
 import type { Absence, PendingSession } from '../types';
 import { useScdCampus } from '../useScdCampus';
+import { filterByLabel } from '@/shared/lib/search';
 
 /**
  * SCD-03: giáo viên vắng. Tổ trưởng khai báo, quyết định từng tiết rồi gửi duyệt; hiệu phó thấy khai báo đã gửi, bấm một khai báo để xem các tiết kèm quyết định của tổ trưởng, rồi Duyệt hoặc Trả lại kèm lý do (BR-16). Xử lý riêng một tiết thì dùng lưới Lịch dạy ở chế độ Điều chỉnh, không có nút riêng ở đây.
@@ -79,7 +81,7 @@ function PendingTab({ campusId, lead, canManage }: { campusId: number; lead: Rea
           format="DD/MM/YYYY" allowClear value={range} placeholder={['Từ ngày', 'Đến ngày']}
           onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)}
         />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Lớp" style={{ minWidth: 140 }} value={classId} onChange={setClassId} options={classes.data} />
+        <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" style={{ minWidth: 140 }} value={classId} onChange={setClassId} options={classes.data} />
       </FilterBar>
       <Card className="table-card">
         <DataTable<PendingSession>
@@ -127,7 +129,6 @@ function StateTag({ a }: { a: Absence }) {
 
 function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number; lead: React.ReactNode; canManage: boolean; onChanged: () => void }) {
   const absences = useQuery({ queryKey: ['scd', 'absences', campusId], queryFn: () => scdApi.absences(campusId) });
-  const pending = useQuery({ queryKey: ['scd', 'pending', campusId, undefined, undefined, undefined], queryFn: () => scdApi.pending(campusId, {}) });
   const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
   const [showPast, setShowPast] = useState(false);
   const [returning, setReturning] = useState<{ absenceId: number; title: string } | null>(null);
@@ -137,15 +138,6 @@ function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number
   const all = absences.data ?? [];
   const visible = all.filter((a) => (showPast || !a.isPast) && !inProgress(a));
   const hiddenPast = all.filter((a) => a.isPast).length;
-
-  const sessionsByAbsence = useMemo(() => {
-    const map = new Map<number, PendingSession[]>();
-    for (const s of pending.data ?? []) {
-      if (s.absenceId === null) continue;
-      map.set(s.absenceId, [...(map.get(s.absenceId) ?? []), s]);
-    }
-    return map;
-  }, [pending.data]);
 
   useEffect(() => {
     if (!openNeedingApproval.current || !absences.data) return;
@@ -192,8 +184,13 @@ function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number
             expandedRowKeys: expanded,
             onExpandedRowsChange: (keys) => setExpanded([...keys]),
             expandRowByClick: true,
-            rowExpandable: (a) => (sessionsByAbsence.get(a.absenceId)?.length ?? 0) > 0,
-            expandedRowRender: (a) => <AbsenceSessions sessions={sessionsByAbsence.get(a.absenceId) ?? []} />,
+            // Mọi khai báo đều mở ra xem được các tiết, kể cả đã duyệt hay đã qua.
+            expandedRowRender: (a) => (
+              <AbsenceSessionList
+                queryKey={['scd', 'absenceSessions', a.absenceId, campusId]} load={() => scdApi.absenceSessions(a.absenceId, campusId)}
+                noProposalHint="Chưa có đề xuất — bạn xử lý riêng trên lưới Điều chỉnh"
+              />
+            ),
           }}
           columns={[
             { title: 'Giáo viên', key: 't', width: 200, render: (_: unknown, a: Absence) => <>{a.teacherName} {a.teacherAbbr && <code className="mono">{a.teacherAbbr}</code>}</> },
@@ -240,34 +237,5 @@ function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number
       </Card>
       <ReturnAbsenceModal target={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); onChanged(); }} />
     </>
-  );
-}
-
-/** Các tiết Chờ xử lý của một khai báo ở phân hiệu này, kèm quyết định của tổ trưởng (chỉ xem). */
-function AbsenceSessions({ sessions }: { sessions: PendingSession[] }) {
-  return (
-    <DataTable<PendingSession>
-      rowKey="sessionId" dataSource={sessions} pagination={false} sticky={false} size="small"
-      columns={[
-        {
-          title: 'Ngày', dataIndex: 'date', width: 150, className: 'tabular',
-          render: (v: string) => <>{weekdayOfDate(v)}<span className="cell-sub cell-sub--date">{formatDate(v)}</span></>,
-        },
-        {
-          title: 'Tiết', key: 'slot', width: 170,
-          render: (_: unknown, s: PendingSession) => (
-            <>{sessionOfDayLabel(s.sessionOfDay)} · Tiết {s.periodNo}<span className="cell-sub">{formatTime(s.startTime)}–{formatTime(s.endTime)}</span></>
-          ),
-        },
-        { title: 'Lớp', dataIndex: 'className', width: 90 },
-        { title: 'Môn', dataIndex: 'subjectName', width: 140 },
-        {
-          title: 'Quyết định của tổ trưởng', key: 'decision',
-          render: (_: unknown, s: PendingSession) => s.proposedAction === 'Cancel' ? <Tag color="red">Hủy tiết</Tag>
-            : s.proposedAction === 'Substitute' ? <Tag color="blue">Dạy thay: {s.proposedTeacherName}</Tag>
-              : <span className="muted">Chưa có đề xuất — bạn xử lý riêng trên lưới Điều chỉnh</span>,
-        },
-      ]}
-    />
   );
 }

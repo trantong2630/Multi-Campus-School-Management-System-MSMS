@@ -14,6 +14,7 @@ import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, formatTime, sessionOfDayLabel, weekdayOfDate } from '@/shared/lib/format';
 import { scdApi } from '../api';
 import { DeclareAbsenceModal, ProposeModal } from '../components/AbsenceModals';
+import { AbsenceSessionList } from '../components/AbsenceSessionList';
 import { absenceScopeLabel } from '../labels';
 import type { Absence, PendingSession } from '../types';
 
@@ -124,8 +125,12 @@ export function DepartmentAbsencePage() {
             expandedRowKeys: expanded,
             onExpandedRowsChange: (keys) => setExpanded([...keys]),
             expandRowByClick: true,
-            rowExpandable: (a) => !a.isPast && (sessionsByAbsence.get(a.absenceId)?.length ?? 0) > 0,
-            expandedRowRender: (a) => (
+            // Khai báo còn tiết để quyết định thì mở bảng quyết định; còn lại (đã duyệt, đã qua) mở danh sách các tiết theo tình trạng hiện tại.
+            expandedRowRender: (a) => a.isPast || !(sessionsByAbsence.get(a.absenceId)?.length) ? (
+              <AbsenceSessionList
+                queryKey={['scd', 'departmentAbsenceSessions', a.absenceId]} load={() => scdApi.departmentAbsenceSessions(a.absenceId)} showCampus
+              />
+            ) : (
               <>
                 {a.status === 'Returned' && a.returnReason && (
                   <InlineAlert type="warning" title="Hiệu phó trả khai báo này về" description={a.returnReason} />

@@ -1,7 +1,7 @@
 import { apiClient } from '@/app/apiClient';
 import type {
   Absence, AdjustResult, AdjustWeek, ApproveResult, CampusOption, DaySchedule, DeclareAbsenceBody, DraftOptions,
-  GridClass, MakeUpBody, MySession, PendingSession, ProposeBody, PublishPreview, PublishResult, ResolveBody, ResponsibilityList, TeacherAvailability, TeacherOption,
+  AbsenceSession, GridClass, MakeUpBody, MySession, PendingSession, ProposeBody, PublishPreview, PublishResult, ResolveBody, ResponsibilityList, TeacherAvailability, TeacherOption,
   StudentClass, TimetableImportResult, TimetableVersion, VersionGrid, ViewSession,
 } from './types';
 
@@ -70,6 +70,8 @@ export const scdApi = {
     apiClient.post<{ absenceId: number; status: string }>(`/scd/absences/${id}/return`, { reason }).then((r) => r.data),
   pending: (campusId: number, params: { from?: string; to?: string; classId?: number }) =>
     apiClient.get<PendingSession[]>('/scd/absences/pending', { params: { campusId, ...params } }).then((r) => r.data),
+  absenceSessions: (id: number, campusId: number) =>
+    apiClient.get<AbsenceSession[]>(`/scd/absences/${id}/sessions`, { params: { campusId } }).then((r) => r.data),
   pendingSuggestions: (sessionId: number) =>
     apiClient.get<TeacherAvailability[]>(`/scd/absences/pending/${sessionId}/suggestions`).then((r) => r.data),
   resolvePending: (sessionId: number, body: ResolveBody) =>
@@ -84,6 +86,8 @@ export const scdApi = {
     apiClient.post<{ absenceId: number; status: string }>(`/scd/absences/department/${id}/submit`).then((r) => r.data),
   deleteDepartmentAbsence: (id: number) =>
     apiClient.delete<{ restoredCount: number }>(`/scd/absences/department/${id}`).then((r) => r.data),
+  departmentAbsenceSessions: (id: number) =>
+    apiClient.get<AbsenceSession[]>(`/scd/absences/department/${id}/sessions`).then((r) => r.data),
   departmentPending: () => apiClient.get<PendingSession[]>('/scd/absences/department/pending').then((r) => r.data),
   departmentSuggestions: (sessionId: number) =>
     apiClient.get<TeacherAvailability[]>(`/scd/absences/department/pending/${sessionId}/suggestions`).then((r) => r.data),
