@@ -38,6 +38,7 @@ import type {
   TeachingStudentItem,
 } from '../types';
 import './chat.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 const TONES: AccentName[] = ['green', 'sky', 'violet', 'amber', 'teal', 'coral'];
 
@@ -797,7 +798,7 @@ export function ChatPage() {
                 <Select
                   showSearch
                   placeholder="Tìm và chọn học sinh..."
-                  optionFilterProp="label"
+                  filterOption={filterByLabel}
                   onChange={handleStudentChange}
                   options={teachingStudents.map((s) => ({
                     value: s.studentId,
