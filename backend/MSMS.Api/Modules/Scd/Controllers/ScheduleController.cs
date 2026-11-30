@@ -29,6 +29,10 @@ public class ScheduleController(ScheduleQueryService query) : ControllerBase
     public Task<List<ViewSessionDto>> ByTeacher([FromQuery] int teacherId, [FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
         query.GetTeacherSessionsAsync(teacherId, from, to);
 
+    [HttpGet("department/teacher"), Authorize(Policy = Policies.Teacher)]
+    public Task<List<ViewSessionDto>> DepartmentTeacher([FromQuery] int teacherId, [FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
+        query.GetDepartmentTeacherSessionsAsync(teacherId, from, to);
+
     [HttpGet("student"), Authorize(Policy = Policies.Student)]
     public Task<List<ViewSessionDto>> Student([FromQuery] DateOnly from, [FromQuery] DateOnly to) => query.GetStudentSessionsAsync(from, to);
 

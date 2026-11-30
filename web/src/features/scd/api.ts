@@ -51,6 +51,8 @@ export const scdApi = {
     apiClient.get<ResponsibilityList>('/scd/responsibilities', { params: { campusId, subjectId } }).then((r) => r.data),
   byTeacher: (teacherId: number, from: string, to: string) =>
     apiClient.get<ViewSession[]>('/scd/schedule/teacher', { params: { teacherId, from, to } }).then((r) => r.data),
+  departmentTeacherWeek: (teacherId: number, from: string, to: string) =>
+    apiClient.get<ViewSession[]>('/scd/schedule/department/teacher', { params: { teacherId, from, to } }).then((r) => r.data),
 
   // ---- SCD-02: điều chỉnh lịch dạy ----
   adjustWeek: (classId: number, weekStart: string) =>

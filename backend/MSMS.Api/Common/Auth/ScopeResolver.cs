@@ -13,6 +13,7 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
 {
     private IReadOnlyList<int>? _ledCampuses;
     private IReadOnlyList<int>? _homeroomClasses;
+    private IReadOnlyList<int>? _headDepartments;
 
     /// <summary>Các phân hiệu mà Vice Principal đang phụ trách tại hôm nay.</summary>
     public async Task<IReadOnlyList<int>> LedCampusIdsAsync()
@@ -45,6 +46,15 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
         if (_homeroomClasses is not null) return _homeroomClasses;
         _homeroomClasses = (await new AccountScopeResolver(db, clock).ResolveAsync(user.PersonId, user.AccountType)).HomeroomClassIds;
         return _homeroomClasses;
+    }
+
+    /// <summary>Các tổ mà giáo viên đang làm tổ trưởng tại hôm nay.</summary>
+    public async Task<IReadOnlyList<int>> HeadDepartmentIdsAsync()
+    {
+        if (user.AccountType != AccountTypes.Teacher) return [];
+        if (_headDepartments is not null) return _headDepartments;
+        _headDepartments = (await new AccountScopeResolver(db, clock).ResolveAsync(user.PersonId, user.AccountType)).HeadDepartmentIds;
+        return _headDepartments;
     }
 
     /// <summary>Danh bạ học sinh: SA và HT toàn trường; HP chỉ học sinh từng ghi danh ở phân hiệu mình phụ trách.</summary>

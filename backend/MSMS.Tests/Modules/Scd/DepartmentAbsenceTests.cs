@@ -67,13 +67,16 @@ public class DepartmentAbsenceTests
         /// <summary>Lưới Điều chỉnh (SCD-02) của hiệu phó 1.</summary>
         public ScheduleAdjustmentService Adjust1 => Build<ScheduleAdjustmentService>(AccountTypes.VicePrincipal, Vice1);
 
+        /// <summary>Phần đọc lịch dạy (SCD-01) của một giáo viên.</summary>
+        public ScheduleQueryService QueryAs(int teacherId) => Build<ScheduleQueryService>(AccountTypes.Teacher, teacherId);
+
         private T Build<T>(string accountType, int personId) where T : class
         {
             var user = UserOf(accountType, personId);
             var provider = new ServiceCollection()
                 .AddSingleton(Db).AddSingleton(user).AddSingleton(Clock).AddLogging().AddSingleton<IEmailSender>(Mail)
                 .AddScoped<ScopeResolver>().AddScoped<AuditWriter>().AddScoped<NotificationSender>().AddScoped<ScheduleSupport>()
-                .AddScoped<SchoolDayService>().AddScoped<AssignmentEmailNotifier>()
+                .AddScoped<SchoolDayService>().AddScoped<AssignmentEmailNotifier>().AddScoped<TimetablePublishService>()
                 .BuildServiceProvider();
             return ActivatorUtilities.CreateInstance<T>(provider);
         }
@@ -161,6 +164,34 @@ public class DepartmentAbsenceTests
     }
 
     private static async Task<string> MessageOf(Func<Task> act) => (await Assert.ThrowsAsync<ApiException>(act)).Message;
+
+    // ---------------------------------------------------------------- Xem lịch dạy của giáo viên trong tổ
+
+    [Fact(DisplayName = "SCD | Tổ trưởng | Xem lịch dạy giáo viên của tổ | thấy tiết ở mọi phân hiệu")]
+    public async Task Head_ViewsDepartmentTeacherSchedule_AllCampuses()
+    {
+        var (env, s1, s2, _) = Create();
+
+        var sessions = await env.QueryAs(Head).GetDepartmentTeacherSessionsAsync(MathA, Monday, Monday);
+
+        Assert.Equal(new[] { s1, s2 }, sessions.Select(s => s.SessionId).OrderBy(id => id));
+    }
+
+    [Fact(DisplayName = "SCD | Tổ trưởng | Xem lịch dạy giáo viên tổ khác | bị từ chối")]
+    public async Task Head_CannotViewOtherDepartmentTeacherSchedule()
+    {
+        var (env, _, _, _) = Create();
+
+        Assert.Equal(403, await StatusOf(() => env.QueryAs(Head).GetDepartmentTeacherSessionsAsync(LitTeacher, Monday, Monday)));
+    }
+
+    [Fact(DisplayName = "SCD | Giáo viên không phải tổ trưởng | Xem lịch dạy giáo viên cùng tổ | bị từ chối")]
+    public async Task NonHead_CannotViewDepartmentTeacherSchedule()
+    {
+        var (env, _, _, _) = Create();
+
+        Assert.Equal(403, await StatusOf(() => env.QueryAs(NotHead).GetDepartmentTeacherSessionsAsync(MathA, Monday, Monday)));
+    }
 
     // ---------------------------------------------------------------- Khai báo (tổ trưởng)
 
