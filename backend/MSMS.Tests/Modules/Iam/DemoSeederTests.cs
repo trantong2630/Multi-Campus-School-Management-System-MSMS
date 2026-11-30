@@ -7,8 +7,8 @@ using MSMS.Api.Modules.Iam.Dtos;
 namespace MSMS.Tests.Modules.Iam;
 
 /// <summary>
-/// Seeder demo: tạo sẵn những người đăng nhập trong kịch bản demo (admin, lãnh đạo, 4 giáo viên, 3 học sinh, 3 phụ huynh) cùng phần nền tối thiểu;
-/// mọi tài khoản Hoạt động với cùng mật khẩu; chỉ chạy khi chưa có tài khoản nào.
+/// Seeder demo: dựng sẵn trường THCS Lạc Sơn (danh mục nền, 27 cán bộ, 45 học sinh, 44 phụ huynh, trách nhiệm), mọi người có tài khoản
+/// Hoạt động với cùng mật khẩu; chỉ chạy khi chưa có tài khoản nào.
 /// </summary>
 public class DemoSeederTests
 {
@@ -19,47 +19,55 @@ public class DemoSeederTests
     }
 
     [Fact]
-    public async Task EmptyDatabase_CreatesTheDemoAccountsAllActiveWithTheSamePassword()
+    public async Task EmptyDatabase_GivesEveryoneAnActiveAccountWithTheSamePassword()
     {
         using var f = new AuthTestFixture();
 
         await Run(f);
 
-        var accounts = await f.Db.Account.Include(a => a.Person).ToListAsync();
-        Assert.Equal(14, accounts.Count);
+        var accounts = await f.Db.Account.ToListAsync();
+        Assert.Equal(117, accounts.Count);
         Assert.All(accounts, a => Assert.Equal(AccountStatuses.Active, a.Status));   // không bắt đổi mật khẩu
         Assert.All(accounts, a => Assert.NotEqual(DemoSeeder.Password, a.PasswordHash));   // lưu băm, không lưu mật khẩu
         Assert.Equal(1, accounts.Count(a => a.AccountType == AccountTypes.SchoolAdmin));
         Assert.Equal(1, accounts.Count(a => a.AccountType == AccountTypes.Principal));
         Assert.Equal(2, accounts.Count(a => a.AccountType == AccountTypes.VicePrincipal));
-        Assert.Equal(4, accounts.Count(a => a.AccountType == AccountTypes.Teacher));
-        Assert.Equal(3, accounts.Count(a => a.AccountType == AccountTypes.Student));
-        Assert.Equal(3, accounts.Count(a => a.AccountType == AccountTypes.Parent));
+        Assert.Equal(24, accounts.Count(a => a.AccountType == AccountTypes.Teacher));
+        Assert.Equal(45, accounts.Count(a => a.AccountType == AccountTypes.Student));
+        Assert.Equal(44, accounts.Count(a => a.AccountType == AccountTypes.Parent));
 
-        foreach (var a in accounts)
-            Assert.NotNull(await f.Auth.LoginAsync(new LoginRequest(a.Username, DemoSeeder.Password), "test-device"));
+        foreach (var username in new[] { DemoSeeder.Username, accounts.First(a => a.AccountType == AccountTypes.Teacher).Username,
+                     accounts.First(a => a.AccountType == AccountTypes.Parent).Username })
+            Assert.NotNull(await f.Auth.LoginAsync(new LoginRequest(username, DemoSeeder.Password), "test-device"));
     }
 
     [Fact]
-    public async Task EmptyDatabase_SeedsOnlyTheGroundworkTheirProfilesNeed()
+    public async Task EmptyDatabase_SeedsTheGroundworkPlacementsLinksAndResponsibilities()
     {
         using var f = new AuthTestFixture();
 
         await Run(f);
 
+        Assert.Equal(1, await f.Db.SchoolProfile.CountAsync());
         Assert.Equal(2, await f.Db.Campus.CountAsync());
         Assert.Equal(3, await f.Db.SubjectDepartment.CountAsync());
-        Assert.Equal(0, await f.Db.Subject.CountAsync());
-        Assert.Equal("2026-2027", (await f.Db.AcademicYear.SingleAsync()).Name);
-        Assert.Equal(["6A1", "9A1"], await f.Db.Class.OrderBy(c => c.Name).Select(c => c.Name).ToListAsync());
-        Assert.Equal(7, await f.Db.StaffProfile.CountAsync());
-        Assert.Equal(["DUNGPK01", "KHOAMG01", "KIENTD01", "PHUONGLM01"],
-            await f.Db.StaffProfile.Where(s => s.TeacherAbbr != null).OrderBy(s => s.TeacherAbbr).Select(s => s.TeacherAbbr!).ToListAsync());
-        Assert.Equal(3, await f.Db.Enrollment.CountAsync());
-        Assert.Equal(3, await f.Db.ParentStudentLink.CountAsync());
-        Assert.Equal(0, await f.Db.CampusLeadership.CountAsync());   // phụ trách, tổ trưởng, chủ nhiệm gán trong demo
-        Assert.Equal(0, await f.Db.DepartmentHead.CountAsync());
-        Assert.Equal(0, await f.Db.HomeroomAssignment.CountAsync());
+        Assert.Equal(["KHTN", "TIN", "TOAN", "VAN"], await f.Db.Subject.OrderBy(s => s.Abbreviation).Select(s => s.Abbreviation).ToListAsync());
+        Assert.Equal(10, await f.Db.PeriodSlot.CountAsync());
+        Assert.Equal("2026-2027", (await f.Db.AcademicYear.SingleAsync(y => y.IsCurrent)).Name);
+        Assert.Equal(2, await f.Db.AcademicYear.CountAsync());
+        Assert.Equal(4, await f.Db.Semester.CountAsync());
+        Assert.Equal(2, await f.Db.Holiday.CountAsync());
+        Assert.Equal(9, await f.Db.Class.CountAsync());
+        Assert.Equal(27, await f.Db.StaffProfile.CountAsync());
+        Assert.Equal(45, await f.Db.Enrollment.CountAsync());
+        Assert.Equal(45, await f.Db.ParentStudentLink.CountAsync());
+        // phụ huynh Đặng Anh Hậu (cùng số điện thoại) là một người, liên kết hai con
+        var hau = await f.Db.Person.SingleAsync(p => p.FullName == "Đặng Anh Hậu");
+        Assert.Equal(2, await f.Db.ParentStudentLink.CountAsync(l => l.ParentId == hau.PersonId));
+        Assert.Equal(2, await f.Db.CampusLeadership.CountAsync());
+        Assert.Equal(3, await f.Db.DepartmentHead.CountAsync());
+        Assert.Equal(9, await f.Db.HomeroomAssignment.CountAsync());
+        Assert.Equal(0, await f.Db.TimetableVersion.CountAsync());   // thời khóa biểu làm trên giao diện
     }
 
     [Fact]
@@ -82,6 +90,6 @@ public class DemoSeederTests
         await Run(f);
         await Run(f);
 
-        Assert.Equal(14, await f.Db.Account.CountAsync());
+        Assert.Equal(117, await f.Db.Account.CountAsync());
     }
 }
