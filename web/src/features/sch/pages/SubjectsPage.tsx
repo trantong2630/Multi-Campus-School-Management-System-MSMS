@@ -26,7 +26,8 @@ export function SubjectsPage() {
   const { user } = useAuth();
   const canWrite = user?.accountType === 'SchoolAdmin';
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'subjects' | 'departments'>('subjects');
+  // Tổ đứng trước môn: môn bắt buộc thuộc một tổ nên tổ được khai trước, và theo đúng tên trang "Tổ chuyên môn & Môn học".
+  const [tab, setTab] = useState<'subjects' | 'departments'>('departments');
   const [deptFilter, setDeptFilter] = useState<number | undefined>();
   const departments = useDepartments();
   const subjects = useQuery({ queryKey: ['sch', 'subjects', deptFilter], queryFn: () => schApi.subjects.list(deptFilter) });
@@ -97,6 +98,50 @@ export function SubjectsPage() {
         onChange={(k) => setTab(k as typeof tab)}
         items={[
           {
+            key: 'departments',
+            label: 'Tổ chuyên môn',
+            children: (
+              <Card className="table-card">
+                <DataTable<Department>
+                  rowKey="departmentId" loading={departments.isLoading} dataSource={departments.data}
+                  emptyText="Chưa có tổ chuyên môn nào."
+                  columns={[
+                    { title: 'Tổ chuyên môn', dataIndex: 'name', render: (v: string) => <b>{v}</b> },
+                    {
+                      title: 'Tổ trưởng', key: 'head',
+                      render: (_: unknown, d: Department) => {
+                        const head = deptStat.get(d.departmentId)?.headName;
+                        if (head) return head;
+                        return stats.data && d.isActive ? <span className="text-warn">Chưa có tổ trưởng</span> : <span className="muted">—</span>;
+                      },
+                    },
+                    { title: 'Mô tả', dataIndex: 'description', render: (v: string | null) => v ?? <span className="muted">—</span> },
+                    { title: 'Số môn', dataIndex: 'subjectCount', width: 100, align: 'right', className: 'tabular' },
+                    {
+                      title: 'Giáo viên', key: 'teachers', width: 110, align: 'right', className: 'tabular',
+                      render: (_: unknown, d: Department) => fmt(deptStat.get(d.departmentId)?.teacherCount ?? (stats.data ? 0 : undefined)),
+                    },
+                    { title: 'Trạng thái', dataIndex: 'isActive', width: 160, align: 'center', render: (v: boolean) => <StatusBadge domain="catalog" value={v ? 'Active' : 'Inactive'} /> },
+                    ...(canWrite ? [{
+                      title: 'Thao tác', key: 'actions', width: 120, align: 'center' as const, fixed: 'right' as const,
+                      render: (_: unknown, d: Department) => (
+                        <RowActions actions={[
+                          { key: 'edit', label: 'Sửa', icon: <Pencil size={16} />, onClick: () => setEditingDept(d) },
+                          {
+                            key: 'toggle', label: d.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại', icon: <Power size={16} />, danger: d.isActive,
+                            onClick: () => d.isActive
+                              ? confirmAction({ title: `Ngừng hoạt động ${d.name}?`, content: d.subjectCount > 0 ? `Tổ còn ${d.subjectCount} môn đang hoạt động nên hệ thống sẽ từ chối. Ngừng các môn đó trước.` : 'Tổ sẽ không còn xuất hiện trong các ô chọn.', okText: 'Ngừng hoạt động', danger: true, onOk: () => toggleDept.mutateAsync(d).catch(() => undefined) })
+                              : toggleDept.mutate(d),
+                          },
+                        ]} />
+                      ),
+                    }] : []),
+                  ]}
+                />
+              </Card>
+            ),
+          },
+          {
             key: 'subjects',
             label: 'Môn học',
             children: (
@@ -142,50 +187,6 @@ export function SubjectsPage() {
                   />
                 </Card>
               </>
-            ),
-          },
-          {
-            key: 'departments',
-            label: 'Tổ chuyên môn',
-            children: (
-              <Card className="table-card">
-                <DataTable<Department>
-                  rowKey="departmentId" loading={departments.isLoading} dataSource={departments.data}
-                  emptyText="Chưa có tổ chuyên môn nào."
-                  columns={[
-                    { title: 'Tổ chuyên môn', dataIndex: 'name', render: (v: string) => <b>{v}</b> },
-                    {
-                      title: 'Tổ trưởng', key: 'head',
-                      render: (_: unknown, d: Department) => {
-                        const head = deptStat.get(d.departmentId)?.headName;
-                        if (head) return head;
-                        return stats.data && d.isActive ? <span className="text-warn">Chưa có tổ trưởng</span> : <span className="muted">—</span>;
-                      },
-                    },
-                    { title: 'Mô tả', dataIndex: 'description', render: (v: string | null) => v ?? <span className="muted">—</span> },
-                    { title: 'Số môn', dataIndex: 'subjectCount', width: 100, align: 'right', className: 'tabular' },
-                    {
-                      title: 'Giáo viên', key: 'teachers', width: 110, align: 'right', className: 'tabular',
-                      render: (_: unknown, d: Department) => fmt(deptStat.get(d.departmentId)?.teacherCount ?? (stats.data ? 0 : undefined)),
-                    },
-                    { title: 'Trạng thái', dataIndex: 'isActive', width: 160, align: 'center', render: (v: boolean) => <StatusBadge domain="catalog" value={v ? 'Active' : 'Inactive'} /> },
-                    ...(canWrite ? [{
-                      title: 'Thao tác', key: 'actions', width: 120, align: 'center' as const, fixed: 'right' as const,
-                      render: (_: unknown, d: Department) => (
-                        <RowActions actions={[
-                          { key: 'edit', label: 'Sửa', icon: <Pencil size={16} />, onClick: () => setEditingDept(d) },
-                          {
-                            key: 'toggle', label: d.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại', icon: <Power size={16} />, danger: d.isActive,
-                            onClick: () => d.isActive
-                              ? confirmAction({ title: `Ngừng hoạt động ${d.name}?`, content: d.subjectCount > 0 ? `Tổ còn ${d.subjectCount} môn đang hoạt động nên hệ thống sẽ từ chối. Ngừng các môn đó trước.` : 'Tổ sẽ không còn xuất hiện trong các ô chọn.', okText: 'Ngừng hoạt động', danger: true, onOk: () => toggleDept.mutateAsync(d).catch(() => undefined) })
-                              : toggleDept.mutate(d),
-                          },
-                        ]} />
-                      ),
-                    }] : []),
-                  ]}
-                />
-              </Card>
             ),
           },
         ]}
