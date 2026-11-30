@@ -78,7 +78,7 @@ public class RolloverTests
 
         var rows = await svc.OverviewAsync(Year1, Year2, null);
 
-        Assert.Equal(["6A1", "7A1", "9A1", "6B1"], rows.Select(r => r.SourceName));   // theo phân hiệu rồi khối rồi tên
+        Assert.Equal(["6A1", "6B1", "7A1", "9A1"], rows.Select(r => r.SourceName));   // theo khối rồi tên, rồi phân hiệu
         var r6 = rows.Single(r => r.SourceName == "6A1");
         Assert.Equal("6A1", r6.SuggestedName);
         Assert.Equal((byte)6, r6.SuggestedGrade);

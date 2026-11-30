@@ -26,7 +26,7 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock)
         var (from, to) = await LoadYearsAsync(fromYearId, toYearId);
         var sources = await db.Class.AsNoTracking().Include(c => c.Campus)
             .Where(c => c.AcademicYearId == from.AcademicYearId && c.IsActive && (campusId == null || c.CampusId == campusId))
-            .OrderBy(c => c.Campus.Name).ThenBy(c => c.GradeLevel).ThenBy(c => c.Name)
+            .OrderBy(c => c.GradeLevel).ThenBy(c => c.Name).ThenBy(c => c.Campus.Name)
             .ToListAsync();
         var targets = await db.Class.AsNoTracking()
             .Where(c => c.AcademicYearId == to.AcademicYearId && (campusId == null || c.CampusId == campusId))
