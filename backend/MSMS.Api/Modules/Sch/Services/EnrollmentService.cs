@@ -43,7 +43,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         return await db.StudentProfile.AsNoTracking()
             .Where(s => s.Status == Studying)
             .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
-            .Where(s => q == "" || s.Student.FullName.Contains(q) || s.Student.PersonCode.Contains(q)
+            .Where(s => q == "" || SearchCollation.Fold(s.Student.FullName)!.Contains(SearchCollation.Fold(q)!) || s.Student.PersonCode.Contains(q)
                         || (s.Student.NationalId != null && s.Student.NationalId.Contains(q)))
             .OrderBy(s => s.Student.FullName)
             .Take(limit)

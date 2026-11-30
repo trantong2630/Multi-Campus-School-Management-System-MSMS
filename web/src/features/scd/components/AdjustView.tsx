@@ -20,6 +20,7 @@ import { ChangeTeacherModal, MakeUpModal } from './AdjustModals';
 import type { MakeUpTarget } from './AdjustModals';
 import { WeekFrame, WeekNav } from './WeekFrame';
 import './scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 const STATUS_LABEL: Record<AdjustSession['status'], string> = { Scheduled: 'Đã xếp lịch', Pending: 'Chờ xử lý', Cancelled: 'Đã hủy' };
 
@@ -101,7 +102,7 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
       <FilterBar>
         {lead}
         <Select
-          showSearch optionFilterProp="label" style={{ minWidth: 160 }} value={effectiveClass} onChange={setClassId}
+          showSearch filterOption={filterByLabel} style={{ minWidth: 160 }} value={effectiveClass} onChange={setClassId}
           placeholder="Chọn lớp" loading={classes.isLoading} options={classes.data}
         />
         <WeekNav monday={monday} onChange={setMonday} />

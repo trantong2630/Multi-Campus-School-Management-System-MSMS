@@ -5,8 +5,12 @@ public record AccountDto(
     string AccountType, string Status, DateTime? LastLoginAt, string? CampusName);
 
 public record CreateAccountRequest(int PersonId, string AccountType);
+/// <summary>
+/// Một dòng danh bạ để chọn người tạo tài khoản. CampusName: phân hiệu chính của cán bộ, phân hiệu của lớp hiện tại với học sinh.
+/// ClassName: lớp hiện tại của học sinh, hoặc các lớp hiện tại của các con với phụ huynh ("6A1, 8A1"); trống là chưa xếp lớp.
+/// </summary>
 public record AccountDirectoryItem(int PersonId, string PersonCode, string FullName, string PersonType,
-    string? CampusName, bool HasAccount, bool IsActive);
+    string? CampusName, bool HasAccount, bool IsActive, string? ClassName);
 public record BulkCreateAccountsRequest(IReadOnlyList<int> PersonIds, string? AccountType);
 public record ChangeAccountTypeRequest(string AccountType);
 

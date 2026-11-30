@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Select } from 'antd';
 import { scdApi } from '../api';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface Props {
   value?: number;
@@ -31,7 +32,7 @@ export function TeacherSelect({ value, onChange, date, slotId, excludeSessionId,
 
   return (
     <Select
-      showSearch optionFilterProp="label" placeholder={ready ? placeholder : 'Chọn ngày và tiết trước'} disabled={!ready}
+      showSearch filterOption={filterByLabel} placeholder={ready ? placeholder : 'Chọn ngày và tiết trước'} disabled={!ready}
       loading={list.isLoading} value={value} onChange={onChange}
       notFoundContent={suggest && list.isSuccess ? 'Không có giáo viên rảnh trong tổ ở khung giờ này' : undefined}
       options={list.data?.map((t) => ({

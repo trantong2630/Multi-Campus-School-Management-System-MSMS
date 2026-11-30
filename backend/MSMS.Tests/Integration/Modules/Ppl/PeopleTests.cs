@@ -281,4 +281,25 @@ public class PeopleTests(ApiFactory f)
         Assert.Equal(404, (await teacher.GetAsync($"/api/ppl/students/{sb.PersonId}")).Status);
         Assert.Equal(403, (await (await f.LoginAsPersonAsync("Hoàng Gia Bảo")).GetAsync($"/api/ppl/students/{sb.PersonId}")).Status);
     }
+
+    [Fact]
+    public async Task PPLP_08_Staff_search_ignores_accents_and_matches_part_of_the_teacher_abbreviation()
+    {
+        var u = World.Uniq();
+        var who = await w.NewStaffAsync($"Trần Đức Xuyến {u}", "Teacher", w.CampusAId, null);
+        var abbr = await f.WithDbAsync(db => db.StaffProfile.Where(s => s.StaffId == who.PersonId).Select(s => s.TeacherAbbr!).SingleAsync());
+        var admin = await f.LoginAsync(w.SchoolAdmin.Username);
+
+        async Task<bool> Finds(string term)
+        {
+            var r = await admin.GetAsync($"/api/ppl/staff?pageSize=100&search={Uri.EscapeDataString(term)}");
+            Assert.Equal(200, r.Status);
+            return r.Body!["items"]!.AsArray().Any(x => x!["staffId"]!.GetValue<int>() == who.PersonId);
+        }
+
+        Assert.True(await Finds($"xuyen {u}"));       // gõ không dấu
+        Assert.True(await Finds($"XUYẾN {u}"));       // có dấu, hoa thường bất kỳ
+        Assert.True(await Finds(abbr[..^1].ToLowerInvariant()));   // một phần viết tắt
+        Assert.False(await Finds($"xuyen {u}9"));
+    }
 }

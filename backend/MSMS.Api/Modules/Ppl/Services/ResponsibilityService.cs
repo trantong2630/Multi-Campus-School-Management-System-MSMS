@@ -92,7 +92,7 @@ public sealed class ResponsibilityService(MsmsDbContext db, CurrentUser user, IC
                     .GroupBy(x => x.ClassId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.EndDate).First());
                 var visibleClasses = await scope.FilterClassesAsync(db.Class.AsNoTracking());
                 var classes = await visibleClasses.Where(c => c.IsActive && c.AcademicYearId == year)
-                    .OrderBy(c => c.Campus.Name).ThenBy(c => c.GradeLevel).ThenBy(c => c.Name)
+                    .OrderBy(c => c.GradeLevel).ThenBy(c => c.Name).ThenBy(c => c.Campus.Name)
                     .Select(c => new { c.ClassId, c.Name, Campus = c.Campus.Name }).ToListAsync();
                 return classes.Select(c =>
                 {

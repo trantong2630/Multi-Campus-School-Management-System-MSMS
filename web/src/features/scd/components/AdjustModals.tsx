@@ -11,6 +11,7 @@ import { slotLabel } from '../labels';
 import type { AdjustSession } from '../types';
 import { TeacherSelect } from './TeacherSelect';
 import './scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 /** Tiết bù chỉ nhận ngày từ hôm nay trở đi và không phải Chủ nhật (BR-15); ngày nghỉ và học kỳ do Backend kiểm. */
 const disabledMakeUpDate = (d: Dayjs) => d.isBefore(dayjs(), 'day') || d.day() === 0;
@@ -105,7 +106,7 @@ export function MakeUpModal({ target, onClose, onDone }: { target: MakeUpTarget 
       </Form.Item>
       <Form.Item name="subjectId" label="Môn" rules={[{ required: true, message: 'Chọn môn' }]}>
         <Select
-          showSearch optionFilterProp="label" placeholder="Chọn môn" loading={options.isLoading}
+          showSearch filterOption={filterByLabel} placeholder="Chọn môn" loading={options.isLoading}
           options={options.data?.subjects.map((s) => ({ value: s.subjectId, label: `${s.name} (${s.abbr})` }))}
         />
       </Form.Item>

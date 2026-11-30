@@ -12,6 +12,7 @@ import { TimetableGrid } from './TimetableGrid';
 import type { CellPos } from './TimetableGrid';
 import { PublishPreviewModal } from './PublishPreviewModal';
 import './scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface Props {
   version: TimetableVersion | null;
@@ -180,13 +181,13 @@ function CellDialog({ versionId, grid, editing, options, onClose, onChanged }: D
       {!cell && (
         <Form.Item name="subjectId" label="Môn" rules={[{ required: true, message: 'Chọn môn' }]}>
           <Select
-            showSearch optionFilterProp="label" placeholder="Chọn môn"
+            showSearch filterOption={filterByLabel} placeholder="Chọn môn"
             options={options?.subjects.map((s) => ({ value: s.subjectId, label: `${s.name} (${s.abbr})` }))}
           />
         </Form.Item>
       )}
       <Form.Item name="teacherId" label="Giáo viên" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
-        <Select showSearch optionFilterProp="label" placeholder="Chọn giáo viên" options={teacherOptions} />
+        <Select showSearch filterOption={filterByLabel} placeholder="Chọn giáo viên" options={teacherOptions} />
       </Form.Item>
       {cell && <Button danger type="text" onClick={remove}>Xóa tiết khỏi bản Nháp</Button>}
     </FormModal>

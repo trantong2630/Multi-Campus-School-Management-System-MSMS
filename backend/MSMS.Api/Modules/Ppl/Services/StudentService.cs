@@ -4,6 +4,7 @@ using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
+using MSMS.Api.Common.Text;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Att.Services;
@@ -70,7 +71,7 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
 
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))
-            query = query.Where(s => s.Student.FullName.Contains(term) || s.Student.PersonCode.Contains(term));
+            query = query.Where(s => SearchCollation.Fold(s.Student.FullName)!.Contains(SearchCollation.Fold(term)!) || s.Student.PersonCode.Contains(term));
 
         return await query.OrderBy(s => s.Student.FullName).ThenBy(s => s.StudentId)
             .Select(s => new

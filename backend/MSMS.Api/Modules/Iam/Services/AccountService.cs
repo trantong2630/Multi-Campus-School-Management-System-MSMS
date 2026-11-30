@@ -33,8 +33,8 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))
         {
-            // Tìm phân biệt dấu (collation Vietnamese_CI_AS của DB): gõ có dấu mới khớp, không phân biệt hoa thường.
-            query = query.Where(a => a.Person.FullName.Contains(term) || a.Person.PersonCode.Contains(term) || a.Username.Contains(term));
+            // Họ tên không phân biệt dấu và hoa thường: "kien" khớp "Kiên".
+            query = query.Where(a => SearchCollation.Fold(a.Person.FullName)!.Contains(SearchCollation.Fold(term)!) || a.Person.PersonCode.Contains(term) || a.Username.Contains(term));
         }
 
         return query.OrderBy(a => a.Person.FullName).ThenBy(a => a.AccountId)
@@ -55,20 +55,80 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         throw ApiException.BadRequest(result.Skipped.FirstOrDefault()?.Reason ?? "Không tạo được tài khoản.");
     }
 
-    // Danh bạ chọn hồ sơ thuộc IAM; không cần sửa các màn hình PPL chưa triển khai.
-    public Task<PagedResult<AccountDirectoryItem>> DirectoryAsync(string personType, string? search, int page, int pageSize)
+    /// <summary>
+    /// Danh bạ chọn hồ sơ để tạo tài khoản. <paramref name="classId"/> chỉ dùng cho học sinh và phụ huynh, theo lớp hiện tại (của học sinh,
+    /// hoặc của một trong các con): số lớp thì lọc theo lớp đó, 0 là chưa xếp lớp, trống là tất cả.
+    /// </summary>
+    public async Task<PagedResult<AccountDirectoryItem>> DirectoryAsync(string personType, string? search, int? classId, int page, int pageSize)
     {
         if (personType is not ("Staff" or "Student" or "Parent"))
             throw ApiException.BadRequest("Loại hồ sơ không hợp lệ.");
+        var today = clock.Today;
         var query = db.Person.AsNoTracking().Where(p => p.PersonType == personType);
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))
-            query = query.Where(p => p.FullName.Contains(term) || p.PersonCode.Contains(term));
-        return query.OrderBy(p => p.FullName).ThenBy(p => p.PersonId)
+            query = query.Where(p => SearchCollation.Fold(p.FullName)!.Contains(SearchCollation.Fold(term)!) || p.PersonCode.Contains(term));
+        if (classId is { } cid && personType == "Student")
+            query = cid == 0
+                ? query.Where(p => !p.StudentProfile!.Enrollment.AsQueryable().Any(EnrollmentRules.ActiveAt(today)))
+                : query.Where(p => p.StudentProfile!.Enrollment.AsQueryable().Where(EnrollmentRules.ActiveAt(today)).Any(e => e.ClassId == cid));
+        if (classId is { } pid && personType == "Parent")
+            query = pid == 0
+                ? query.Where(p => !p.ParentStudentLink.Any(l => l.Student.Enrollment.AsQueryable().Any(EnrollmentRules.ActiveAt(today))))
+                : query.Where(p => p.ParentStudentLink.Any(l => l.Student.Enrollment.AsQueryable().Where(EnrollmentRules.ActiveAt(today)).Any(e => e.ClassId == pid)));
+
+        var paged = await query.OrderBy(p => p.FullName).ThenBy(p => p.PersonId)
             .Select(p => new AccountDirectoryItem(p.PersonId, p.PersonCode, p.FullName, p.PersonType,
                 p.StaffProfile == null ? null : p.StaffProfile.PrimaryCampus.Name, p.Account != null,
-                p.PersonType != "Staff" || (p.StaffProfile != null && p.StaffProfile.IsActive)))
+                p.PersonType != "Staff" || (p.StaffProfile != null && p.StaffProfile.IsActive), null))
             .ToPagedAsync(page, pageSize);
+        if (personType == "Staff") return paged;
+
+        var ids = paged.Items.Select(i => i.PersonId).ToList();
+        if (personType == "Student")
+        {
+            var classes = await CurrentClassesAsync(ids);
+            return paged with
+            {
+                Items = paged.Items.Select(i => classes.TryGetValue(i.PersonId, out var c) ? i with { ClassName = c.Name, CampusName = c.Campus } : i).ToList(),
+            };
+        }
+        var children = await ChildrenAsync(ids);
+        return paged with
+        {
+            Items = paged.Items.Select(i => i with
+            {
+                ClassName = children.TryGetValue(i.PersonId, out var kids) && kids.Any(k => k.Class is not null)
+                    ? string.Join(", ", kids.Where(k => k.Class is not null).Select(k => k.Class!.Name).Distinct()) : null,
+            }).ToList(),
+        };
+    }
+
+    private sealed record CurrentClass(string Name, byte Grade, string Campus);
+
+    /// <summary>Lớp hiện tại (hôm nay) của từng học sinh; em chưa xếp lớp thì không có trong kết quả.</summary>
+    private async Task<Dictionary<int, CurrentClass>> CurrentClassesAsync(IReadOnlyCollection<int> studentIds)
+    {
+        var today = clock.Today;
+        var rows = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(today)).Where(e => studentIds.Contains(e.StudentId))
+            .Select(e => new { e.StudentId, e.StartDate, e.Class.Name, e.Class.GradeLevel, Campus = e.Class.Campus.Name }).ToListAsync();
+        return rows.GroupBy(r => r.StudentId).ToDictionary(g => g.Key, g =>
+        {
+            var r = g.OrderByDescending(x => x.StartDate).First();
+            return new CurrentClass(r.Name, r.GradeLevel, r.Campus);
+        });
+    }
+
+    /// <summary>Các con của từng phụ huynh kèm lớp hiện tại của mỗi em; con có lớp xếp trước, theo khối rồi tên lớp.</summary>
+    private async Task<Dictionary<int, List<(string Name, CurrentClass? Class)>>> ChildrenAsync(IReadOnlyCollection<int> parentIds)
+    {
+        var links = await db.ParentStudentLink.AsNoTracking().Where(l => parentIds.Contains(l.ParentId))
+            .Select(l => new { l.ParentId, l.StudentId, l.Student.Student.FullName }).ToListAsync();
+        var classes = await CurrentClassesAsync(links.Select(l => l.StudentId).Distinct().ToList());
+        return links.GroupBy(l => l.ParentId).ToDictionary(g => g.Key, g => g
+            .Select(l => (Name: l.FullName, Class: classes.GetValueOrDefault(l.StudentId)))
+            .OrderBy(k => k.Class is null).ThenBy(k => k.Class?.Grade).ThenBy(k => k.Class?.Name).ThenBy(k => k.Name)
+            .ToList());
     }
 
     private static bool IsCompatible(string personType, string? accountType) => personType switch
@@ -303,30 +363,65 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         return new ResetPasswordResult(account.Username, password);
     }
 
-    /// <summary>File mật khẩu tạm sinh tức thời từ kết quả vừa tạo, không lưu, không xuất lại (BR-04).</summary>
-    public FileContentResult BuildTempPasswordSheet(TempPasswordSheetRequest r)
+    /// <summary>
+    /// File mật khẩu tạm sinh tức thời từ kết quả vừa tạo, không lưu, không xuất lại (BR-04). Thêm cột để phát tài khoản:
+    /// cán bộ có Phân hiệu và Email, học sinh có Lớp và Phân hiệu, phụ huynh có Con – Lớp; lớp tính theo hôm nay.
+    /// Sắp để cắt ra phát: cán bộ theo phân hiệu rồi họ tên; học sinh theo khối, lớp rồi họ tên; phụ huynh theo lớp của con đầu tiên rồi họ tên.
+    /// </summary>
+    public async Task<FileContentResult> BuildTempPasswordSheetAsync(TempPasswordSheetRequest r)
     {
         if (r.Items is null || r.Items.Count == 0 || r.Items.Count > 200)
             throw ApiException.BadRequest("Chỉ tải danh sách vừa cấp, từ 1 đến 200 tài khoản.");
-        using var wb = new XLWorkbook();
-        var ws = wb.AddWorksheet("Mat_khau_tam");
-        string[] headers = ["STT", "Mã hồ sơ", "Họ và tên", "Tên đăng nhập", "Loại tài khoản", "Mật khẩu tạm"];
-        for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
-        ws.Range(1, 1, 1, headers.Length).StyleHeader();
-        var row = 2;
-        foreach (var item in r.Items)
+        var ids = r.Items.Select(i => i.PersonId).Distinct().ToList();
+        var staff = await db.StaffProfile.AsNoTracking().Where(s => ids.Contains(s.StaffId))
+            .Select(s => new { s.StaffId, Campus = s.PrimaryCampus.Name, s.Staff.Email }).ToDictionaryAsync(s => s.StaffId);
+        var classes = await CurrentClassesAsync(ids);
+        var children = await ChildrenAsync(ids);
+
+        static bool IsStudent(TempPasswordItem i) => i.AccountType == AccountTypes.Student;
+        static bool IsParent(TempPasswordItem i) => i.AccountType == AccountTypes.Parent;
+        var hasStaff = r.Items.Any(i => !IsStudent(i) && !IsParent(i));
+        var hasStudent = r.Items.Any(IsStudent);
+        var hasParent = r.Items.Any(IsParent);
+        CurrentClass? ClassOf(TempPasswordItem i) => IsStudent(i) ? classes.GetValueOrDefault(i.PersonId)
+            : IsParent(i) && children.TryGetValue(i.PersonId, out var kids) && kids.Count > 0 ? kids[0].Class : null;
+        string? CampusOf(TempPasswordItem i) => IsStudent(i) ? ClassOf(i)?.Campus : staff.GetValueOrDefault(i.PersonId)?.Campus;
+
+        var vi = StringComparer.Create(new System.Globalization.CultureInfo("vi-VN"), true);
+        var ordered = r.Items
+            .OrderBy(i => IsStudent(i) ? 1 : IsParent(i) ? 2 : 0)
+            .ThenBy(i => (IsStudent(i) || IsParent(i)) && ClassOf(i) is null ? 1 : 0)
+            .ThenBy(i => ClassOf(i)?.Grade ?? 0).ThenBy(i => ClassOf(i)?.Name ?? "", vi)
+            .ThenBy(i => CampusOf(i) ?? "", vi).ThenBy(i => i.FullName, vi).ToList();
+
+        var columns = new List<(string Header, Func<TempPasswordItem, string?> Value)>
         {
-            ws.Cell(row, 1).Value = row - 1;
-            ws.Cell(row, 2).Value = item.PersonCode;
-            ws.Cell(row, 3).Value = item.FullName;
-            ws.Cell(row, 4).Value = item.Username;
-            ws.Cell(row, 5).Value = item.AccountType switch
+            ("Mã hồ sơ", i => i.PersonCode), ("Họ và tên", i => i.FullName), ("Tên đăng nhập", i => i.Username),
+            ("Loại tài khoản", i => i.AccountType switch
             {
                 AccountTypes.SchoolAdmin => "Quản trị hệ thống", AccountTypes.Principal => "Hiệu trưởng",
                 AccountTypes.VicePrincipal => "Hiệu phó", AccountTypes.Teacher => "Giáo viên",
-                AccountTypes.Student => "Học sinh", AccountTypes.Parent => "Phụ huynh", _ => item.AccountType,
-            };
-            ws.Cell(row, 6).Value = item.TempPassword;
+                AccountTypes.Student => "Học sinh", AccountTypes.Parent => "Phụ huynh", _ => i.AccountType,
+            }),
+        };
+        if (hasStudent) columns.Add(("Lớp", i => IsStudent(i) ? ClassOf(i)?.Name ?? "Chưa xếp lớp" : null));
+        if (hasStaff || hasStudent) columns.Add(("Phân hiệu", CampusOf));
+        if (hasStaff) columns.Add(("Email", i => staff.GetValueOrDefault(i.PersonId)?.Email));
+        if (hasParent) columns.Add(("Con – Lớp", i => !IsParent(i) ? null
+            : children.TryGetValue(i.PersonId, out var kids) && kids.Count > 0
+                ? string.Join("; ", kids.Select(k => $"{k.Name} ({k.Class?.Name ?? "chưa xếp lớp"})")) : "Chưa liên kết học sinh"));
+        columns.Add(("Mật khẩu tạm", i => i.TempPassword));
+
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Mat_khau_tam");
+        ws.Cell(1, 1).Value = "STT";
+        for (var c = 0; c < columns.Count; c++) ws.Cell(1, c + 2).Value = columns[c].Header;
+        ws.Range(1, 1, 1, columns.Count + 1).StyleHeader();
+        var row = 2;
+        foreach (var item in ordered)
+        {
+            ws.Cell(row, 1).Value = row - 1;
+            for (var c = 0; c < columns.Count; c++) ws.Cell(row, c + 2).Value = columns[c].Value(item) ?? "";
             row++;
         }
         ws.Columns().AdjustToContents();

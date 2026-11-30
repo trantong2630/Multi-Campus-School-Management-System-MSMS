@@ -143,6 +143,46 @@ public sealed class TeacherAbsenceService(
                         || (a.Teacher.DepartmentId != null && departments.Contains(a.Teacher.DepartmentId.Value))), null, departments);
     }
 
+    /// <summary>
+    /// Các tiết của một khai báo ở phân hiệu (Principal, hiệu phó đọc), kể cả tiết đã xử lý hay đã qua, theo tình trạng hiện tại.
+    /// Danh sách rỗng khi khai báo không còn tiết nào ở phân hiệu, ví dụ thời khóa biểu đã được phát hành lại.
+    /// </summary>
+    public async Task<List<AbsenceSessionDto>> SessionsAsync(int absenceId, int campusId)
+    {
+        await scope.EnsureCanReadCampusAsync(campusId);
+        if (!await db.TeacherAbsence.AnyAsync(a => a.AbsenceId == absenceId)) throw ApiException.NotFound("Không tìm thấy khai báo vắng.");
+        return await ProjectAbsenceSessions(db.TeachingSession.AsNoTracking()
+            .Where(s => s.TeacherAbsenceId == absenceId && s.Class.CampusId == campusId));
+    }
+
+    /// <summary>Các tiết của một khai báo ở mọi phân hiệu, cho tổ trưởng: khai báo của giáo viên thuộc tổ mình hoặc do chính mình khai (cùng phạm vi với danh sách của tổ).</summary>
+    public async Task<List<AbsenceSessionDto>> SessionsForDepartmentAsync(int absenceId)
+    {
+        var departments = await RequireHeadAsync();
+        var absence = await db.TeacherAbsence.AsNoTracking().Where(a => a.AbsenceId == absenceId)
+            .Select(a => new { a.DeclaredByPersonId, a.Teacher.DepartmentId }).FirstOrDefaultAsync()
+            ?? throw ApiException.NotFound("Không tìm thấy khai báo vắng.");
+        if (absence.DeclaredByPersonId != user.PersonId && !(absence.DepartmentId is { } d && departments.Contains(d)))
+            throw ApiException.Forbidden("Khai báo này không thuộc tổ bạn làm tổ trưởng.");
+        return await ProjectAbsenceSessions(db.TeachingSession.AsNoTracking().Where(s => s.TeacherAbsenceId == absenceId));
+    }
+
+    private async Task<List<AbsenceSessionDto>> ProjectAbsenceSessions(IQueryable<TeachingSession> query)
+    {
+        var rows = await query.OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Class.Name)
+            .Select(s => new
+            {
+                s.SessionId, s.SessionDate, s.PeriodSlot, ClassName = s.Class.Name, SubjectName = s.Subject.Name, CampusName = s.Class.Campus.Name,
+                s.Status, TeacherName = s.Teacher == null ? null : s.Teacher.Staff.FullName,
+                s.ProposedAction, ProposedTeacherName = s.ProposedTeacher == null ? null : s.ProposedTeacher.Staff.FullName,
+            }).ToListAsync();
+        // "Đã kết thúc" cần so giờ kết thúc của khung giờ nên tính trong bộ nhớ.
+        return rows.Select(s => new AbsenceSessionDto(
+            s.SessionId, s.SessionDate, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.PeriodSlot.StartTime, s.PeriodSlot.EndTime,
+            s.ClassName, s.SubjectName, s.CampusName, s.Status, s.Status == "Pending" ? null : s.TeacherName,
+            s.ProposedAction, s.ProposedTeacherName, support.HasEnded(s.SessionDate, s.PeriodSlot))).ToList();
+    }
+
     private const string StatusDraft = "Draft", StatusReturned = "Returned", StatusSubmitted = "Submitted";
 
     private static string StatusOf(TeacherAbsence a) =>

@@ -11,6 +11,7 @@ import { auditActionLabel, auditCategories, auditCategoryLabel } from '@/shared/
 import { admApi } from '../api';
 import { AuditDetailDrawer } from '../components/AuditDetailDrawer';
 import type { AuditLogItem } from '../types';
+import { filterByLabel } from '@/shared/lib/search';
 
 const PAGE_SIZE = 20;
 const API_DATE = 'YYYY-MM-DD';
@@ -40,7 +41,7 @@ export function AuditLogPage() {
           options={auditCategories.map((value) => ({ value, label: value }))}
         />
         <Select
-          allowClear showSearch optionFilterProp="label" placeholder="Người thực hiện" loading={actors.isLoading}
+          allowClear showSearch filterOption={filterByLabel} placeholder="Người thực hiện" loading={actors.isLoading}
           value={actorPersonId} onChange={(v) => { setActorPersonId(v); setPage(1); }}
           options={actors.data?.map((a) => ({ value: a.personId, label: `${a.fullName} (${a.personCode})` }))}
         />

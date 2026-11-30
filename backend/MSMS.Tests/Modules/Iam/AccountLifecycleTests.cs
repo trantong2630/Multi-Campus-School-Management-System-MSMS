@@ -123,10 +123,10 @@ public class AccountLifecycleTests
         Assert.Equal(3, page.Total);
         Assert.Single(page.Items);
         Assert.DoesNotContain("Password", JsonSerializer.Serialize(page));
-        var directory = await f.Accounts.DirectoryAsync("Parent", "chưa có", 1, 20);
+        var directory = await f.Accounts.DirectoryAsync("Parent", "chưa có", null, 1, 20);
         Assert.False(Assert.Single(directory.Items).HasAccount);
-        Assert.True(Assert.Single((await f.Accounts.DirectoryAsync("Student", null, 1, 20)).Items).HasAccount);
-        await Assert.ThrowsAsync<ApiException>(() => f.Accounts.DirectoryAsync("Unknown", null, 1, 20));
+        Assert.True(Assert.Single((await f.Accounts.DirectoryAsync("Student", null, null, 1, 20)).Items).HasAccount);
+        await Assert.ThrowsAsync<ApiException>(() => f.Accounts.DirectoryAsync("Unknown", null, null, 1, 20));
     }
 
     [Fact]
@@ -289,16 +289,20 @@ public class AccountLifecycleTests
         using var f = new AccountTestFixture();
         f.AddPerson(1, "Student");
         var result = await f.Accounts.CreateAsync(new(1, AccountTypes.Student));
-        var file = f.Accounts.BuildTempPasswordSheet(new([result]));
+        var file = await f.Accounts.BuildTempPasswordSheetAsync(new([result]));
         using var workbook = new XLWorkbook(new MemoryStream(file.FileContents));
         var sheet = workbook.Worksheet(1);
+        // học sinh: thêm cột Lớp và Phân hiệu trước Mật khẩu tạm; em chưa xếp lớp ghi rõ
+        Assert.Equal(["STT", "Mã hồ sơ", "Họ và tên", "Tên đăng nhập", "Loại tài khoản", "Lớp", "Phân hiệu", "Mật khẩu tạm"],
+            Enumerable.Range(1, 8).Select(c => sheet.Cell(1, c).GetString()));
         Assert.Equal("Học sinh", sheet.Cell(2, 5).GetString());
-        Assert.Equal(result.TempPassword, sheet.Cell(2, 6).GetString());
+        Assert.Equal("Chưa xếp lớp", sheet.Cell(2, 6).GetString());
+        Assert.Equal(result.TempPassword, sheet.Cell(2, 8).GetString());
         Assert.Equal(result.Username, sheet.Cell(2, 4).GetString());
         var list = await f.Accounts.ListAsync(null, null, null, null, 1, 20);
         Assert.DoesNotContain(result.TempPassword, JsonSerializer.Serialize(list));
         Assert.DoesNotContain(result.TempPassword, f.Db.Account.Single().PasswordHash);
-        Assert.Throws<ApiException>(() => f.Accounts.BuildTempPasswordSheet(new([])));
+        await Assert.ThrowsAsync<ApiException>(() => f.Accounts.BuildTempPasswordSheetAsync(new([])));
     }
 
     [Fact]

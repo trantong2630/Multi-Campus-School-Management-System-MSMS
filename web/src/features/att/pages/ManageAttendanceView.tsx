@@ -11,6 +11,7 @@ import { toDateString } from '@/shared/lib/format';
 import { attApi } from '../api';
 import { ClassSummaryView } from '../components/ClassSummaryView';
 import { SessionTable } from '../components/SessionTable';
+import { filterByLabel } from '@/shared/lib/search';
 
 type View = 'sessions' | 'summary';
 type Filter = 'all' | 'missing';
@@ -49,7 +50,7 @@ export function ManageAttendanceView() {
           options={[{ value: 'sessions', label: 'Theo tiết' }, { value: 'summary', label: 'Chuyên cần lớp' }]}
         />
         <Select
-          showSearch optionFilterProp="label" placeholder="Chọn lớp" loading={classes.isLoading} value={classId} onChange={setClassId}
+          showSearch filterOption={filterByLabel} placeholder="Chọn lớp" loading={classes.isLoading} value={classId} onChange={setClassId}
           options={classes.data?.map((c) => ({ value: c.classId, label: campusCount > 1 ? `${c.name} — ${c.campusName}` : c.name }))}
         />
         <DatePicker.RangePicker

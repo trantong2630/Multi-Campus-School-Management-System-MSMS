@@ -8,6 +8,7 @@ import { GRADES, OPTION_LABELS } from '../labels';
 import type { Difficulty, OptionInput, QuestionDetail, SaveQuestionInput } from '../types';
 import { DifficultyPicker } from './DifficultyTag';
 import './lrn.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface Values {
   subjectId: number;
@@ -89,7 +90,7 @@ export function QuestionEditor({ open, editing, subjects, defaultSubjectId, onCl
       variant="drawer" width={620} form={form} onClose={onClose} onSubmit={save} initialValues={initial}
     >
       <Form.Item name="subjectId" label="Môn học" rules={[{ required: true, message: 'Chọn môn học cho câu hỏi.' }]}>
-        <Select disabled={fromBook} placeholder="Chọn môn" options={subjects.map((s) => ({ value: s.subjectId, label: s.name }))} showSearch optionFilterProp="label" />
+        <Select disabled={fromBook} placeholder="Chọn môn" options={subjects.map((s) => ({ value: s.subjectId, label: s.name }))} showSearch filterOption={filterByLabel} />
       </Form.Item>
       <Form.Item
         name="gradeLevel" label="Khối" rules={[{ required: true, message: 'Chọn khối của câu hỏi.' }]}

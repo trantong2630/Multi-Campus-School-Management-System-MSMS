@@ -84,6 +84,8 @@ export interface AccountDirectoryItem {
   campusName: string | null;
   hasAccount: boolean;
   isActive: boolean;
+  /** Lớp hiện tại của học sinh, hoặc các lớp của các con với phụ huynh ("6A1, 8A1"); trống là chưa xếp lớp. */
+  className: string | null;
 }
 
 export interface TempPasswordItem {

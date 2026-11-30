@@ -17,6 +17,9 @@ public class AbsenceController(TeacherAbsenceService service) : ControllerBase
     [HttpGet, Authorize(Policy = Policies.TimetableReader)]
     public Task<List<AbsenceDto>> List([FromQuery] int campusId) => service.ListAsync(campusId);
 
+    [HttpGet("{id:int}/sessions"), Authorize(Policy = Policies.TimetableReader)]
+    public Task<List<AbsenceSessionDto>> Sessions(int id, [FromQuery] int campusId) => service.SessionsAsync(id, campusId);
+
     [HttpPost("{id:int}/approve"), Authorize(Policy = Policies.TimetableManager)]
     public Task<ApproveAbsenceResultDto> Approve(int id) => service.ApproveAsync(id);
 
@@ -36,6 +39,9 @@ public class AbsenceController(TeacherAbsenceService service) : ControllerBase
     // ---- Tổ trưởng
     [HttpGet("department"), Authorize(Policy = Policies.Teacher)]
     public Task<List<AbsenceDto>> DepartmentList() => service.ListForDepartmentAsync();
+
+    [HttpGet("department/{id:int}/sessions"), Authorize(Policy = Policies.Teacher)]
+    public Task<List<AbsenceSessionDto>> DepartmentSessions(int id) => service.SessionsForDepartmentAsync(id);
 
     [HttpGet("department/teachers"), Authorize(Policy = Policies.Teacher)]
     public Task<List<TeacherOptionDto>> DepartmentTeachers() => service.DepartmentTeachersAsync();

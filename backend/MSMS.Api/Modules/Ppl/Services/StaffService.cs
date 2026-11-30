@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Rules;
+using MSMS.Api.Common.Text;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
@@ -89,10 +90,10 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))
         {
-            // Tìm phân biệt dấu (collation Vietnamese_CI_AS của DB): gõ có dấu mới khớp, không phân biệt hoa thường.
-            query = query.Where(s => s.Staff.FullName.Contains(term)
+            // Không phân biệt dấu và hoa thường: "kien" khớp "Kiên". Viết tắt giáo viên khớp một phần, ví dụ "kientd" ra KIENTD01, KIENTD02.
+            query = query.Where(s => SearchCollation.Fold(s.Staff.FullName)!.Contains(SearchCollation.Fold(term)!)
                                      || s.Staff.PersonCode.Contains(term)
-                                     || (s.TeacherAbbr != null && s.TeacherAbbr == term));
+                                     || (s.TeacherAbbr != null && s.TeacherAbbr.Contains(term)));
         }
 
         return await query.OrderBy(s => s.Staff.FullName)

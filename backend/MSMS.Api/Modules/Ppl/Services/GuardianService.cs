@@ -4,6 +4,7 @@ using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
+using MSMS.Api.Common.Text;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Ppl.Dtos;
@@ -32,7 +33,7 @@ public sealed class GuardianService(MsmsDbContext db, IClock clock, ScopeResolve
         if (!string.IsNullOrEmpty(term))
         {
             var phone = StudentImportService.NormalizePhone(term);
-            query = query.Where(p => p.FullName.Contains(term) || p.PersonCode.Contains(term)
+            query = query.Where(p => SearchCollation.Fold(p.FullName)!.Contains(SearchCollation.Fold(term)!) || p.PersonCode.Contains(term)
                                      || (phone.Length > 0 && p.PhoneNumber != null && p.PhoneNumber.Contains(phone)));
         }
 

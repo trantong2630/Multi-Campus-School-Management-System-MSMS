@@ -22,6 +22,7 @@ import { pplApi } from '../api';
 import { ChangeGuardianModal } from '../components/ChangeGuardianModal';
 import { StudentImportModal } from '../components/StudentImportModal';
 import type { Student } from '../types';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface FormValues {
   fullName: string;
@@ -135,7 +136,7 @@ export function StudentsPage() {
           options={years.data?.map((y) => ({ value: y.academicYearId, label: y.name }))} />
         <Select allowClear placeholder="Phân hiệu" value={campusId} onChange={(v) => { setCampusId(v); setClassId(undefined); reset(); }}
           options={campuses.data?.map((c) => ({ value: c.campusId, label: c.name }))} />
-        <Select allowClear showSearch optionFilterProp="label" placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
+        <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
           disabled={effectiveYearId === undefined && !campusId}
           options={classes.data?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
         <Select allowClear placeholder="Trạng thái" value={status} onChange={(v) => { setStatus(v); reset(); }} options={STATUSES} />

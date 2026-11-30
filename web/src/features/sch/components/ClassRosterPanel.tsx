@@ -18,6 +18,7 @@ import './school.css';
 import { useYears } from '../hooks/useCatalogs';
 import type { RosterItem, SchoolClass, StudentCandidate } from '../types';
 import { defaultRosterDate, genderText, rosterColumns } from './rosterColumns';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface Props {
   cls: SchoolClass;
@@ -260,7 +261,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           extra={`Chỉ chuyển được sang lớp cùng khối (khối ${cls.gradeLevel}) trong năm học này.`}
         >
           <Select
-            showSearch optionFilterProp="label" placeholder="Chọn lớp" loading={otherClasses.isLoading}
+            showSearch filterOption={filterByLabel} placeholder="Chọn lớp" loading={otherClasses.isLoading}
             notFoundContent={`Chưa có lớp nào khác thuộc khối ${cls.gradeLevel}.`}
             options={sameGradeClasses?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))}
           />

@@ -17,6 +17,7 @@ import { AdjustView } from '../components/AdjustView';
 import { useScdCampus } from '../useScdCampus';
 import { DayNav, DayTitle, WeekFrame, WeekNav } from '../components/WeekFrame';
 import '../components/scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 /** Lịch dạy là tiết thực tế theo ngày, có điều chỉnh tay — nguồn sự thật của thời khóa biểu hiện hành (BR-14). */
 export function SchedulePage() {
@@ -225,7 +226,7 @@ function EntityWeekView({ mode, campusId, lead, tail }: { mode: 'class' | 'teach
       <FilterBar>
         {lead}
         <Select
-          showSearch optionFilterProp="label" style={{ minWidth: 220 }} value={entityId} onChange={setEntityId}
+          showSearch filterOption={filterByLabel} style={{ minWidth: 220 }} value={entityId} onChange={setEntityId}
           placeholder={isClass ? 'Chọn lớp' : 'Chọn giáo viên'} loading={options.isLoading} options={options.data}
         />
         <WeekNav monday={monday} onChange={setMonday} />

@@ -14,6 +14,7 @@ import { slotLabel } from '../labels';
 import type { PendingSession, ResolveAction } from '../types';
 import { TeacherSelect } from './TeacherSelect';
 import './scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 /** Hai thẻ chọn cách xử lý tiết Chờ xử lý; dùng được trực tiếp trong Form.Item. */
 function ResolveChoice({ value, onChange }: { value?: ResolveAction; onChange?: (v: ResolveAction) => void }) {
@@ -101,7 +102,7 @@ export function DeclareAbsenceModal({ open, onClose, onDone }: { open: boolean; 
       <Form layout="vertical" requiredMark={false} onValuesChange={() => setError(null)}>
         <Form.Item label="Giáo viên" required>
           <Select
-            showSearch optionFilterProp="label" placeholder="Chọn giáo viên" loading={teachers.isLoading} value={teacherId} onChange={setTeacherId}
+            showSearch filterOption={filterByLabel} placeholder="Chọn giáo viên" loading={teachers.isLoading} value={teacherId} onChange={setTeacherId}
             notFoundContent="Tổ chưa có giáo viên nào"
             options={teachers.data?.map((t) => ({ value: t.teacherId, label: t.abbr ? `${t.name} (${t.abbr})` : t.name }))}
           />

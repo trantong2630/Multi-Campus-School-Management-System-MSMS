@@ -11,6 +11,7 @@ import { subjectColorStyle } from '../subjectColor';
 import type { ResponsibilityItem, ResponsibilityTeacher } from '../types';
 import { useScdCampus } from '../useScdCampus';
 import '../components/scd.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 const fold = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
@@ -47,7 +48,7 @@ export function ResponsibilityPage() {
         {campusSelect}
         <Input allowClear placeholder="Tìm giáo viên, môn hoặc lớp" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 260 }} />
         <Select
-          allowClear showSearch optionFilterProp="label" placeholder="Môn" value={subjectId} onChange={setSubjectId}
+          allowClear showSearch filterOption={filterByLabel} placeholder="Môn" value={subjectId} onChange={setSubjectId}
           style={{ minWidth: 180 }}
           options={subjects.data?.map((s) => ({ value: s.subjectId, label: s.name }))}
         />
