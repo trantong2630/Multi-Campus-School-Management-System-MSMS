@@ -58,11 +58,11 @@ public sealed class QuestionService(MsmsDbContext db, CurrentUser user, IClock c
         if (difficulty == UnclassifiedFilter) q = q.Where(x => x.Difficulty == null);
         else if (Difficulties.IsValid(difficulty)) q = q.Where(x => x.Difficulty == difficulty);
         var topicText = TextNormalizer.Normalize(topic);
-        if (topicText.Length > 0) q = q.Where(x => x.Topic != null && x.Topic.Contains(topicText));
+        if (topicText.Length > 0) q = q.Where(x => x.Topic != null && SearchCollation.Fold(x.Topic)!.Contains(SearchCollation.Fold(topicText)!));
         var creatorText = TextNormalizer.Normalize(creator);
-        if (creatorText.Length > 0) q = q.Where(x => x.CreatedByPerson.FullName.Contains(creatorText));
+        if (creatorText.Length > 0) q = q.Where(x => SearchCollation.Fold(x.CreatedByPerson.FullName)!.Contains(SearchCollation.Fold(creatorText)!));
         var searchText = TextNormalizer.Normalize(search);
-        if (searchText.Length > 0) q = q.Where(x => x.Content.Contains(searchText));
+        if (searchText.Length > 0) q = q.Where(x => SearchCollation.Fold(x.Content)!.Contains(SearchCollation.Fold(searchText)!));
 
         return await ProjectItems(q.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.QuestionId), me).ToPagedAsync(page, pageSize);
     }

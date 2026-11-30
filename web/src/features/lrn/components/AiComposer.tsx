@@ -11,6 +11,7 @@ import { DifficultyTag } from './DifficultyTag';
 import { AiAvatar, AiBubble, AiDots, TypedText } from './MsmsAi';
 import type { AiMood, AiTone } from './MsmsAi';
 import './lrn.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 interface Props {
   subjects: { subjectId: number; name: string }[];
@@ -111,7 +112,7 @@ export function AiComposer({ subjects, defaultSubjectId, onDone }: Props) {
       <div className="composer__form">
         <label>Môn học
           <Select
-            placeholder="Chọn môn" value={subjectId} onChange={pickSubject} disabled={working} showSearch optionFilterProp="label"
+            placeholder="Chọn môn" value={subjectId} onChange={pickSubject} disabled={working} showSearch filterOption={filterByLabel}
             options={subjects.map((s) => ({ value: s.subjectId, label: s.name }))}
           />
         </label>
@@ -126,7 +127,7 @@ export function AiComposer({ subjects, defaultSubjectId, onDone }: Props) {
         <label>Bài học
           <Select
             placeholder={noBook ? 'Chưa có sách cho môn và khối này' : 'Chọn bài trong sách'} value={lessonId} onChange={setLessonId}
-            disabled={working || subjectId === undefined || noBook} loading={lessons.isFetching} showSearch optionFilterProp="label"
+            disabled={working || subjectId === undefined || noBook} loading={lessons.isFetching} showSearch filterOption={filterByLabel}
             options={lessonOptions} notFoundContent="Không có bài phù hợp" popupClassName="lessonpick"
             optionRender={(o) => { const d = o.data as Partial<LessonOption>; return d.title && d.pages ? <LessonLine title={d.title} pages={d.pages} /> : o.label; }}
             labelRender={() => (lesson ? <LessonLine title={lesson.title} pages={pagesText(lesson.startPage, lesson.endPage)} /> : null)}

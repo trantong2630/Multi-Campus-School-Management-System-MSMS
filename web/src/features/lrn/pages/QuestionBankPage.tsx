@@ -16,6 +16,7 @@ import { useDebounced, useMySubjects, useSubjects } from '../hooks';
 import { DIFFICULTIES, GRADE_OPTIONS } from '../labels';
 import type { Difficulty, QuestionDetail, QuestionItem, QuestionQuery } from '../types';
 import '../components/lrn.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 type Tab = 'all' | 'mine' | 'draft' | 'hidden';
 const PAGE = 15;
@@ -127,7 +128,7 @@ export function QuestionBankPage() {
           ))}
           <ConfigProvider theme={FILTER_THEME}><span className="bank__filters">
             <Input.Search allowClear placeholder="Tìm theo chủ đề" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 200 }} />
-            <Select allowClear placeholder="Môn" value={subjectId} onChange={setSubjectId} style={{ width: 130 }} showSearch optionFilterProp="label"
+            <Select allowClear placeholder="Môn" value={subjectId} onChange={setSubjectId} style={{ width: 130 }} showSearch filterOption={filterByLabel}
               options={subjects.active.map((s) => ({ value: s.subjectId, label: s.name }))} />
             <Select allowClear placeholder="Khối" value={gradeLevel} onChange={setGradeLevel} style={{ width: 92 }} options={GRADE_OPTIONS} />
             <Select allowClear placeholder="Độ khó" value={difficulty} onChange={setDifficulty} style={{ width: 130 }}
