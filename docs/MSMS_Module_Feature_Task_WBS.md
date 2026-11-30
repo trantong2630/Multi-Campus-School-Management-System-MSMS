@@ -69,11 +69,11 @@ Chọn một hồ sơ chưa có tài khoản, chọn loại tài khoản phù h�
 
 **4.1.12 — Tạo tài khoản hàng loạt từ danh bạ / Bulk Create Accounts from Directory**  
 `BE + Web` · 2 MD · dep: 4.1.11  
-Chọn nhiều dòng trên danh bạ rồi tạo một lượt, tối đa 200 hồ sơ mỗi lần. Danh bạ học sinh ra Pupil, danh bạ phụ huynh ra Parent, danh bạ cán bộ chọn một loại cho cả lô. Hồ sơ đã có tài khoản thì bỏ qua (BR-04).
+Chọn nhiều dòng trên danh bạ rồi tạo một lượt, tối đa 200 hồ sơ mỗi lần. Danh bạ học sinh ra Pupil, danh bạ phụ huynh ra Parent, danh bạ cán bộ chọn một loại cho cả lô. Học sinh và phụ huynh lọc được theo lớp hiện tại (phụ huynh theo lớp của con), có lựa chọn Chưa xếp lớp, để tạo và phát tài khoản theo từng lớp; danh bạ hiện 50 dòng mỗi trang kèm cột lớp. Hồ sơ đã có tài khoản thì bỏ qua (BR-04).
 
 **4.1.13 — Nhận danh sách mật khẩu tạm sau khi tạo / Receive Temporary Password List**  
 `BE + Web` · 1 MD · dep: 4.1.12  
-Mật khẩu tạm hiển thị MỘT lần ngay trong màn hình kết quả tạo, kèm file Excel tải ngay để bàn giao. File không được lưu và không xuất lại được; mất thì phải cấp lại mật khẩu (BR-04).
+Mật khẩu tạm hiển thị MỘT lần ngay trong màn hình kết quả tạo, kèm file Excel tải ngay để bàn giao. Ngoài mã hồ sơ, họ tên, tên đăng nhập và loại tài khoản, file có Phân hiệu và Email với cán bộ, Lớp và Phân hiệu với học sinh, Con – Lớp với phụ huynh; cán bộ sắp theo phân hiệu, học sinh và phụ huynh sắp theo lớp để cắt ra phát. File không được lưu và không xuất lại được; mất thì phải cấp lại mật khẩu (BR-04).
 
 **4.1.14 — Khóa tài khoản / Lock Account**  
 `BE + Web` · 1 MD · dep: 4.1.9  
@@ -601,7 +601,7 @@ Không thao tác được trên tiết bị khóa; tiết bù trùng khung giờ
 
 ### SCD-03 Teacher Absence (Xử lý giáo viên vắng)
 
-Tổ trưởng có menu Giáo viên vắng của tổ: một danh sách khai báo của tổ (mọi phân hiệu) kèm tiến độ "đã quyết định x/y tiết"; bấm một khai báo thì dòng mở rộng, hiện các tiết của khai báo đó, mỗi tiết quyết định trong ngăn kéo bên phải bằng một đề xuất (dạy thay hoặc hủy), xong thì bấm Gửi duyệt ở dòng khai báo. Vice Principal có menu Giáo viên vắng với hai tab Khai báo vắng (danh sách giống của tổ trưởng: bấm một khai báo thì mở các tiết kèm quyết định của tổ trưởng, có nút Duyệt và Trả lại; chỉ hiện khai báo tổ trưởng đã gửi, khai báo đang soạn hoặc bị trả lại không hiện) và Tiết chờ xử lý (chỉ xem, kèm gợi ý mở lưới Điều chỉnh để xử lý), không khai báo hay xóa khai báo. Principal có cùng menu chỉ xem: hai danh sách của phân hiệu đã chọn (mọi phân hiệu), ẩn nút Duyệt và Trả lại. Mọi thao tác ghi lên lịch dạy vẫn chỉ Vice Principal phụ trách phân hiệu.
+Tổ trưởng có menu Giáo viên vắng của tổ: một danh sách khai báo của tổ (mọi phân hiệu) kèm tiến độ "đã quyết định x/y tiết"; bấm một khai báo thì dòng mở rộng, hiện các tiết của khai báo đó, mỗi tiết quyết định trong ngăn kéo bên phải bằng một đề xuất (dạy thay hoặc hủy), xong thì bấm Gửi duyệt ở dòng khai báo. Vice Principal có menu Giáo viên vắng với hai tab Khai báo vắng (danh sách giống của tổ trưởng: bấm một khai báo thì mở các tiết kèm quyết định của tổ trưởng, có nút Duyệt và Trả lại; chỉ hiện khai báo tổ trưởng đã gửi, khai báo đang soạn hoặc bị trả lại không hiện) và Tiết chờ xử lý (chỉ xem, kèm gợi ý mở lưới Điều chỉnh để xử lý), không khai báo hay xóa khai báo. Principal có cùng menu chỉ xem: hai danh sách của phân hiệu đã chọn (mọi phân hiệu), ẩn nút Duyệt và Trả lại. Ở cả ba vai trò, khai báo đã duyệt hoặc đã qua vẫn bấm mở được: dòng hiện các tiết theo tình trạng hiện tại (còn chờ kèm đề xuất của tổ trưởng, giáo viên đang dạy, đã hủy hoặc bỏ lỡ), kể cả khi Vice Principal đã sửa tay tiết đó sau khi duyệt; khai báo không còn tiết nào (ví dụ thời khóa biểu đã phát hành lại) thì ghi rõ không còn tiết. Mọi thao tác ghi lên lịch dạy vẫn chỉ Vice Principal phụ trách phân hiệu.
 
 **4.4.25 — Khai báo giáo viên vắng / Declare Teacher Absence**  
 `BE + Web` · 2 MD  

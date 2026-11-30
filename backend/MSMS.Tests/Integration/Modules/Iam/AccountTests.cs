@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using System.Net.Http.Json;
 using MSMS.Api.Data.Entities;
 using MSMS.Tests.Integration.Infrastructure;
@@ -277,5 +278,49 @@ public class AccountTests(ApiFactory f)
             Assert.Equal("Số điện thoại di động phải gồm đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.", r.Message);
         }
         Assert.Equal(200, (await c.PutAsync("/api/iam/profile", new { phoneNumber = "" })).Status);
+    }
+
+    [Fact]
+    public async Task ACC_25_Directory_filters_pupils_and_parents_by_class_and_the_sheet_shows_the_class()
+    {
+        var admin = await AdminAsync();
+        var u = World.Uniq();
+        var className = "L" + u;
+        var cls = await w.NewClassAsync(w.CampusAId, className, 6);
+        var (inClass, _) = await w.NewStudentAsync(cls, "HS có lớp " + u);
+        var noClass = await w.NewAccountAsync("HS chưa lớp " + u, "Student", "Student", "Active");
+        var parent = await w.NewAccountAsync("PH lớp " + u, "Parent", "Parent", "Active");
+        await f.WithDbAsync(async db =>
+        {
+            db.ParentStudentLink.Add(new ParentStudentLink { ParentId = parent.PersonId, StudentId = inClass.PersonId, Relationship = "Mẹ", IsPrimary = true, CreatedAt = f.Clock.Now });
+            await db.SaveChangesAsync();
+        });
+
+        async Task<List<System.Text.Json.Nodes.JsonNode>> Dir(string type, string classId) =>
+            (await admin.GetAsync($"/api/iam/accounts/directory?personType={type}&pageSize=200&search={u}&classId={classId}")).Body!["items"]!.AsArray().Select(x => x!).ToList();
+
+        var byClass = await Dir("Student", cls.ToString());
+        Assert.Equal(inClass.PersonId, Assert.Single(byClass)["personId"]!.GetValue<int>());
+        Assert.Equal(className, byClass[0]["className"]!.GetValue<string>());
+        Assert.Equal(noClass.PersonId, Assert.Single(await Dir("Student", "0"))["personId"]!.GetValue<int>());
+        var parents = await Dir("Parent", cls.ToString());
+        Assert.Equal(className, Assert.Single(parents)["className"]!.GetValue<string>());
+        Assert.Empty(await Dir("Parent", "0"));
+
+        // file mật khẩu tạm: học sinh có Lớp, phụ huynh có Con – Lớp
+        var items = new[]
+        {
+            new { personId = parent.PersonId, personCode = "PH" + u, fullName = parent.FullName, username = parent.Username, accountType = "Parent", tempPassword = "Tmp#1234" },
+            new { personId = inClass.PersonId, personCode = "HS" + u, fullName = inClass.FullName, username = inClass.Username, accountType = "Student", tempPassword = "Tmp#5678" },
+        };
+        var res = await admin.Http.PostAsJsonAsync("/api/iam/accounts/temp-password-sheet", new { items });
+        Assert.Equal(200, (int)res.StatusCode);
+        using var wb = new XLWorkbook(new MemoryStream(await res.Content.ReadAsByteArrayAsync()));
+        var sheet = wb.Worksheet(1);
+        var headers = Enumerable.Range(1, 10).Select(c => sheet.Cell(1, c).GetString()).ToList();
+        Assert.Equal(["STT", "Mã hồ sơ", "Họ và tên", "Tên đăng nhập", "Loại tài khoản", "Lớp", "Phân hiệu", "Con – Lớp", "Mật khẩu tạm"], headers.Take(9));
+        Assert.Equal(inClass.FullName, sheet.Cell(2, 3).GetString());   // học sinh trước phụ huynh
+        Assert.Equal(className, sheet.Cell(2, 6).GetString());
+        Assert.Equal($"{inClass.FullName} ({className})", sheet.Cell(3, 8).GetString());
     }
 }

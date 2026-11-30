@@ -20,14 +20,14 @@ public class AccountsController(AccountService service) : ControllerBase
 
     [HttpGet("directory")]
     public Task<PagedResult<AccountDirectoryItem>> Directory([FromQuery] string personType, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-        => service.DirectoryAsync(personType, search, page, pageSize);
+        [FromQuery] int? classId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        => service.DirectoryAsync(personType, search, classId, page, pageSize);
 
     [HttpPost("bulk")]
     public Task<BulkCreateResult> BulkCreate(BulkCreateAccountsRequest r) => service.BulkCreateAsync(r);
 
     [HttpPost("temp-password-sheet")]
-    public IActionResult TempPasswordSheet(TempPasswordSheetRequest r) => service.BuildTempPasswordSheet(r);
+    public Task<FileContentResult> TempPasswordSheet(TempPasswordSheetRequest r) => service.BuildTempPasswordSheetAsync(r);
 
     [HttpGet("{id:int}/lock-impact")]
     public Task<LockImpact> LockImpact(int id) => service.LockImpactAsync(id);

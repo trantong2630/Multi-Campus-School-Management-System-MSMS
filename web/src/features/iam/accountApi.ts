@@ -13,7 +13,8 @@ export interface AccountQuery {
 
 export const accountApi = {
   list: (params: AccountQuery) => apiClient.get<Paged<Account>>('/iam/accounts', { params }).then((r) => r.data),
-  directory: (params: { personType: string; search?: string; page: number; pageSize: number }) =>
+  /** classId: lớp hiện tại (học sinh, phụ huynh); 0 là chưa xếp lớp; bỏ trống là tất cả. */
+  directory: (params: { personType: string; search?: string; classId?: number; page: number; pageSize: number }) =>
     apiClient.get<Paged<AccountDirectoryItem>>('/iam/accounts/directory', { params }).then((r) => r.data),
   create: (personId: number, accountType: string) =>
     apiClient.post<TempPasswordItem>('/iam/accounts', { personId, accountType }).then((r) => r.data),

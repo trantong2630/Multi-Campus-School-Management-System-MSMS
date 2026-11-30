@@ -106,7 +106,7 @@ public class AccountSqlServerTests
         var (admin, teacher, vice, lesson) = await f.SeedAsync();
         var (session, _) = await f.Sessions.CreateAsync(teacher.AccountId, "sql-device");
         var service = f.Service(admin);
-        var directory = await service.DirectoryAsync("Staff", "Teacher", 1, 20);
+        var directory = await service.DirectoryAsync("Staff", "Teacher", null, 1, 20);
         Assert.Equal(teacher.PersonId, Assert.Single(directory.Items).PersonId);
         await service.LockAsync(teacher.AccountId);
         f.Db.ChangeTracker.Clear();
