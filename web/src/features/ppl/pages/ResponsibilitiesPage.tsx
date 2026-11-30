@@ -20,9 +20,9 @@ import { formatDate, formatDateTime, toDateString } from '@/shared/lib/format';
 import { pplApi } from '../api';
 import { HandoverPopover, hasHandover } from '../components/HandoverPopover';
 import type { ResponsibilityHistoryRow, ResponsibilityKind, ResponsibilityRow } from '../types';
+import { filterByLabel, matchesText } from '@/shared/lib/search';
 
 /** Bỏ dấu và hoa thường để tìm "hung" ra "Hùng", "dang" ra "Đặng". */
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
 
 /** Giờ trong ngày, chỉ hiện khi sự kiện xảy ra đúng ngày đó (nhận ngay, mất quyền ngay). */
 const timeOn = (at: string | null | undefined, date: string | null | undefined) =>
@@ -199,12 +199,12 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
   // Đích chưa có người đảm nhiệm và chưa có ai được hẹn (4.3.34 cho lớp; tương tự cho phân hiệu và tổ chuyên môn).
   const missing = rows?.filter((r) => !r.staffId && !r.nextStaffName) ?? [];
 
-  const term = search.trim().toLowerCase();
+  const term = search.trim();
   const shown = (rows ?? []).filter((r) =>
     (!onlyMissing || (!r.staffId && !r.nextStaffName))
     && (status === 'All' || statusOf(r) === status)
     && (!term || [r.targetName, r.targetCode, r.targetGroup, r.staffName, r.staffCode, r.nextStaffName, r.endedStaffName]
-      .some((x) => x?.toLowerCase().includes(term))));
+      .some((x) => matchesText(x, term))));
 
   // Mỗi Hiệu phó một phân hiệu, mỗi giáo viên một tổ trưởng, mỗi giáo viên một lớp chủ nhiệm (cùng năm học): làm mờ người đang giữ đích khác (server vẫn kiểm lại, kể cả người được hẹn).
   // Gồm cả người đã được xếp cho đích khác nhưng chưa tới ngày hiệu lực: đã phân công thì không chọn thêm.
@@ -321,7 +321,7 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
           {assigning === 'new' && (
             <Form.Item label={meta.target} name="targetId" style={{ gridColumn: '1 / -1' }} rules={[{ required: true, message: `Chọn ${meta.target.toLowerCase()}.` }]}>
               <Select
-                showSearch optionFilterProp="label" placeholder={`Chọn ${meta.target.toLowerCase()}`} onChange={setPicked}
+                showSearch filterOption={filterByLabel} placeholder={`Chọn ${meta.target.toLowerCase()}`} onChange={setPicked}
                 options={rows?.map((r) => ({ value: r.targetId, label: r.targetGroup ? `${r.targetName} · ${r.targetGroup}` : r.targetName }))}
               />
             </Form.Item>
@@ -339,7 +339,7 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
           >
             <Select
               showSearch placeholder="Chọn cán bộ"
-              filterOption={(input, option) => fold(String(option?.label ?? '')).includes(fold(input.trim()))}
+              filterOption={filterByLabel}
               options={staff.data?.items.filter((s) => s.isActive && s.staffId !== target?.staffId)
                 .map((s) => ({
                   value: s.staffId,
