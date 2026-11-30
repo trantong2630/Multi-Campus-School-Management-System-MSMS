@@ -32,7 +32,7 @@ public sealed class ClassService(MsmsDbContext db, IClock clock)
                         && (includeInactive || c.IsActive));
 
         return await query
-            .OrderBy(c => c.Campus.Name).ThenBy(c => c.GradeLevel).ThenBy(c => c.Name)
+            .OrderBy(c => c.GradeLevel).ThenBy(c => c.Name).ThenBy(c => c.Campus.Name)
             .Select(c => new ClassDto(c.ClassId, c.CampusId, c.Campus.Name, c.AcademicYearId, c.AcademicYear.Name,
                 c.Name, c.GradeLevel, c.IsActive,
                 c.Enrollment.AsQueryable().Count(EnrollmentRules.ActiveAsOf(today)),
