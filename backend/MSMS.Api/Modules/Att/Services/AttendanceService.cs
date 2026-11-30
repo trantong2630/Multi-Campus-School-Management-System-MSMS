@@ -54,7 +54,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
             default:
                 throw ApiException.Forbidden("Không có quyền xem điểm danh theo lớp.");
         }
-        var rows = await query.OrderBy(c => c.Campus.Name).ThenBy(c => c.GradeLevel).ThenBy(c => c.Name)
+        var rows = await query.OrderBy(c => c.GradeLevel).ThenBy(c => c.Name).ThenBy(c => c.Campus.Name)
             .Select(c => new { c.ClassId, c.Name, c.CampusId, CampusName = c.Campus.Name })
             .ToListAsync();
         return rows.Select(c => new AttendanceClassOptionDto(c.ClassId, c.Name, c.CampusId, c.CampusName, homeroom.Contains(c.ClassId))).ToList();
