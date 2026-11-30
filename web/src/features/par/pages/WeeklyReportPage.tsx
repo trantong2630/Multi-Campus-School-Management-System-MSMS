@@ -13,6 +13,7 @@ import { DataTable } from '@/shared/components/DataTable';
 import { formatDateTime } from '@/shared/lib/format';
 import type { AttendanceSummary, WeeklyAssignmentItem, WeeklyReportData } from '../types';
 import './weekly-report.css';
+import { filterByLabel } from '@/shared/lib/search';
 
 type AssignmentStatus = WeeklyAssignmentItem['status'];
 
@@ -121,7 +122,7 @@ export function WeeklyReportPage() {
             options={studentOptions}
             loading={childrenLoading || homeroomStudentsLoading}
             showSearch
-            optionFilterProp="label"
+            filterOption={filterByLabel}
             style={{ width: 300 }}
           />
         )}
