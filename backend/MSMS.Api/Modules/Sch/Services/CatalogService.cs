@@ -90,6 +90,18 @@ public sealed class CatalogService(MsmsDbContext db, IClock clock)
         // BR-07: môn đang hoạt động phải thuộc một tổ đang hoạt động.
         if (isActive && !await db.SubjectDepartment.AnyAsync(d => d.DepartmentId == subject.DepartmentId && d.IsActive))
             throw ApiException.BadRequest("Tổ chuyên môn của môn này đã ngừng hoạt động. Bật lại tổ trước, hoặc chuyển môn sang tổ khác rồi bật lại môn.");
+        // Môn còn tiết chưa dạy (Đã xếp lịch hoặc Chờ xử lý, chưa kết thúc) thì chưa ngừng được: tiết vẫn chạy nhưng không dạy bù, không giao bài,
+        // không import lại thời khóa biểu cho môn đó được nữa.
+        if (!isActive && subject.IsActive)
+        {
+            var upcoming = await db.TeachingSession.AsNoTracking()
+                .Where(SessionLockRules.NotEnded(clock))
+                .Where(s => s.SubjectId == id && (s.Status == "Scheduled" || s.Status == "Pending"))
+                .Select(s => s.Class.Name).ToListAsync();
+            if (upcoming.Count > 0)
+                throw ApiException.BadRequest($"Môn {subject.Name} còn {upcoming.Count} tiết chưa dạy ở lớp {string.Join(", ", upcoming.Distinct().Order())}. "
+                                              + "Sửa thời khóa biểu rồi Phát hành lại, hoặc nhờ hiệu phó hủy các tiết đó, trước khi ngừng môn.");
+        }
         subject.IsActive = isActive;
         await db.SaveChangesAsync();
     }

@@ -199,6 +199,13 @@ public sealed class TimetablePublishService(
         if (inactiveClasses.Count > 0)
             plan.BlockingIssues.Add($"Lớp {string.Join(", ", inactiveClasses)} đã ngừng hoạt động. Mở lại lớp ở Cơ cấu nhà trường, hoặc import lại file không có lớp này.");
 
+        // Môn có thể đã ngừng hoạt động sau lúc import.
+        var subjectIds = entries.Select(e => e.SubjectId).Distinct().ToList();
+        var inactiveSubjects = await db.Subject.AsNoTracking().Where(s => subjectIds.Contains(s.SubjectId) && !s.IsActive)
+            .OrderBy(s => s.Name).Select(s => s.Name).ToListAsync();
+        if (inactiveSubjects.Count > 0)
+            plan.BlockingIssues.Add($"Môn {string.Join(", ", inactiveSubjects)} đã ngừng hoạt động. Bật lại môn ở Cơ cấu nhà trường, hoặc đổi các ô của môn này trong bản Nháp.");
+
         // Bắt đầu từ hôm nay mà các lớp đã có tiết hôm nay: tiết đó có thể đang diễn ra hoặc đã điểm danh, sinh thêm sẽ trùng tiết.
         if (from == today)
         {
