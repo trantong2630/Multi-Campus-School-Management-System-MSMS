@@ -210,6 +210,17 @@ public class StudentFunctionTests
         Assert.Equal(0, (await e.Students.ListAsync(999, null, null, null, null, 1, 20)).Total);
     }
 
+    [Fact(DisplayName = "PPL | Học sinh | Danh bạ | lọc theo khối, kết hợp năm học và phân hiệu")]
+    public async Task List_FilterByGrade()
+    {
+        using var e = new PplEnv();
+        var grade6 = await e.Students.ListAsync(PplEnv.Year1, PplEnv.Campus1, null, null, null, 1, 20, gradeLevel: 6);
+        Assert.Equal("Học sinh A", Assert.Single(grade6.Items).FullName);
+        Assert.Equal("Học sinh khối 9", Assert.Single((await e.Students.ListAsync(null, null, null, null, null, 1, 20, gradeLevel: 9)).Items).FullName);
+        Assert.Equal(0, (await e.Students.ListAsync(null, null, null, null, null, 1, 20, gradeLevel: 7)).Total);
+        await PplEnv.Rejects(() => e.Students.ListAsync(null, null, null, null, null, 1, 20, gradeLevel: 5), "Khối");
+    }
+
     [Fact(DisplayName = "PPL | Học sinh | Danh bạ | tìm theo tên hoặc mã hồ sơ")]
     public async Task List_Search()
     {

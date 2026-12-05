@@ -86,7 +86,14 @@ function CampusDayView({ campusId, lead, tail }: { campusId: number; lead: React
         {tail}
       </FilterBar>
       {day.data?.isHoliday && (
-        <InlineAlert type="info" title={`Ngày nghỉ: ${day.data.holidayReason}`} description="Ngày nghỉ không có tiết dạy." />
+        day.data.holidaySessionOfDay ? (
+          <InlineAlert
+            type="info" title={`Nghỉ buổi ${sessionOfDayLabel(day.data.holidaySessionOfDay).toLowerCase()}: ${day.data.holidayReason}`}
+            description={`Buổi ${sessionOfDayLabel(day.data.holidaySessionOfDay).toLowerCase()} không có tiết dạy; buổi còn lại học bình thường.`}
+          />
+        ) : (
+          <InlineAlert type="info" title={`Ngày nghỉ: ${day.data.holidayReason}`} description="Ngày nghỉ không có tiết dạy." />
+        )
       )}
       <Card className="table-card">
         {day.isLoading ? <DataTable<object> rowKey="x" loading dataSource={[]} columns={[]} /> : day.data && <><DayTitle date={date} /><DayGrid day={day.data} /></>}

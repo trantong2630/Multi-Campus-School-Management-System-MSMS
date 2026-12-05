@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
+using MSMS.Api.Common.Rules;
 using MSMS.Api.Data;
 using MSMS.Api.Modules.Sch.Services;
 using MSMS.Api.Modules.Scd.Dtos;
@@ -100,9 +101,15 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
         var slots = await db.PeriodSlot.AsNoTracking().Where(p => p.IsActive)
             .OrderBy(p => p.SessionOfDay == SessionOfDay.Morning ? 0 : 1).ThenBy(p => p.PeriodNo).ToListAsync();
 
-        var holiday = year is null ? null : await db.Holiday.AsNoTracking()
-            .Where(h => h.AcademicYearId == year.AcademicYearId && h.HolidayDate == date && (h.CampusId == null || h.CampusId == campusId))
-            .Select(h => h.Reason ?? "Ngày nghỉ").FirstOrDefaultAsync();
+        var yearId = year?.AcademicYearId;
+        var holidays = await db.Holiday.AsNoTracking()
+            .Where(h => h.AcademicYearId == yearId && h.HolidayDate == date && (h.CampusId == null || h.CampusId == campusId))
+            .OrderBy(h => h.SessionOfDay == null ? 0 : 1)
+            .Select(h => new { Reason = h.Reason ?? "Ngày nghỉ", h.SessionOfDay }).ToListAsync();
+        var holiday = holidays.FirstOrDefault()?.Reason;
+        // Nghỉ cả ngày (hoặc sáng và chiều đều nghỉ) thì buổi là null; chỉ nghỉ một buổi thì trả buổi đó.
+        var fullDay = SchoolCalendarRules.HolidayDates(holidays.Select(h => (date, h.SessionOfDay))).Contains(date);
+        var holidaySession = holidays.Count == 0 || fullDay ? null : holidays[0].SessionOfDay;
 
         var sessions = await db.TeachingSession.AsNoTracking()
             .Where(s => s.Class.CampusId == campusId && s.SessionDate == date)
@@ -122,7 +129,7 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
                 return s is null ? null : new SessionCellDto(s.SessionId, s.SubjectId, s.SubjectName, s.SubjectAbbr, s.TeacherName, s.TeacherAbbr, s.Status, s.Source);
             }).ToList())).ToList();
 
-        return new DayScheduleDto(date, holiday, holiday is not null, classes, rows);
+        return new DayScheduleDto(date, holiday, holiday is not null, classes, rows, holidaySession);
     }
 
     /// <summary>Giáo viên xem lịch dạy của mình: gồm tiết bù và tiết dạy thay; tiết Chờ xử lý và Đã hủy hiện rõ trạng thái, kể cả tiết bị bỏ trống do chính mình khai vắng. Tiết đã có người dạy thay thì không còn hiện.</summary>

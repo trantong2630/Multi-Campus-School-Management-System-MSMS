@@ -15,6 +15,9 @@ public partial class Holiday
 
     public string? Reason { get; set; }
 
+    /// <summary>Buổi nghỉ: null = cả ngày, "Morning" = nghỉ sáng, "Afternoon" = nghỉ chiều (cùng giá trị với PeriodSlot.SessionOfDay).</summary>
+    public string? SessionOfDay { get; set; }
+
     public int? CreatedByPersonId { get; set; }
 
     public DateTime CreatedAt { get; set; }

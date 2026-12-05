@@ -54,20 +54,22 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             guardian, enrollmentRows);
     }
 
-    public async Task<PagedResult<StudentDto>> ListAsync(int? yearId, int? campusId, int? classId, string? status, string? search, int page, int pageSize)
+    public async Task<PagedResult<StudentDto>> ListAsync(int? yearId, int? campusId, int? classId, string? status, string? search, int page, int pageSize, int? gradeLevel = null)
     {
         var today = clock.Today;
         if (status is not null && !Statuses.Contains(status)) throw ApiException.BadRequest("Trạng thái học sinh không hợp lệ.");
+        if (gradeLevel is < 6 or > 9) throw ApiException.BadRequest("Khối phải từ 6 đến 9.");
 
         var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
         query = query.Where(s => status == null || s.Status == status);
 
         // "Lớp đang học": ghi danh trong năm được chọn, hoặc ghi danh hiệu lực hôm nay (BR-09) nếu không chọn năm.
         Expression<Func<Enrollment, bool>> inScope = yearId != null ? e => e.Class.AcademicYearId == yearId : EnrollmentRules.ActiveAt(today);
-        if (yearId != null || campusId != null || classId != null)
+        if (yearId != null || campusId != null || classId != null || gradeLevel != null)
             query = query.Where(s => s.Enrollment.AsQueryable().Where(inScope).Any(e =>
                 (campusId == null || e.Class.CampusId == campusId)
-                && (classId == null || e.ClassId == classId)));
+                && (classId == null || e.ClassId == classId)
+                && (gradeLevel == null || e.Class.GradeLevel == gradeLevel)));
 
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))
@@ -103,6 +105,16 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
         db.Person.Add(person);
         db.StudentProfile.Add(new StudentProfile { Student = person, Status = "Studying", AdmissionDate = clock.Today, Note = v.Note });
         await db.SaveChangesAsync();
+
+        // Chọn lớp ngay khi tạo: ghi danh từ hôm nay, hoặc từ ngày đầu năm học nếu năm học chưa bắt đầu.
+        // Dùng chung quy tắc ghi danh của SCH-05 (lớp còn hoạt động, ngày nằm trong năm học); lỗi thì hồ sơ cũng không được tạo.
+        if (r.ClassId is { } classId)
+        {
+            var yearStart = await db.Class.AsNoTracking().Where(c => c.ClassId == classId).Select(c => (DateOnly?)c.AcademicYear.StartDate).FirstOrDefaultAsync()
+                ?? throw ApiException.BadRequest("Không tìm thấy lớp. Chọn lại lớp từ danh sách.");
+            var start = clock.Today > yearStart ? clock.Today : yearStart;
+            await enrollments.EnrollAsync(classId, new EnrollRequest(person.PersonId, start));
+        }
         await tx.CommitAsync();
         return await GetAsync(person.PersonId);
     }

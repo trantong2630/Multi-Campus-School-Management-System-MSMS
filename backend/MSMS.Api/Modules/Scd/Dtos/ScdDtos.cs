@@ -42,7 +42,7 @@ public record PublishPreviewDto(
     int VersionId, string CampusName, string SemesterName, DateOnly FromDate, DateOnly ToDate,
     int DeleteCount, int CreateCount, IReadOnlyList<PreviewClassRow> ByClass, PublishWarnings Warnings,
     IReadOnlyList<TeacherConflictDto> Conflicts, IReadOnlyList<string> BlockingIssues, IReadOnlyList<string> ClassesWithoutLessons,
-    bool CanPublish);
+    bool CanPublish, string AcademicYearName, int HolidayCount);
 
 public record PublishRequest(bool ConfirmWarnings, DateOnly? EffectiveDate = null);
 public record PublishResultDto(int VersionId, int DeletedCount, int CreatedCount, int NotifiedCount);
@@ -50,7 +50,9 @@ public record PublishResultDto(int VersionId, int DeletedCount, int CreatedCount
 // ---- Lịch dạy ----
 public record SessionCellDto(long SessionId, int SubjectId, string SubjectName, string SubjectAbbr, string? TeacherName, string? TeacherAbbr, string Status, string Source);
 public record DaySlotRow(int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime, IReadOnlyList<SessionCellDto?> Cells);
-public record DayScheduleDto(DateOnly Date, string? HolidayReason, bool IsHoliday, IReadOnlyList<GridClassDto> Classes, IReadOnlyList<DaySlotRow> Rows);
+/// <summary>HolidaySessionOfDay: null khi nghỉ cả ngày (hoặc không nghỉ); "Morning"/"Afternoon" khi chỉ nghỉ một buổi.</summary>
+public record DayScheduleDto(DateOnly Date, string? HolidayReason, bool IsHoliday, IReadOnlyList<GridClassDto> Classes, IReadOnlyList<DaySlotRow> Rows,
+    string? HolidaySessionOfDay = null);
 public record MySessionDto(long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     string ClassName, string CampusName, int SubjectId, string SubjectName, string SubjectAbbr, string Status, string Source);
 public record TeacherOptionDto(int TeacherId, string Name, string? Abbr);
@@ -61,7 +63,7 @@ public record ViewSessionDto(long SessionId, DateOnly Date, int PeriodSlotId, st
 public record StudentClassDto(string ClassName, string CampusName);
 
 // ---- SCD-04: Phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành, BR-14) ----
-public record ResponsibilityItemDto(int SubjectId, string SubjectAbbr, string SubjectName, int ClassId, string ClassName, int PeriodsPerWeek);
+public record ResponsibilityItemDto(int SubjectId, string SubjectAbbr, string SubjectName, int ClassId, string ClassName, int PeriodsPerWeek, int GradeLevel);
 public record ResponsibilityTeacherDto(int TeacherId, string TeacherName, string? TeacherAbbr, int TotalPeriods, IReadOnlyList<ResponsibilityItemDto> Items);
 public record ResponsibilityDto(string? SemesterName, IReadOnlyList<ResponsibilityTeacherDto> Teachers);
 /// <summary>Một cặp (lớp, môn) giáo viên đang phụ trách chuyên môn; các module khác (LRN) dùng để kiểm quyền.</summary>
@@ -73,7 +75,8 @@ public record AdjustSessionDto(
     long SessionId, DateOnly Date, int PeriodSlotId, int SubjectId, string SubjectName, string SubjectAbbr,
     int? TeacherId, string? TeacherName, string? TeacherAbbr, string Status, string Source, bool Locked, bool IsMakeUp, string? ChangeNote,
     bool AwaitingHead);
-public record AdjustHolidayDto(DateOnly Date, string? Reason);
+/// <summary>SessionOfDay: null = nghỉ cả ngày, "Morning"/"Afternoon" = nghỉ một buổi.</summary>
+public record AdjustHolidayDto(DateOnly Date, string? Reason, string? SessionOfDay = null);
 public record AdjustWeekDto(int ClassId, string ClassName, int CampusId, DateOnly From, DateOnly To, bool CanManage,
     IReadOnlyList<AdjustSessionDto> Sessions, IReadOnlyList<AdjustHolidayDto> Holidays);
 

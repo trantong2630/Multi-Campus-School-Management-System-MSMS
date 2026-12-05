@@ -17,6 +17,7 @@ export interface StudentQuery {
   yearId?: number;
   campusId?: number;
   classId?: number;
+  gradeLevel?: number;
   status?: string;
   page?: number;
   pageSize?: number;

@@ -148,6 +148,34 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task PPLP_10b_Create_a_student_straight_into_a_class_in_one_transaction()
+    {
+        var a = await AdminAsync();
+        var cls = await w.NewClassAsync(w.CampusAId, "TM" + U(), 6);
+        var yearStart = await f.WithDbAsync(db => db.AcademicYear.Where(y => y.AcademicYearId == w.YearId).Select(y => y.StartDate).FirstAsync());
+        var expectedStart = Today > yearStart ? Today : yearStart;
+
+        var ok = await a.PostAsync("/api/ppl/students", new { fullName = "HS vào lớp " + U(), dateOfBirth = World.Iso(Today.AddYears(-11)), nationalId = NatId(), gender = "Nam", classId = cls });
+        Assert.Equal(200, ok.Status);
+        Assert.Equal(cls, ok.Body!["classId"]!.GetValue<int>());
+        var id = ok.Body["studentId"]!.GetValue<int>();
+        var enrollment = await f.WithDbAsync(db => db.Enrollment.SingleAsync(e => e.StudentId == id));
+        Assert.Equal(cls, enrollment.ClassId);
+        Assert.Equal(expectedStart, enrollment.StartDate);
+
+        // Lớp ngừng hoạt động hoặc không tồn tại: từ chối và không để lại hồ sơ nửa vời.
+        var closed = await w.NewClassAsync(w.CampusAId, "TN" + U(), 6);
+        await f.WithDbAsync(async db => { (await db.Class.FindAsync(closed))!.IsActive = false; await db.SaveChangesAsync(); });
+        foreach (var bad in new[] { closed, 99999999 })
+        {
+            var nid = NatId();
+            var r = await a.PostAsync("/api/ppl/students", new { fullName = "HS lỗi lớp " + U(), dateOfBirth = World.Iso(Today.AddYears(-11)), nationalId = nid, gender = "Nam", classId = bad });
+            Assert.Equal(400, r.Status);
+            Assert.False(await f.WithDbAsync(db => db.Person.AnyAsync(p => p.NationalId == nid)));
+        }
+    }
+
+    [Fact]
     public async Task PPLP_12_Student_list_filters()
     {
         var a = await AdminAsync();

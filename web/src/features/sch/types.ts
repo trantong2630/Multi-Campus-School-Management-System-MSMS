@@ -62,6 +62,8 @@ export interface Holiday {
   campusName: string | null;
   holidayDate: string;
   reason: string | null;
+  /** Buổi nghỉ: null = cả ngày, Morning = nghỉ sáng, Afternoon = nghỉ chiều. */
+  sessionOfDay?: 'Morning' | 'Afternoon' | null;
   /** Chỉ có khi vừa khai: số tiết chưa khóa đã bị hủy theo ngày nghỉ này. */
   cancelledSessions: number;
 }
@@ -69,6 +71,15 @@ export interface Holiday {
 /** Số tiết sẽ bị hủy nếu khai ngày nghỉ (xem trước khi lưu). */
 export interface HolidayImpact {
   sessions: number;
+}
+
+export interface HolidayRangeResult {
+  created: number;
+  skippedExisting: number;
+  skippedSundays: number;
+  cancelledSessions: number;
+  /** Ngày đã nghỉ một buổi, nay khai thêm buổi kia hoặc cả ngày nên thành nghỉ cả ngày. */
+  extendedToFullDay: number;
 }
 
 export interface PeriodSlot {

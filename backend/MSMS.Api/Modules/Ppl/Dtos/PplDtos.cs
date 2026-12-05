@@ -57,7 +57,9 @@ public record StudentDto(
     int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth, string NationalId, string? Gender, string? PhoneNumber, string? Address,
     string Status, string? Note, int? CampusId, string? CampusName, int? ClassId, string? ClassName, string? GuardianName, string? GuardianPhone);
 
-public record StudentRequest(string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Address, string? Note);
+/// <summary>ClassId chỉ dùng khi tạo mới: có thì ghi danh luôn vào lớp đó (cùng transaction); khi sửa hồ sơ thì bỏ qua.</summary>
+public record StudentRequest(string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Address, string? Note,
+    int? ClassId = null);
 
 // PPL-03 Danh bạ phụ huynh (4.3.22–4.3.26)
 public record GuardianDto(

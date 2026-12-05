@@ -1,6 +1,5 @@
-import type { RouteObject } from 'react-router-dom';
+import { Navigate, type RouteObject } from 'react-router-dom';
 import { StudentProfilePage } from '@/features/ppl/pages/StudentProfilePage';
-import { CampusPage } from './pages/CampusPage';
 import { ClassPlacementPage } from './pages/ClassPlacementPage';
 import { ClassesPage } from './pages/ClassesPage';
 import { HolidaysPage } from './pages/HolidaysPage';
@@ -13,7 +12,8 @@ import { YearsPage } from './pages/YearsPage';
 
 export const schRoutes: RouteObject[] = [
   { path: 'sch/school', element: <SchoolProfilePage /> },
-  { path: 'sch/campuses', element: <CampusPage /> },
+  // Trang Phân hiệu đã gộp vào Thông tin trường; giữ đường dẫn cũ cho dấu trang và liên kết cũ.
+  { path: 'sch/campuses', element: <Navigate to="/sch/school" replace /> },
   { path: 'sch/subjects', element: <SubjectsPage /> },
   { path: 'sch/years', element: <YearsPage /> },
   { path: 'sch/holidays', element: <HolidaysPage /> },

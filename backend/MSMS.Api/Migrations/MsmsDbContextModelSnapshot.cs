@@ -713,6 +713,10 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("SessionOfDay")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.HasKey("HolidayId")
                         .HasName("PK__Holiday__2D35D57ABFAFCD9B");
 

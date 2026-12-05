@@ -163,11 +163,23 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
                         && (campusId == null || h.CampusId == campusId || h.CampusId == null))
             .OrderBy(h => h.HolidayDate)
             .Select(h => new HolidayDto(h.HolidayId, h.AcademicYearId, h.CampusId, h.Campus == null ? null : h.Campus.Name,
-                h.HolidayDate, h.Reason, 0))
+                h.HolidayDate, h.Reason, 0, h.SessionOfDay))
             .ToListAsync();
+
+    /// <summary>Buổi nghỉ gửi lên: trống = cả ngày (null), hoặc Morning / Afternoon như khung giờ tiết.</summary>
+    private static string? NormalizeSession(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim() switch
+    {
+        SessionOfDay.Morning => SessionOfDay.Morning,
+        SessionOfDay.Afternoon => SessionOfDay.Afternoon,
+        _ => throw ApiException.BadRequest("Buổi nghỉ phải là Cả ngày, Sáng hoặc Chiều."),
+    };
+
+    /// <summary>"buổi sáng" / "buổi chiều" để ghi vào thông báo; cả ngày thì null.</summary>
+    private static string? SessionText(string? session) => session is null ? null : $"buổi {SessionOfDay.Label(session).ToLowerInvariant()}";
 
     public async Task<HolidayDto> CreateHolidayAsync(HolidayRequest r)
     {
+        var session = NormalizeSession(r.SessionOfDay);
         var year = await db.AcademicYear.FindAsync(r.AcademicYearId) ?? throw ApiException.BadRequest("Chọn năm học cho ngày nghỉ.");
         if (r.HolidayDate < year.StartDate || r.HolidayDate > year.EndDate)
             throw ApiException.BadRequest($"Ngày nghỉ phải nằm trong năm học {year.Name}.");
@@ -183,39 +195,104 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
         var holiday = new Holiday
         {
             AcademicYearId = r.AcademicYearId, CampusId = r.CampusId, HolidayDate = r.HolidayDate,
-            Reason = Guard.Optional(r.Reason, "Lý do", 255),
+            Reason = Guard.Optional(r.Reason, "Lý do", 255), SessionOfDay = session,
             CreatedByPersonId = user.PersonId, CreatedAt = clock.Now,
         };
         db.Holiday.Add(holiday);
-        // Khai ngày nghỉ hủy luôn các tiết chưa khóa trong ngày đó, cùng một lần lưu với ngày nghỉ (BR-08).
-        var cancelled = await CancelSessionsOnAsync(holiday);
+        // Khai ngày nghỉ hủy luôn các tiết chưa khóa trong ngày (hoặc trong buổi) đó, cùng một lần lưu với ngày nghỉ (BR-08).
+        var cancelled = await CancelSessionsOnAsync(holiday.CampusId, [holiday.HolidayDate], holiday.Reason, session);
         await db.SaveChangesAsync();
-        return new HolidayDto(holiday.HolidayId, holiday.AcademicYearId, holiday.CampusId, campusName, holiday.HolidayDate, holiday.Reason, cancelled);
+        return new HolidayDto(holiday.HolidayId, holiday.AcademicYearId, holiday.CampusId, campusName, holiday.HolidayDate, holiday.Reason, cancelled, session);
     }
 
-    /// <summary>Số tiết sẽ bị hủy nếu khai ngày nghỉ này, để màn hình cảnh báo trước khi lưu.</summary>
-    public async Task<HolidayImpactDto> HolidayImpactAsync(int? campusId, DateOnly date) =>
-        new(await UnlockedSessionsOn(campusId, date).CountAsync());
+    /// <summary>Một đợt nghỉ dài nhất bao nhiêu ngày lịch (nghỉ Tết thường 7–10 ngày).</summary>
+    public const int MaxHolidayRangeDays = 31;
 
-    /// <summary>Tiết Đã xếp lịch hoặc Chờ xử lý của ngày, chưa bị khóa (mục 6.2: chưa kết thúc, chưa có điểm danh), thuộc cả trường hoặc một phân hiệu.</summary>
-    private IQueryable<TeachingSession> UnlockedSessionsOn(int? campusId, DateOnly date) =>
+    /// <summary>Xóa một lần tối đa bao nhiêu ngày. Lớn hơn MaxHolidayRangeDays vì danh sách gộp các đợt liền nhau cùng lý do thành một dòng.</summary>
+    public const int MaxHolidayDeleteBatch = 366;
+
+    /// <summary>
+    /// Khai một đợt nghỉ từ ngày đến ngày (nghỉ Tết, nghỉ lễ dài). Mỗi ngày vẫn lưu một dòng Holiday nên mọi nơi đọc ngày nghỉ giữ nguyên.
+    /// Bỏ qua Chủ nhật và ngày đã khai cho cùng phạm vi. Có thể chỉ nghỉ một buổi (sáng hoặc chiều): chỉ tiết của buổi đó bị hủy.
+    /// Ngày đã khai nghỉ một buổi mà nay khai buổi còn lại hoặc cả ngày thì thành nghỉ cả ngày (mỗi ngày, mỗi phạm vi vẫn một dòng).
+    /// Hủy tiết và lưu trong một lần SaveChanges: lưu hết hoặc không lưu gì (BR-08).
+    /// </summary>
+    public async Task<HolidayRangeResultDto> CreateHolidayRangeAsync(HolidayRangeRequest r)
+    {
+        var session = NormalizeSession(r.SessionOfDay);
+        if (r.EndDate < r.StartDate) throw ApiException.BadRequest("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.");
+        var year = await db.AcademicYear.FindAsync(r.AcademicYearId) ?? throw ApiException.BadRequest("Chọn năm học cho ngày nghỉ.");
+        if (r.StartDate < year.StartDate || r.EndDate > year.EndDate)
+            throw ApiException.BadRequest($"Ngày nghỉ phải nằm trong năm học {year.Name}.");
+        var days = r.EndDate.DayNumber - r.StartDate.DayNumber + 1;
+        if (days > MaxHolidayRangeDays)
+            throw ApiException.BadRequest($"Một đợt nghỉ dài tối đa {MaxHolidayRangeDays} ngày. Chia thành nhiều đợt.");
+        if (r.CampusId is { } cid && await db.Campus.FindAsync(cid) is null) throw ApiException.BadRequest("Phân hiệu không tồn tại.");
+        var reason = Guard.Optional(r.Reason, "Lý do", 255);
+
+        var existing = await db.Holiday
+            .Where(h => h.AcademicYearId == r.AcademicYearId && h.CampusId == r.CampusId && h.HolidayDate >= r.StartDate && h.HolidayDate <= r.EndDate)
+            .ToDictionaryAsync(h => h.HolidayDate);
+        var all = Enumerable.Range(0, days).Select(r.StartDate.AddDays).ToList();
+        var sundays = all.Count(d => !SchoolCalendarRules.IsTeachingWeekday(d));
+        var dates = all.Where(d => SchoolCalendarRules.IsTeachingWeekday(d) && !existing.ContainsKey(d)).ToList();
+        // Đã nghỉ sáng mà khai thêm chiều (hoặc cả ngày) thì nâng dòng cũ thành nghỉ cả ngày; trùng buổi hoặc đã nghỉ cả ngày thì bỏ qua.
+        var extended = existing.Values.Where(h => h.SessionOfDay is not null && h.SessionOfDay != session).ToList();
+        if (dates.Count == 0 && extended.Count == 0)
+            throw ApiException.BadRequest(days == 1 && existing.Count == 1
+                ? "Ngày này đã khai là ngày nghỉ cho phạm vi đã chọn."
+                : "Các ngày đã chọn đều là Chủ nhật hoặc đã khai là ngày nghỉ cho phạm vi đã chọn.");
+
+        foreach (var d in dates)
+            db.Holiday.Add(new Holiday
+            {
+                AcademicYearId = r.AcademicYearId, CampusId = r.CampusId, HolidayDate = d, Reason = reason, SessionOfDay = session,
+                CreatedByPersonId = user.PersonId, CreatedAt = clock.Now,
+            });
+        foreach (var h in extended) h.SessionOfDay = null;
+        // Ngày được nâng lên cả ngày chỉ còn tiết của buổi vừa khai (buổi cũ đã hủy từ lần trước) nên hủy theo đúng buổi vừa khai.
+        var cancelled = await CancelSessionsOnAsync(r.CampusId, [.. dates, .. extended.Select(h => h.HolidayDate)], reason, session);
+        await db.SaveChangesAsync();
+        return new HolidayRangeResultDto(dates.Count, existing.Count - extended.Count, sundays, cancelled, extended.Count);
+    }
+
+    /// <summary>Số tiết sẽ bị hủy nếu khai ngày nghỉ (hoặc đợt nghỉ tới <paramref name="endDate"/>), để màn hình cảnh báo trước khi lưu.</summary>
+    public async Task<HolidayImpactDto> HolidayImpactAsync(int? campusId, DateOnly date, DateOnly? endDate = null, string? sessionOfDay = null)
+    {
+        var session = NormalizeSession(sessionOfDay);
+        var to = endDate is { } e && e > date ? e : date;
+        if (to.DayNumber - date.DayNumber + 1 > MaxHolidayRangeDays)
+            throw ApiException.BadRequest($"Một đợt nghỉ dài tối đa {MaxHolidayRangeDays} ngày. Chia thành nhiều đợt.");
+        return new(await UnlockedSessionsOn(campusId, date, to, session).CountAsync());
+    }
+
+    /// <summary>
+    /// Tiết Đã xếp lịch hoặc Chờ xử lý trong khoảng ngày, chưa bị khóa (mục 6.2: chưa kết thúc, chưa có điểm danh), thuộc cả trường hoặc một phân hiệu;
+    /// có <paramref name="session"/> thì chỉ tiết của buổi đó.
+    /// </summary>
+    private IQueryable<TeachingSession> UnlockedSessionsOn(int? campusId, DateOnly from, DateOnly to, string? session = null) =>
         db.TeachingSession
-            .Where(s => s.SessionDate == date && (campusId == null || s.Class.CampusId == campusId))
+            .Where(s => s.SessionDate >= from && s.SessionDate <= to && (campusId == null || s.Class.CampusId == campusId))
+            .Where(s => session == null || s.PeriodSlot.SessionOfDay == session)
             .Where(s => s.Status == "Scheduled" || s.Status == "Pending")
             .Where(SessionLockRules.NotEnded(clock))
             .Where(s => !s.AttendanceRecord.Any());
 
     /// <summary>
-    /// Hủy các tiết chưa khóa rơi vào ngày nghỉ (nguồn Chỉnh tay), thông báo giáo viên và học sinh của lớp, ghi một bản Audit.
+    /// Hủy các tiết chưa khóa rơi vào các ngày nghỉ vừa khai (nguồn Chỉnh tay), báo giáo viên và học sinh của lớp một lần cho cả đợt, ghi một bản Audit.
     /// Chỉ thêm vào context, người gọi lưu cùng ngày nghỉ. Tiết đã khóa không bị đụng tới.
     /// </summary>
-    private async Task<int> CancelSessionsOnAsync(Holiday holiday)
+    private async Task<int> CancelSessionsOnAsync(int? campusId, IReadOnlyList<DateOnly> dates, string? reason, string? sessionOfDay = null)
     {
-        var date = holiday.HolidayDate;
-        var sessions = await UnlockedSessionsOn(holiday.CampusId, date).ToListAsync();
+        var first = dates.Min();
+        var last = dates.Max();
+        var sessions = (await UnlockedSessionsOn(campusId, first, last, sessionOfDay).ToListAsync())
+            .Where(s => dates.Contains(s.SessionDate)).ToList();
         if (sessions.Count == 0) return 0;
 
-        var why = string.IsNullOrWhiteSpace(holiday.Reason) ? "Ngày nghỉ" : $"Ngày nghỉ: {holiday.Reason}";
+        var half = SessionText(sessionOfDay);
+        var kind = half is null ? "Ngày nghỉ" : $"Nghỉ {half}";
+        var why = string.IsNullOrWhiteSpace(reason) ? kind : $"{kind}: {reason}";
         foreach (var s in sessions)
         {
             s.Status = "Cancelled";
@@ -226,19 +303,30 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
         }
 
         var title = "Tiết đã hủy vì ngày nghỉ";
-        string Body(int n) => $"{date:dd/MM/yyyy} là ngày nghỉ{(string.IsNullOrWhiteSpace(holiday.Reason) ? "" : $" ({holiday.Reason})")}; {n} tiết trong ngày đã hủy.";
+        var note = string.IsNullOrWhiteSpace(reason) ? "" : $" ({reason})";
+        string Body(int n) => (first == last, half) switch
+        {
+            (true, null) => $"{first:dd/MM/yyyy} là ngày nghỉ{note}; {n} tiết trong ngày đã hủy.",
+            (true, _) => $"{first:dd/MM/yyyy} nghỉ {half}{note}; {n} tiết {half} đã hủy.",
+            (false, null) => $"Từ {first:dd/MM/yyyy} đến {last:dd/MM/yyyy} là đợt nghỉ{note}; {n} tiết trong đợt đã hủy.",
+            _ => $"Từ {first:dd/MM/yyyy} đến {last:dd/MM/yyyy} nghỉ {half}{note}; {n} tiết {half} trong đợt đã hủy.",
+        };
         foreach (var byClass in sessions.GroupBy(s => s.ClassId))
         {
             var studentIds = await db.Enrollment.AsNoTracking()
-                .Where(e => e.ClassId == byClass.Key && e.StartDate <= date && (e.EndDate == null || e.EndDate >= date))
-                .Select(e => e.StudentId).ToListAsync();
+                .Where(e => e.ClassId == byClass.Key && e.StartDate <= last && (e.EndDate == null || e.EndDate >= first))
+                .Select(e => e.StudentId).Distinct().ToListAsync();
             notifier.Add(studentIds, NotificationTypes.ScheduleChanged, title, Body(byClass.Count()), "TeachingSession", byClass.First().SessionId);
         }
         foreach (var byTeacher in sessions.Where(s => s.TeacherId != null).GroupBy(s => s.TeacherId!.Value))
             notifier.Add([byTeacher.Key], NotificationTypes.ScheduleChanged, title, Body(byTeacher.Count()), "TeachingSession", byTeacher.First().SessionId);
 
-        audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.CancelSessionsForHoliday, sessions.Select(s => s.SessionId),
-            ("Ngày", date), ("Số tiết hủy", sessions.Count), ("Phân hiệu", holiday.CampusId));
+        if (first == last)
+            audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.CancelSessionsForHoliday, sessions.Select(s => s.SessionId),
+                ("Ngày", first), ("Buổi", half ?? "cả ngày"), ("Số tiết hủy", sessions.Count), ("Phân hiệu", campusId));
+        else
+            audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.CancelSessionsForHoliday, sessions.Select(s => s.SessionId),
+                ("Từ ngày", first), ("Đến ngày", last), ("Buổi", half ?? "cả ngày"), ("Số tiết hủy", sessions.Count), ("Phân hiệu", campusId));
         return sessions.Count;
     }
 
@@ -248,6 +336,20 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
         var holiday = await db.Holiday.FindAsync(id) ?? throw ApiException.NotFound("Không tìm thấy ngày nghỉ.");
         db.Holiday.Remove(holiday);
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Xóa cả một đợt nghỉ trong một lần lưu: thiếu một ngày nào (đã bị người khác xóa) thì không xóa gì. Không khôi phục tiết (BR-15).</summary>
+    public async Task<int> DeleteHolidaysAsync(IReadOnlyCollection<int> ids)
+    {
+        var wanted = ids.Distinct().ToList();
+        if (wanted.Count == 0) throw ApiException.BadRequest("Chọn ít nhất một ngày nghỉ để xóa.");
+        if (wanted.Count > MaxHolidayDeleteBatch) throw ApiException.BadRequest($"Mỗi lần xóa tối đa {MaxHolidayDeleteBatch} ngày nghỉ.");
+        var holidays = await db.Holiday.Where(h => wanted.Contains(h.HolidayId)).ToListAsync();
+        if (holidays.Count != wanted.Count)
+            throw ApiException.NotFound("Một số ngày nghỉ không còn. Tải lại danh sách rồi thử lại.");
+        db.Holiday.RemoveRange(holidays);
+        await db.SaveChangesAsync();
+        return holidays.Count;
     }
 
     private static AcademicYearDto ToDto(AcademicYear y) => new(

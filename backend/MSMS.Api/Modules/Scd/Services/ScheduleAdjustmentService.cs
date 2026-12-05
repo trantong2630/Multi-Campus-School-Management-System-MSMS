@@ -49,7 +49,7 @@ public sealed class ScheduleAdjustmentService(
         var holidays = await db.Holiday.AsNoTracking()
             .Where(h => h.AcademicYearId == cls.AcademicYearId && (h.CampusId == null || h.CampusId == cls.CampusId)
                         && h.HolidayDate >= from && h.HolidayDate <= to)
-            .Select(h => new AdjustHolidayDto(h.HolidayDate, h.Reason)).ToListAsync();
+            .Select(h => new AdjustHolidayDto(h.HolidayDate, h.Reason, h.SessionOfDay)).ToListAsync();
 
         return new AdjustWeekDto(cls.ClassId, cls.Name, cls.CampusId, from, to, await scope.CanManageCampusAsync(cls.CampusId), sessions, holidays);
     }
@@ -137,13 +137,15 @@ public sealed class ScheduleAdjustmentService(
         if (!SchoolCalendarRules.IsTeachingWeekday(r.Date)) throw ApiException.BadRequest("Chủ nhật không có tiết. Chọn ngày học của phân hiệu.");
         if (!await db.Semester.AnyAsync(s => s.AcademicYearId == cls.AcademicYearId && s.StartDate <= r.Date && s.EndDate >= r.Date))
             throw ApiException.BadRequest("Ngày này nằm ngoài học kỳ của năm học. Tiết bù phải nằm trong học kỳ.");
-        if (await schoolDays.StatusAsync(cls.CampusId, r.Date) == SchoolDayStatus.Holiday)
-            throw ApiException.BadRequest("Ngày này là ngày nghỉ của phân hiệu nên không có tiết. Chọn ngày học khác.");
-
         var subject = await db.Subject.FirstOrDefaultAsync(s => s.SubjectId == r.SubjectId && s.IsActive)
                       ?? throw ApiException.BadRequest("Môn không tồn tại hoặc đã ngừng dùng.");
         var slot = await db.PeriodSlot.FirstOrDefaultAsync(p => p.PeriodSlotId == r.PeriodSlotId && p.IsActive)
                    ?? throw ApiException.BadRequest("Khung giờ tiết không tồn tại hoặc đã ngừng dùng.");
+        // Nghỉ một buổi thì buổi còn lại vẫn thêm tiết bù được.
+        if (await schoolDays.StatusAsync(cls.CampusId, r.Date, slot.SessionOfDay) == SchoolDayStatus.Holiday)
+            throw ApiException.BadRequest(await schoolDays.StatusAsync(cls.CampusId, r.Date) == SchoolDayStatus.Holiday
+                ? "Ngày này là ngày nghỉ của phân hiệu nên không có tiết. Chọn ngày học khác."
+                : $"Buổi {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} ngày này là buổi nghỉ của phân hiệu nên không có tiết. Chọn buổi còn lại hoặc ngày khác.");
         if (support.HasEnded(r.Date, slot)) throw ApiException.BadRequest("Khung giờ này hôm nay đã kết thúc. Chọn khung giờ chưa qua hoặc ngày khác.");
         await support.EnsureClassFreeAsync(r.ClassId, r.Date, r.PeriodSlotId);
         var teacher = await support.EnsureEligibleTeacherAsync(r.TeacherId);

@@ -9,7 +9,7 @@ import { FilterBar } from '@/shared/components/FilterBar';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { message } from '@/shared/lib/antdStatic';
 import { confirmAction, showError } from '@/shared/lib/feedback';
-import { formatDate, toDateString, weekdayOfDate } from '@/shared/lib/format';
+import { formatDate, sessionOfDayLabel, toDateString, weekdayOfDate } from '@/shared/lib/format';
 import { scdApi } from '../api';
 import { subjectColorStyle } from '../subjectColor';
 import type { AdjustSession, AdjustWeek } from '../types';
@@ -67,9 +67,21 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
     });
   };
 
-  const renderCell = (slotId: number, d: Dayjs) => {
+  /** Ngày nghỉ áp cho một ô: nghỉ cả ngày, hoặc nghỉ đúng buổi của khung giờ đó. */
+  const holidayAt = (date: string, sessionOfDay: string) =>
+    w?.holidays.find((h) => h.date === date && (!h.sessionOfDay || h.sessionOfDay === sessionOfDay));
+  /** Nhãn trên đầu cột ngày: "Nghỉ" khi nghỉ cả ngày (kể cả sáng và chiều đều nghỉ), "Nghỉ sáng"/"Nghỉ chiều" khi nghỉ một buổi. */
+  const dayTag = (date: string) => {
+    const hs = w?.holidays.filter((h) => h.date === date) ?? [];
+    if (hs.length === 0) return null;
+    const halves = new Set(hs.map((h) => h.sessionOfDay ?? null));
+    if (halves.has(null) || halves.size >= 2) return 'Nghỉ';
+    return `Nghỉ ${sessionOfDayLabel(hs[0].sessionOfDay!).toLowerCase()}`;
+  };
+
+  const renderCell = (slotId: number, sessionOfDay: string, d: Dayjs) => {
     const date = toDateString(d);
-    const holiday = w?.holidays.find((h) => h.date === date);
+    const holiday = holidayAt(date, sessionOfDay);
     const sessions = (w?.sessions ?? []).filter((s) => s.periodSlotId === slotId && s.date === date);
     const live = sessions.some((s) => s.status !== 'Cancelled');
     const canAdd = !!w?.canManage && !live && !holiday && !d.isBefore(today, 'day');
@@ -115,10 +127,10 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
           <WeekFrame
             monday={monday} loading={week.isLoading} usedSlotIds={new Set(w?.sessions.map((s) => s.periodSlotId))}
             renderDayHeader={(d) => {
-              const h = w?.holidays.find((x) => x.date === toDateString(d));
-              return h ? <span className="tt-holiday-tag">Nghỉ</span> : null;
+              const tag = dayTag(toDateString(d));
+              return tag ? <span className="tt-holiday-tag">{tag}</span> : null;
             }}
-            renderCell={(slot, d) => renderCell(slot.periodSlotId, d)}
+            renderCell={(slot, d) => renderCell(slot.periodSlotId, slot.sessionOfDay, d)}
           />
         </Card>
       )}
