@@ -41,7 +41,7 @@ public sealed class SubjectResponsibilityService(MsmsDbContext db, IClock clock)
                         return new { first.SubjectId, first.SubjectAbbr, first.SubjectName, first.ClassId, first.ClassName, first.GradeLevel, Periods = x.Count() };
                     })
                     .OrderBy(x => x.SubjectName, StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.GradeLevel).ThenBy(x => x.ClassName)
-                    .Select(x => new ResponsibilityItemDto(x.SubjectId, x.SubjectAbbr, x.SubjectName, x.ClassId, x.ClassName, x.Periods))
+                    .Select(x => new ResponsibilityItemDto(x.SubjectId, x.SubjectAbbr, x.SubjectName, x.ClassId, x.ClassName, x.Periods, x.GradeLevel))
                     .ToList();
                 var head = g.First();
                 return new ResponsibilityTeacherDto(g.Key, head.TeacherName, head.TeacherAbbr, rows.Sum(r => r.PeriodsPerWeek), rows);

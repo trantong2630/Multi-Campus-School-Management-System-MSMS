@@ -61,10 +61,16 @@ public sealed class TimetablePublishService(
             await deletable.CountAsync(s => s.VersionId == null),
             await deletable.CountAsync(s => s.Status == "Pending"));
 
+        // Ngày nghỉ thường khai từ đầu năm theo kế hoạch thời gian năm học. Chưa khai ngày nào thì màn hình nhắc (không chặn),
+        // vì khai sau khi phát hành sẽ phải hủy tiết và báo lại giáo viên, học sinh.
+        var holidayCount = await db.Holiday.AsNoTracking().CountAsync(h => h.AcademicYearId == plan.Semester.AcademicYearId
+            && (h.CampusId == null || h.CampusId == plan.Version.CampusId));
+
         return new PublishPreviewDto(plan.Version.VersionId, plan.CampusName, plan.Semester.Name, plan.From, plan.To,
             byClass.Sum(x => x.DeleteCount), plan.NewSessions.Count, byClass, warnings, plan.Conflicts, plan.BlockingIssues,
             await ClassesWithoutLessonsAsync(plan),
-            plan.Conflicts.Count == 0 && plan.BlockingIssues.Count == 0);
+            plan.Conflicts.Count == 0 && plan.BlockingIssues.Count == 0,
+            plan.Semester.AcademicYear.Name, holidayCount);
     }
 
     /// <summary>

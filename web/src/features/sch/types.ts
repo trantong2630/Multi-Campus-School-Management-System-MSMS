@@ -71,6 +71,13 @@ export interface HolidayImpact {
   sessions: number;
 }
 
+export interface HolidayRangeResult {
+  created: number;
+  skippedExisting: number;
+  skippedSundays: number;
+  cancelledSessions: number;
+}
+
 export interface PeriodSlot {
   periodSlotId: number;
   sessionOfDay: 'Morning' | 'Afternoon';

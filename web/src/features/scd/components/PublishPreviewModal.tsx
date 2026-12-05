@@ -6,6 +6,9 @@ import { InlineAlert } from '@/shared/components/InlineAlert';
 import { message } from '@/shared/lib/antdStatic';
 import { Rocket } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@/app/AuthProvider';
+import { isPathAllowed } from '@/app/menu';
 import { DataTable } from '@/shared/components/DataTable';
 import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, sessionOfDayLabel, weekdayLabel } from '@/shared/lib/format';
@@ -82,6 +85,8 @@ export function PublishPreviewModal({ versionId, onClose, onPublished }: Props) 
   };
 
   const needsConfirm = p?.warnings.needsConfirmation ?? false;
+  const { user } = useAuth();
+  const canOpenHolidays = !!user && isPathAllowed('/sch/holidays', user);
   const canPublish = !!p && p.canPublish && (!needsConfirm || confirmed);
 
   return (
@@ -123,6 +128,15 @@ export function PublishPreviewModal({ versionId, onClose, onPublished }: Props) 
           </div>
 
           {p.blockingIssues.map((issue) => <InlineAlert key={issue} type="error" title={issue} />)}
+
+          {/* Chỉ nhắc, không chặn: ngày nghỉ nên khai từ đầu năm để lúc phát hành đã bỏ qua, khỏi phải hủy tiết sau này. */}
+          {p.holidayCount === 0 && (
+            <InlineAlert
+              type="warning"
+              title={`Năm học ${p.academicYearName} chưa khai ngày nghỉ nào`}
+              description={<>Nên khai các ngày nghỉ theo kế hoạch thời gian năm học trước, để không phải hủy tiết sau này. {canOpenHolidays ? <Link to="/sch/holidays">Đi tới Ngày nghỉ</Link> : 'Báo School Admin khai ở mục Ngày nghỉ.'}</>}
+            />
+          )}
 
           {p.conflicts.length > 0 && (
             <div style={{ marginBottom: 16 }}>

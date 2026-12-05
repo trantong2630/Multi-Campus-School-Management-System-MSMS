@@ -17,12 +17,13 @@ interface Props {
   canWrite: boolean;
   onAdd: (date: Dayjs) => void;
   onRemove: (holiday: Holiday) => void;
+  /** Nhãn ngắn của phạm vi ghi trước lý do ("Toàn trường", mã phân hiệu), để không phải dựa vào màu. */
+  scopeLabel?: (holiday: Holiday) => string;
 }
 
 const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
 const MAX_CHIPS = 2;
 
-const chipText = (h: Holiday) => h.reason?.trim() || 'Nghỉ';
 const chipTip = (h: Holiday, canWrite: boolean) =>
   `${h.campusName ?? 'Toàn trường'}${h.reason ? ` · ${h.reason}` : ''}${canWrite ? ' — bấm để xóa' : ''}`;
 const chipClass = (h: Holiday) => `hol-chip ${h.campusId === null ? 'hol-chip--school' : 'hol-chip--campus'}`;
@@ -32,7 +33,12 @@ const chipClass = (h: Holiday) => `hol-chip ${h.campusId === null ? 'hol-chip--s
  * giống lưới thời khóa biểu (Design_Web §9.1). Nghỉ toàn trường màu hổ phách, nghỉ riêng một phân hiệu màu xanh trời; màu luôn đi kèm
  * chữ lý do. Bấm ô trống để thêm ngày nghỉ, bấm viên ngày nghỉ để xóa (cả hai chỉ School Admin).
  */
-export function HolidayCalendar({ month, onMonthChange, yearStart, yearEnd, holidays, canWrite, onAdd, onRemove }: Props) {
+export function HolidayCalendar({ month, onMonthChange, yearStart, yearEnd, holidays, canWrite, onAdd, onRemove, scopeLabel }: Props) {
+  const chipText = (h: Holiday) => {
+    const reason = h.reason?.trim() || 'Nghỉ';
+    const scope = scopeLabel?.(h) ?? (h.campusId === null ? 'Toàn trường' : h.campusName ?? 'Phân hiệu');
+    return <><b className="hol-chip__scope">{scope}</b> {reason}</>;
+  };
   const first = month.startOf('month');
   const lead = (first.day() + 6) % 7;   // Thứ 2 là cột đầu
   const daysInMonth = first.daysInMonth();
@@ -103,7 +109,7 @@ export function HolidayCalendar({ month, onMonthChange, yearStart, yearEnd, holi
         </div>
         <div className="hol-cal__legend">
           <span className="hol-chip hol-chip--school">Toàn trường</span>
-          <span className="hol-chip hol-chip--campus">Riêng phân hiệu</span>
+          <span className="hol-chip hol-chip--campus">Phân hiệu</span>
         </div>
       </div>
       <table className="hol-grid">

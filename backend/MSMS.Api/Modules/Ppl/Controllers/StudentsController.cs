@@ -14,8 +14,8 @@ public class StudentsController(StudentImportService import, StudentService stud
     // 4.3.12–4.3.13: danh bạ + lọc. Hiệu phó chỉ thấy học sinh của phân hiệu mình phụ trách.
     [HttpGet, Authorize(Policy = Policies.CampusReader)]
     public Task<PagedResult<StudentDto>> List([FromQuery] int? yearId, [FromQuery] int? campusId, [FromQuery] int? classId, [FromQuery] string? status,
-        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-        => students.ListAsync(yearId, campusId, classId, status, search, page, pageSize);
+        [FromQuery] string? search, [FromQuery] int? gradeLevel, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        => students.ListAsync(yearId, campusId, classId, status, search, page, pageSize, gradeLevel);
 
     // 4.3.12: Hồ sơ học sinh, chỉ xem. Policy mở cho cán bộ; service giới hạn HP theo phân hiệu, giáo viên theo lớp đang chủ nhiệm.
     [HttpGet("{id:int}"), Authorize(Policy = Policies.Staff)]

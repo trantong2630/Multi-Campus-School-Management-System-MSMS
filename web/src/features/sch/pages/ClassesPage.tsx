@@ -3,7 +3,7 @@ import { Button, Card, Form, Input, Select, Switch } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
 import { Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthProvider';
 import { isPathAllowed } from '@/app/menu';
 import { DataTable } from '@/shared/components/DataTable';
@@ -17,13 +17,12 @@ import { StatusBadge } from '@/shared/components/StatusBadge';
 import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatNumber as fmt } from '@/shared/lib/format';
 import { schApi } from '../api';
-import { useCampuses, useCurrentYear, useYears } from '../hooks/useCatalogs';
+import { GRADE_FILTER_OPTIONS, useCampuses, useCurrentYear, useYears } from '../hooks/useCatalogs';
 import '../components/school.css';
 import type { SchoolClass } from '../types';
 
 interface FormValues { campusId: number; academicYearId: number; name: string; gradeLevel: number }
 
-const GRADES = [6, 7, 8, 9].map((g) => ({ value: g, label: `Khối ${g}` }));
 
 export function ClassesPage() {
   const { user } = useAuth();
@@ -33,7 +32,10 @@ export function ClassesPage() {
   const { current } = useCurrentYear();
   const campuses = useCampuses();
   const [yearId, setYearId] = useState<number | undefined>();
-  const [campusId, setCampusId] = useState<number | undefined>();
+  // ?campusId=… khi mở từ bảng phân hiệu ở trang Thông tin trường.
+  const [searchParams] = useSearchParams();
+  const [campusId, setCampusId] = useState<number | undefined>(() => Number(searchParams.get('campusId')) || undefined);
+  const [gradeLevel, setGradeLevel] = useState<number | undefined>();
   const [includeInactive, setIncludeInactive] = useState(false);
   const [editing, setEditing] = useState<SchoolClass | 'new' | null>(null);
   const [form] = Form.useForm<FormValues>();
@@ -44,6 +46,8 @@ export function ClassesPage() {
     queryFn: () => schApi.classes.list({ yearId: effectiveYear, campusId, includeInactive }),
     enabled: effectiveYear !== undefined,
   });
+  // Lọc khối ở trình duyệt: một năm học chỉ vài chục lớp nên không cần thêm tham số cho API.
+  const shown = gradeLevel === undefined ? classes.data : classes.data?.filter((c) => c.gradeLevel === gradeLevel);
 
 
   const navigate = useNavigate();
@@ -54,7 +58,7 @@ export function ClassesPage() {
     .map((c) => ({ value: c.campusId, label: c.name }));
 
   // Số liệu theo đúng bộ lọc đang chọn, chỉ tính lớp đang hoạt động.
-  const active = classes.data?.filter((c) => c.isActive) ?? [];
+  const active = shown?.filter((c) => c.isActive) ?? [];
   const studentCount = active.reduce((n, c) => n + c.studentCount, 0);
   const withoutHomeroom = active.filter((c) => !c.homeroomName).length;
   const grades = [6, 7, 8, 9].map((g) => {
@@ -97,6 +101,7 @@ export function ClassesPage() {
             value={campusId} onChange={setCampusId} options={campusOptions}
           />
         )}
+        <Select allowClear placeholder="Tất cả khối" value={gradeLevel} onChange={setGradeLevel} options={GRADE_FILTER_OPTIONS} />
         <label className="inline-switch"><Switch checked={includeInactive} onChange={setIncludeInactive} /> Hiện cả lớp ngừng hoạt động</label>
       </FilterBar>
       <StatStrip>
@@ -121,7 +126,7 @@ export function ClassesPage() {
       </StatStrip>
       <Card className="table-card">
         <DataTable<SchoolClass>
-          rowKey="classId" loading={classes.isLoading || years.isLoading} dataSource={classes.data}
+          rowKey="classId" loading={classes.isLoading || years.isLoading} dataSource={shown}
           emptyText="Chưa có lớp nào trong phạm vi đã chọn."
           columns={[
             { title: 'Lớp', dataIndex: 'name', width: 120, render: (v: string) => <strong>{v}</strong> },
@@ -157,7 +162,7 @@ export function ClassesPage() {
         variant="drawer" width={640}
         open={editing !== null} title={editing === 'new' ? 'Thêm lớp' : 'Sửa lớp'}
         form={form} onClose={() => setEditing(null)} onSubmit={save}
-        initialValues={editing && editing !== 'new' ? editing : { academicYearId: effectiveYear, campusId }}
+        initialValues={editing && editing !== 'new' ? editing : { academicYearId: effectiveYear, campusId, gradeLevel }}
       >
         <div className="form-grid">
           <Form.Item label="Phân hiệu" name="campusId" rules={[{ required: true, message: 'Chọn phân hiệu của lớp.' }]}>
@@ -170,7 +175,7 @@ export function ClassesPage() {
             <Input maxLength={50} />
           </Form.Item>
           <Form.Item label="Khối" name="gradeLevel" rules={[{ required: true, message: 'Chọn khối từ 6 đến 9.' }]}>
-            <Select options={GRADES} />
+            <Select options={GRADE_FILTER_OPTIONS} />
           </Form.Item>
         </div>
       </FormModal>

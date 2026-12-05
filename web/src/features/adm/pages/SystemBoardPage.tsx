@@ -82,7 +82,7 @@ export function SystemBoardPage() {
         <h2 className="sb-eyebrow">Quy mô trường</h2>
         <ul className="sb-scale">
           {([
-            ['Phân hiệu', d.campusCount, '/sch/campuses', 'mint'],
+            ['Phân hiệu', d.campusCount, '/sch/school', 'mint'],
             ['Lớp đang hoạt động', d.classCount, '/sch/classes', 'sky'],
             ['Học sinh đang học', d.studentCount, '/ppl/students', 'sun'],
             ['Cán bộ', d.staffCount, '/ppl/staff', 'lilac'],

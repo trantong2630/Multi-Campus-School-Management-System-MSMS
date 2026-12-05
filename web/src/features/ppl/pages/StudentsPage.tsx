@@ -5,9 +5,10 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { FileDown, GraduationCap, LogOut, Pencil, Plus, Upload, UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthProvider';
 import { schApi } from '@/features/sch/api';
-import { useCampuses, useCurrentYear, useYears } from '@/features/sch/hooks/useCatalogs';
+import { GRADE_FILTER_OPTIONS, useCampuses, useCurrentYear, useDefaultCampusId, useYears } from '@/features/sch/hooks/useCatalogs';
 import { DataTable } from '@/shared/components/DataTable';
 import { FilterBar } from '@/shared/components/FilterBar';
 import { FormModal } from '@/shared/components/FormModal';
@@ -32,6 +33,9 @@ interface FormValues {
   phoneNumber?: string;
   address?: string;
   note?: string;
+  /** Chỉ khi thêm mới: khối để lọc ô Lớp, lớp thì ghi danh luôn (năm học hiện hành). */
+  gradeLevel?: number;
+  classId?: number;
 }
 
 const PAGE_SIZE = 20;
@@ -53,25 +57,38 @@ export function StudentsPage() {
   const { current } = useCurrentYear();
 
   const [search, setSearch] = useState('');
-  const [yearId, setYearId] = useState<number | undefined>();
-  const [campusId, setCampusId] = useState<number | undefined>();
+  // Bộ lọc mở sẵn năm hiện hành, phân hiệu chính, Khối 6 để không phải tải học sinh của mọi năm.
+  // undefined = chưa đụng tới (dùng mặc định), null = người dùng đã xóa ô lọc.
+  const [yearPick, setYearPick] = useState<number | null>();
+  // ?campusId=… khi mở từ bảng phân hiệu ở trang Thông tin trường; khi đó bỏ lọc khối để thấy cả phân hiệu.
+  const [searchParams] = useSearchParams();
+  const linkedCampus = Number(searchParams.get('campusId')) || undefined;
+  const [campusPick, setCampusPick] = useState<number | null | undefined>(linkedCampus);
+  const [gradeLevel, setGradeLevel] = useState<number | undefined>(linkedCampus ? undefined : 6);
   const [classId, setClassId] = useState<number | undefined>();
   const [status, setStatus] = useState<string | undefined>();
   const [page, setPage] = useState(1);
 
-  // Lọc theo lớp cần năm học: mặc định năm hiện hành khi chọn phân hiệu hoặc lớp.
-  const effectiveYearId = yearId ?? (campusId || classId ? current?.academicYearId : undefined);
+  const defaultCampusId = useDefaultCampusId(user?.accountType === 'VicePrincipal' ? user.scope?.ledCampusIds : null);
+  const yearId = yearPick === undefined ? current?.academicYearId : yearPick ?? undefined;
+  const campusId = campusPick === undefined ? defaultCampusId : campusPick ?? undefined;
+  // Xóa ô năm học thì lọc theo lớp đang học hôm nay; danh sách lớp để chọn vẫn lấy năm hiện hành.
+  const classYearId = yearId ?? current?.academicYearId;
   const classes = useQuery({
-    queryKey: ['sch', 'classes', { campusId, yearId: effectiveYearId }],
-    queryFn: () => schApi.classes.list({ campusId, yearId: effectiveYearId }),
-    enabled: effectiveYearId !== undefined,
+    queryKey: ['sch', 'classes', { campusId, yearId: classYearId }],
+    queryFn: () => schApi.classes.list({ campusId, yearId: classYearId }),
+    enabled: classYearId !== undefined,
   });
+  const classOptions = classes.data?.filter((c) => gradeLevel === undefined || c.gradeLevel === gradeLevel);
+  // Chờ có năm hiện hành và phân hiệu mặc định rồi mới tải, tránh tải hai lần.
+  const defaultsReady = (yearPick !== undefined || !years.isLoading) && (campusPick !== undefined || !campuses.isLoading);
 
-  const filters = { search: search || undefined, yearId: effectiveYearId, campusId, classId, status };
+  const filters = { search: search || undefined, yearId, campusId, classId, gradeLevel, status };
   const students = useQuery({
     queryKey: ['ppl', 'students', filters, page],
     queryFn: () => pplApi.students.list({ ...filters, page, pageSize: PAGE_SIZE }),
     placeholderData: (prev) => prev,
+    enabled: defaultsReady,
   });
 
   const [form] = Form.useForm<FormValues>();
@@ -102,16 +119,31 @@ export function StudentsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['ppl', 'students'] });
   const reset = () => setPage(1);
 
+  // Lớp để chọn khi thêm học sinh: lớp đang hoạt động của năm học hiện hành, mọi phân hiệu; lọc theo khối đã chọn trong form.
+  const formGrade = Form.useWatch('gradeLevel', form);
+  const currentClasses = useQuery({
+    queryKey: ['sch', 'classes', { yearId: current?.academicYearId }],
+    queryFn: () => schApi.classes.list({ yearId: current?.academicYearId }),
+    enabled: editing === 'new' && current !== undefined,
+  });
+  const formClassOptions = (currentClasses.data ?? [])
+    .filter((c) => c.isActive && (formGrade === undefined || c.gradeLevel === formGrade))
+    .sort((a, b) => a.gradeLevel - b.gradeLevel || a.campusName.localeCompare(b.campusName) || a.name.localeCompare(b.name))
+    .map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName} · ${c.studentCount} HS` }));
+
   const save = async (v: FormValues) => {
-    const body = { ...v, dateOfBirth: toDateString(v.dateOfBirth) };
-    if (editing === 'new') await pplApi.students.create(body);
+    const { gradeLevel: _grade, classId, ...rest } = v;
+    const body = { ...rest, dateOfBirth: toDateString(v.dateOfBirth) };
+    if (editing === 'new') await pplApi.students.create({ ...body, classId });
     else if (editing) await pplApi.students.update(editing.studentId, body);
     await refresh();
-    message.success('Đã lưu hồ sơ học sinh.');
+    // Sĩ số lớp và thống kê phân hiệu đổi theo khi vừa xếp lớp.
+    if (classId) void qc.invalidateQueries({ queryKey: ['sch'] });
+    message.success(editing === 'new' && classId ? 'Đã thêm học sinh và xếp vào lớp.' : 'Đã lưu hồ sơ học sinh.');
   };
 
   const template = async () => {
-    try { await downloadFile('/ppl/students/import-template', { yearId: effectiveYearId, campusId }); }
+    try { await downloadFile('/ppl/students/import-template', { yearId, campusId }); }
     catch (e) { message.error(await blobErrorMessage(e) ?? 'Không tải được file mẫu.'); }
   };
 
@@ -132,19 +164,21 @@ export function StudentsPage() {
           allowClear placeholder="Tên hoặc mã hồ sơ" enterButton="Tìm kiếm"
           onSearch={(v) => { setSearch(v); reset(); }}
         />
-        <Select allowClear placeholder="Năm học" value={yearId} onChange={(v) => { setYearId(v); setClassId(undefined); reset(); }}
+        <Select allowClear placeholder="Mọi năm học" value={yearId} onChange={(v) => { setYearPick(v ?? null); setClassId(undefined); reset(); }}
           options={years.data?.map((y) => ({ value: y.academicYearId, label: y.name }))} />
-        <Select allowClear placeholder="Phân hiệu" value={campusId} onChange={(v) => { setCampusId(v); setClassId(undefined); reset(); }}
+        <Select allowClear placeholder="Mọi phân hiệu" value={campusId} onChange={(v) => { setCampusPick(v ?? null); setClassId(undefined); reset(); }}
           options={campuses.data?.map((c) => ({ value: c.campusId, label: c.name }))} />
+        <Select allowClear placeholder="Mọi khối" value={gradeLevel} onChange={(v) => { setGradeLevel(v); setClassId(undefined); reset(); }}
+          options={GRADE_FILTER_OPTIONS} />
         <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
-          disabled={effectiveYearId === undefined && !campusId}
-          options={classes.data?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
+          disabled={classYearId === undefined}
+          options={classOptions?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
         <Select allowClear placeholder="Trạng thái" value={status} onChange={(v) => { setStatus(v); reset(); }} options={STATUSES} />
       </FilterBar>
 
       <Card className="table-card">
         <DataTable<Student>
-          rowKey="studentId" loading={students.isLoading} dataSource={students.data?.items}
+          rowKey="studentId" loading={students.isLoading || !defaultsReady} dataSource={students.data?.items}
           emptyText="Không có học sinh nào khớp bộ lọc."
           pagination={{ current: page, pageSize: PAGE_SIZE, total: students.data?.total, onChange: setPage }}
           rowSelection={canWrite ? {
@@ -198,7 +232,7 @@ export function StudentsPage() {
             gender: editing.gender ?? undefined, phoneNumber: editing.phoneNumber ?? undefined, address: editing.address ?? undefined,
             note: editing.note ?? undefined,
           } as Partial<FormValues>
-          : undefined}
+          : { gradeLevel }}
       >
         <div className="form-grid">
           <Form.Item label="Họ và tên" name="fullName" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên đầy đủ.' }]}>
@@ -219,11 +253,25 @@ export function StudentsPage() {
           <Form.Item label="Số điện thoại" name="phoneNumber" rules={[{ pattern: /^0[35789]\d{8}$/, message: 'Số điện thoại di động phải gồm đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.' }]}><Input maxLength={10} inputMode="tel" /></Form.Item>
           <Form.Item label="Địa chỉ" name="address"><Input maxLength={255} /></Form.Item>
           <Form.Item label="Ghi chú" name="note"><Input.TextArea rows={3} maxLength={500} /></Form.Item>
+          {editing === 'new' && (
+            <>
+              <Form.Item label="Khối" name="gradeLevel">
+                <Select allowClear placeholder="Mọi khối" options={GRADE_FILTER_OPTIONS} onChange={() => form.setFieldValue('classId', undefined)} />
+              </Form.Item>
+              <Form.Item label={`Lớp${current ? ` (năm học ${current.name})` : ''}`} name="classId">
+                <Select
+                  allowClear showSearch filterOption={filterByLabel} placeholder="Để trống nếu chưa xếp lớp"
+                  loading={currentClasses.isLoading} options={formClassOptions}
+                  notFoundContent={formGrade ? `Chưa có lớp khối ${formGrade} trong năm học này.` : 'Chưa có lớp nào trong năm học này.'}
+                />
+              </Form.Item>
+            </>
+          )}
         </div>
       </FormModal>
 
       <ChangeGuardianModal student={guardianOf} onClose={() => setGuardianOf(null)} />
-      <StudentImportModal open={importOpen} onClose={() => setImportOpen(false)} yearId={effectiveYearId} campusId={campusId} />
+      <StudentImportModal open={importOpen} onClose={() => setImportOpen(false)} yearId={yearId} campusId={campusId} />
     </>
   );
 }

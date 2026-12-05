@@ -108,6 +108,9 @@ export interface PublishPreview {
   blockingIssues: string[];
   classesWithoutLessons: string[];
   canPublish: boolean;
+  academicYearName: string;
+  /** Số ngày nghỉ đã khai trong năm học, áp dụng cho phân hiệu này (toàn trường và riêng phân hiệu). */
+  holidayCount: number;
 }
 
 export interface PublishResult {
@@ -183,6 +186,7 @@ export interface ResponsibilityItem {
   classId: number;
   className: string;
   periodsPerWeek: number;
+  gradeLevel: number;
 }
 
 export interface ResponsibilityTeacher {

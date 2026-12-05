@@ -32,11 +32,19 @@ public class CalendarController(CalendarService service) : ControllerBase
     public Task<List<HolidayDto>> ListHolidays([FromQuery] int? yearId, [FromQuery] int? campusId) => service.ListHolidaysAsync(yearId, campusId);
 
     [HttpGet("holidays/impact"), Authorize(Policy = Policies.SchoolAdmin)]
-    public Task<HolidayImpactDto> HolidayImpact([FromQuery] int? campusId, [FromQuery] DateOnly? date)
-        => service.HolidayImpactAsync(campusId, date ?? throw ApiException.BadRequest("Chọn ngày cần xem trước."));
+    public Task<HolidayImpactDto> HolidayImpact([FromQuery] int? campusId, [FromQuery] DateOnly? date, [FromQuery] DateOnly? endDate)
+        => service.HolidayImpactAsync(campusId, date ?? throw ApiException.BadRequest("Chọn ngày cần xem trước."), endDate);
 
     [HttpPost("holidays"), Authorize(Policy = Policies.SchoolAdmin)]
     public Task<HolidayDto> CreateHoliday(HolidayRequest r) => service.CreateHolidayAsync(r);
+
+    // Khai một đợt nghỉ (từ ngày đến ngày), bỏ qua Chủ nhật và ngày đã khai.
+    [HttpPost("holidays/range"), Authorize(Policy = Policies.SchoolAdmin)]
+    public Task<HolidayRangeResultDto> CreateHolidayRange(HolidayRangeRequest r) => service.CreateHolidayRangeAsync(r);
+
+    // Xóa cả một đợt nghỉ (nhiều ngày) trong một lần lưu.
+    [HttpPost("holidays/delete"), Authorize(Policy = Policies.SchoolAdmin)]
+    public async Task<IActionResult> DeleteHolidays(HolidayDeleteRequest r) { await service.DeleteHolidaysAsync(r.HolidayIds ?? []); return NoContent(); }
 
     [HttpDelete("holidays/{id:int}"), Authorize(Policy = Policies.SchoolAdmin)]
     public async Task<IActionResult> DeleteHoliday(int id) { await service.DeleteHolidayAsync(id); return NoContent(); }

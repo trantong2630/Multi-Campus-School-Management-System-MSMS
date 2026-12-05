@@ -22,6 +22,11 @@ public record SemestersRequest(SemesterRange Semester1, SemesterRange Semester2)
 public record HolidayDto(int HolidayId, int AcademicYearId, int? CampusId, string? CampusName, DateOnly HolidayDate, string? Reason, int CancelledSessions);
 public record HolidayImpactDto(int Sessions);
 public record HolidayRequest(int AcademicYearId, int? CampusId, DateOnly HolidayDate, string? Reason);
+/// <summary>Khai một đợt nghỉ từ StartDate đến EndDate (bằng nhau khi chỉ nghỉ một ngày).</summary>
+public record HolidayRangeRequest(int AcademicYearId, int? CampusId, DateOnly StartDate, DateOnly EndDate, string? Reason);
+public record HolidayDeleteRequest(IReadOnlyList<int>? HolidayIds);
+/// <summary>Created: số ngày đã lưu. SkippedExisting: ngày đã khai từ trước. SkippedSundays: Chủ nhật trong khoảng.</summary>
+public record HolidayRangeResultDto(int Created, int SkippedExisting, int SkippedSundays, int CancelledSessions);
 
 // SCH-04 Khung giờ tiết
 public record PeriodSlotDto(int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime, bool IsActive);

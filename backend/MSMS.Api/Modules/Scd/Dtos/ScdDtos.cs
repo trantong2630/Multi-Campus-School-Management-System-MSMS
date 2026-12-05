@@ -42,7 +42,7 @@ public record PublishPreviewDto(
     int VersionId, string CampusName, string SemesterName, DateOnly FromDate, DateOnly ToDate,
     int DeleteCount, int CreateCount, IReadOnlyList<PreviewClassRow> ByClass, PublishWarnings Warnings,
     IReadOnlyList<TeacherConflictDto> Conflicts, IReadOnlyList<string> BlockingIssues, IReadOnlyList<string> ClassesWithoutLessons,
-    bool CanPublish);
+    bool CanPublish, string AcademicYearName, int HolidayCount);
 
 public record PublishRequest(bool ConfirmWarnings, DateOnly? EffectiveDate = null);
 public record PublishResultDto(int VersionId, int DeletedCount, int CreatedCount, int NotifiedCount);
@@ -61,7 +61,7 @@ public record ViewSessionDto(long SessionId, DateOnly Date, int PeriodSlotId, st
 public record StudentClassDto(string ClassName, string CampusName);
 
 // ---- SCD-04: Phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành, BR-14) ----
-public record ResponsibilityItemDto(int SubjectId, string SubjectAbbr, string SubjectName, int ClassId, string ClassName, int PeriodsPerWeek);
+public record ResponsibilityItemDto(int SubjectId, string SubjectAbbr, string SubjectName, int ClassId, string ClassName, int PeriodsPerWeek, int GradeLevel);
 public record ResponsibilityTeacherDto(int TeacherId, string TeacherName, string? TeacherAbbr, int TotalPeriods, IReadOnlyList<ResponsibilityItemDto> Items);
 public record ResponsibilityDto(string? SemesterName, IReadOnlyList<ResponsibilityTeacherDto> Teachers);
 /// <summary>Một cặp (lớp, môn) giáo viên đang phụ trách chuyên môn; các module khác (LRN) dùng để kiểm quyền.</summary>
