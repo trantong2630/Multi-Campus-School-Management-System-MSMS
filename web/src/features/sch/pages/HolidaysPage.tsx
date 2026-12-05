@@ -13,7 +13,7 @@ import { InlineAlert } from '@/shared/components/InlineAlert';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { RowActions } from '@/shared/components/RowActions';
 import { confirmAction, showError } from '@/shared/lib/feedback';
-import { formatDate, toDateString, weekdayOfDate } from '@/shared/lib/format';
+import { formatDate, sessionOfDayLabel, toDateString, weekdayOfDate } from '@/shared/lib/format';
 import { schApi } from '../api';
 import { HolidayCalendar } from '../components/HolidayCalendar';
 import { groupHolidays, type HolidayGroup } from '../holidayGroups';
@@ -21,7 +21,16 @@ import { useCampuses, useCurrentYear, useYears } from '../hooks/useCatalogs';
 import '../components/school.css';
 import type { Holiday } from '../types';
 
-interface FormValues { dates: [Dayjs, Dayjs]; scope: number | 0; reason?: string }
+interface FormValues { dates: [Dayjs, Dayjs]; scope: number | 0; session: SessionChoice; reason?: string }
+
+/** Buổi nghỉ trong form: cả ngày hoặc một buổi; gửi lên server là null / Morning / Afternoon. */
+type SessionChoice = 'AllDay' | 'Morning' | 'Afternoon';
+const SESSION_OPTIONS: { value: SessionChoice; label: string }[] = [
+  { value: 'AllDay', label: 'Cả ngày' },
+  { value: 'Morning', label: 'Sáng' },
+  { value: 'Afternoon', label: 'Chiều' },
+];
+const toSessionOfDay = (v?: SessionChoice) => (v === 'Morning' || v === 'Afternoon' ? v : undefined);
 
 const WHOLE_SCHOOL = 0;
 /** Khớp CalendarService.MaxHolidayRangeDays ở server. */
@@ -46,6 +55,7 @@ export function HolidaysPage() {
   const pickedDates = Form.useWatch('dates', form);
   const [pickedFrom, pickedTo] = pickedDates ?? [];
   const pickedScope = Form.useWatch('scope', form);
+  const pickedSession = toSessionOfDay(Form.useWatch('session', form));
 
   const effectiveYear = yearId ?? current?.academicYearId;
   // Tải cả năm một lần rồi lọc ở trình duyệt: một năm chỉ vài chục ngày nghỉ.
@@ -78,27 +88,32 @@ export function HolidaysPage() {
 
   // Khai ngày nghỉ hủy luôn các tiết chưa khóa trong các ngày đó, nên báo số tiết trước khi lưu (BR-08).
   const impact = useQuery({
-    queryKey: ['sch', 'holidays', 'impact', pickedFrom ? toDateString(pickedFrom) : null, pickedTo ? toDateString(pickedTo) : null, pickedScope],
+    queryKey: ['sch', 'holidays', 'impact', pickedFrom ? toDateString(pickedFrom) : null, pickedTo ? toDateString(pickedTo) : null, pickedScope, pickedSession ?? null],
     queryFn: () => schApi.holidays.impact({
-      campusId: pickedScope ? pickedScope : undefined, date: toDateString(pickedFrom!), endDate: toDateString(pickedTo!),
+      campusId: pickedScope ? pickedScope : undefined, date: toDateString(pickedFrom!), endDate: toDateString(pickedTo!), sessionOfDay: pickedSession,
     }),
     enabled: adding !== null && !!pickedFrom && !!pickedTo && pickedScope !== undefined,
   });
   const manyDays = !!pickedFrom && !!pickedTo && !pickedFrom.isSame(pickedTo, 'day');
+  const impactWhen = pickedSession
+    ? `Buổi ${sessionOfDayLabel(pickedSession).toLowerCase()} ${manyDays ? 'các ngày này' : 'ngày này'}`
+    : manyDays ? 'Các ngày này' : 'Ngày này';
 
   // Một ngày hay cả đợt (nghỉ Tết) đều gửi một khoảng; server bỏ qua Chủ nhật và ngày đã khai, lưu tất cả trong một lần.
   const save = async (v: FormValues) => {
     const [from, to] = v.dates;
     const r = await schApi.holidays.createRange({
       academicYearId: effectiveYear, campusId: v.scope === WHOLE_SCHOOL ? null : v.scope,
-      startDate: toDateString(from), endDate: toDateString(to), reason: v.reason,
+      startDate: toDateString(from), endDate: toDateString(to), reason: v.reason, sessionOfDay: toSessionOfDay(v.session) ?? null,
     });
     await refresh();
     const skipped = [
       r.skippedSundays > 0 && `bỏ qua ${r.skippedSundays} Chủ nhật`,
       r.skippedExisting > 0 && `${r.skippedExisting} ngày đã khai từ trước`,
     ].filter(Boolean).join(', ');
-    message.success(`Đã khai báo ${r.created} ngày nghỉ`
+    const half = toSessionOfDay(v.session);
+    message.success((r.created > 0 ? `Đã khai báo ${r.created} ${half ? `ngày nghỉ buổi ${sessionOfDayLabel(half).toLowerCase()}` : 'ngày nghỉ'}` : 'Đã cập nhật ngày nghỉ')
+      + (r.extendedToFullDay > 0 ? `, ${r.extendedToFullDay} ngày đã nghỉ một buổi nay thành nghỉ cả ngày` : '')
       + (r.cancelledSessions > 0 ? ` và hủy ${r.cancelledSessions} tiết` : '')
       + (skipped ? ` (${skipped})` : '') + '.');
   };
@@ -185,6 +200,10 @@ export function HolidaysPage() {
                 ? `${weekdayOfDate(g.from)}, ${formatDate(g.from)}`
                 : `${formatDate(g.from)} – ${formatDate(g.to)}`,
             },
+            {
+              title: 'Buổi', dataIndex: 'sessionOfDay', width: 100,
+              render: (v: string | null) => v ? sessionOfDayLabel(v) : 'Cả ngày',
+            },
             { title: 'Số ngày', key: 'count', width: 100, align: 'right', className: 'tabular', render: (_: unknown, g: HolidayGroup) => g.days.length },
             {
               title: 'Phạm vi', dataIndex: 'campusName', width: 220,
@@ -212,11 +231,11 @@ export function HolidaysPage() {
       <FormModal<FormValues>
         variant="drawer" width={640}
         open={adding !== null} title="Thêm ngày nghỉ" form={form} onClose={() => setAdding(null)} onSubmit={save}
-        initialValues={{ scope: campusId ?? WHOLE_SCHOOL, dates: adding?.date ? [adding.date, adding.date] : undefined }}
+        initialValues={{ scope: campusId ?? WHOLE_SCHOOL, session: 'AllDay', dates: adding?.date ? [adding.date, adding.date] : undefined }}
       >
         {!!impact.data?.sessions && (
           <InlineAlert
-            type="warning" title={`${manyDays ? 'Các ngày này' : 'Ngày này'} còn ${impact.data.sessions} tiết chưa kết thúc`}
+            type="warning" title={`${impactWhen} còn ${impact.data.sessions} tiết chưa kết thúc`}
             description="Khai ngày nghỉ sẽ hủy các tiết đó và thông báo cho giáo viên, học sinh của lớp. Tiết đã kết thúc hoặc đã điểm danh giữ nguyên."
           />
         )}
@@ -237,6 +256,9 @@ export function HolidaysPage() {
               format="DD/MM/YYYY" style={{ width: '100%' }} placeholder={['Từ ngày', 'Đến ngày']}
               disabledDate={(d) => !!yearRange && (d.isBefore(yearRange.startDate, 'day') || d.isAfter(yearRange.endDate, 'day'))}
             />
+          </Form.Item>
+          <Form.Item label="Buổi nghỉ" name="session" extra="Nghỉ nửa ngày thì chọn Sáng hoặc Chiều: chỉ tiết của buổi đó bị hủy.">
+            <Segmented<SessionChoice> block options={SESSION_OPTIONS} />
           </Form.Item>
           <Form.Item label="Phạm vi" name="scope" rules={[{ required: true }]}>
             <Select options={[

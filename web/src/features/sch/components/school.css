@@ -703,6 +703,8 @@ button.hol-chip {
 .hol-chip--campus .hol-chip__scope { color: var(--c-skyFg); }
 /* Dùng viên phạm vi làm nhãn trong bảng Danh sách. */
 .hol-chip--inline { display: inline-block; }
+/* Nghỉ nửa ngày: nhãn Sáng/Chiều dạng viền gạch để khác hẳn viên nghỉ cả ngày, không chỉ dựa vào màu. */
+.hol-chip__half { padding: 0 4px; margin-right: 2px; border: 1px dashed currentColor; border-radius: var(--radius-sm); font-weight: 600; }
 
 
 

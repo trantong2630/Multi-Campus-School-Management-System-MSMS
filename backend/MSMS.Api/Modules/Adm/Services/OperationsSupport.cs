@@ -34,7 +34,8 @@ internal static class OperationsSupport
             .Where(s => classIds.Contains(s.ClassId) && s.SessionDate >= from && s.SessionDate <= to
                 && (s.TeacherAbsenceId != null || s.Status == Outcomes.Cancelled)
                 && !(s.Status == Outcomes.Cancelled && db.Holiday.Any(h => h.HolidayDate == s.SessionDate
-                    && h.AcademicYearId == s.Class.AcademicYearId && (h.CampusId == null || h.CampusId == s.Class.CampusId))));
+                    && h.AcademicYearId == s.Class.AcademicYearId && (h.CampusId == null || h.CampusId == s.Class.CampusId)
+                    && (h.SessionOfDay == null || h.SessionOfDay == s.PeriodSlot.SessionOfDay))));
         if (subjectIds is not null) q = q.Where(s => subjectIds.Contains(s.SubjectId));
         var rows = await q
             .Select(s => new
@@ -114,7 +115,8 @@ internal static class OperationsSupport
             .Where(s => s.TeacherAbsenceId != null && staffIds.Contains(s.TeacherAbsence!.TeacherId)
                 && s.SessionDate >= from && s.SessionDate <= to
                 && !(s.Status == Outcomes.Cancelled && db.Holiday.Any(h => h.HolidayDate == s.SessionDate
-                    && h.AcademicYearId == s.Class.AcademicYearId && (h.CampusId == null || h.CampusId == s.Class.CampusId))))
+                    && h.AcademicYearId == s.Class.AcademicYearId && (h.CampusId == null || h.CampusId == s.Class.CampusId)
+                    && (h.SessionOfDay == null || h.SessionOfDay == s.PeriodSlot.SessionOfDay))))
             .Select(s => new { TeacherId = s.TeacherAbsence!.TeacherId, s.SessionDate }).Distinct().ToListAsync();
         return rows.GroupBy(r => r.TeacherId).ToDictionary(g => g.Key, g => g.Count());
     }

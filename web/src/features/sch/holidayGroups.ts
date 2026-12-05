@@ -1,12 +1,14 @@
 import dayjs from 'dayjs';
 import type { Holiday } from './types';
 
-/** Một đợt nghỉ: các ngày nghỉ liền nhau, cùng phạm vi và cùng lý do. */
+/** Một đợt nghỉ: các ngày nghỉ liền nhau, cùng phạm vi, cùng buổi và cùng lý do. */
 export interface HolidayGroup {
   key: string;
   campusId: number | null;
   campusName: string | null;
   reason: string | null;
+  /** null = nghỉ cả ngày; Morning / Afternoon = nghỉ một buổi. Một đợt chỉ gồm các ngày cùng buổi. */
+  sessionOfDay: string | null;
   from: string;
   to: string;
   days: Holiday[];
@@ -29,19 +31,20 @@ function isNext(prev: string, next: string): boolean {
 export function groupHolidays(holidays: Holiday[]): HolidayGroup[] {
   const sorted = [...holidays].sort((a, b) =>
     (a.campusId ?? 0) - (b.campusId ?? 0)
+    || (a.sessionOfDay ?? '').localeCompare(b.sessionOfDay ?? '')
     || reasonKey(a).localeCompare(reasonKey(b))
     || a.holidayDate.localeCompare(b.holidayDate));
 
   const groups: HolidayGroup[] = [];
   for (const h of sorted) {
     const last = groups.at(-1);
-    const sameRun = last && last.campusId === h.campusId && reasonKey(last) === reasonKey(h) && isNext(last.to, h.holidayDate);
+    const sameRun = last && last.campusId === h.campusId && last.sessionOfDay === (h.sessionOfDay ?? null) && reasonKey(last) === reasonKey(h) && isNext(last.to, h.holidayDate);
     if (sameRun) {
       last.days.push(h);
       last.to = h.holidayDate;
     } else {
       groups.push({
-        key: `g${h.holidayId}`, campusId: h.campusId, campusName: h.campusName, reason: h.reason,
+        key: `g${h.holidayId}`, campusId: h.campusId, campusName: h.campusName, reason: h.reason, sessionOfDay: h.sessionOfDay ?? null,
         from: h.holidayDate, to: h.holidayDate, days: [h],
       });
     }

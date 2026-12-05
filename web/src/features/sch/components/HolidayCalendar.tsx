@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
+import { sessionOfDayLabel } from '@/shared/lib/format';
 import type { Holiday } from '../types';
 import './school.css';
 
@@ -24,8 +25,10 @@ interface Props {
 const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
 const MAX_CHIPS = 2;
 
+/** "Sáng" / "Chiều" khi chỉ nghỉ một buổi; nghỉ cả ngày thì không ghi. */
+const halfText = (h: Holiday) => (h.sessionOfDay ? sessionOfDayLabel(h.sessionOfDay) : null);
 const chipTip = (h: Holiday, canWrite: boolean) =>
-  `${h.campusName ?? 'Toàn trường'}${h.reason ? ` · ${h.reason}` : ''}${canWrite ? ' — bấm để xóa' : ''}`;
+  `${h.campusName ?? 'Toàn trường'}${halfText(h) ? ` · nghỉ buổi ${halfText(h)!.toLowerCase()}` : ''}${h.reason ? ` · ${h.reason}` : ''}${canWrite ? ' — bấm để xóa' : ''}`;
 const chipClass = (h: Holiday) => `hol-chip ${h.campusId === null ? 'hol-chip--school' : 'hol-chip--campus'}`;
 
 /**
@@ -37,7 +40,8 @@ export function HolidayCalendar({ month, onMonthChange, yearStart, yearEnd, holi
   const chipText = (h: Holiday) => {
     const reason = h.reason?.trim() || 'Nghỉ';
     const scope = scopeLabel?.(h) ?? (h.campusId === null ? 'Toàn trường' : h.campusName ?? 'Phân hiệu');
-    return <><b className="hol-chip__scope">{scope}</b> {reason}</>;
+    const half = halfText(h);
+    return <><b className="hol-chip__scope">{scope}</b> {half && <span className="hol-chip__half">{half}</span>} {reason}</>;
   };
   const first = month.startOf('month');
   const lead = (first.day() + 6) % 7;   // Thứ 2 là cột đầu

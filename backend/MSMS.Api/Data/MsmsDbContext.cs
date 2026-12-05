@@ -449,6 +449,7 @@ public partial class MsmsDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(CONVERT([datetime2](0),(sysdatetimeoffset() AT TIME ZONE 'SE Asia Standard Time')))");
             entity.Property(e => e.Reason).HasMaxLength(255);
+            entity.Property(e => e.SessionOfDay).HasMaxLength(10);
 
             entity.HasOne(d => d.AcademicYear).WithMany(p => p.Holiday)
                 .HasForeignKey(d => d.AcademicYearId)

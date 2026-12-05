@@ -54,11 +54,15 @@ type SlotState = 'done' | 'current' | 'next' | 'later';
 function useDay(now: Dayjs, slots: PeriodSlot[], sessions: MySession[], holidays: Holiday[], showMine: boolean) {
   const today = now.format('YYYY-MM-DD');
   const clock = now.format('HH:mm:ss');
+  const todayOff = holidays.filter((h) => h.holidayDate.slice(0, 10) === today && h.campusId === null);
+  // Toàn trường nghỉ một buổi: bỏ các tiết của buổi đó khỏi dòng thời gian hôm nay, buổi còn lại vẫn hiện.
+  const offHalf = todayOff.length > 0 && todayOff.every((h) => h.sessionOfDay) && new Set(todayOff.map((h) => h.sessionOfDay)).size === 1
+    ? todayOff[0].sessionOfDay : null;
   const active = useMemo(
-    () => slots.filter((s) => s.isActive).sort((a, b) => a.startTime.localeCompare(b.startTime)),
-    [slots],
+    () => slots.filter((s) => s.isActive && s.sessionOfDay !== offHalf).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    [slots, offHalf],
   );
-  const offToday = holidays.find((h) => h.holidayDate.slice(0, 10) === today && h.campusId === null);
+  const offToday = offHalf ? undefined : todayOff[0];
   const off = now.day() === 0 || !!offToday;
   const nextIndex = active.findIndex((s) => s.startTime > clock);
   const currentIndex = active.findIndex((s) => s.startTime <= clock && s.endTime > clock);
@@ -343,7 +347,7 @@ function HolidaysCard({ now, holidays, loading }: { now: Dayjs; holidays: Holida
             <div className="hm-next">
               <b className="hm-next__n tabular">{left(first) === 0 ? 'Nay' : <Count value={left(first)} />}</b>
               <span className="hm-next__text">
-                <b>{left(first) === 0 ? 'là' : 'ngày nữa là'} {first.reason && first.reason !== 'Ngày nghỉ' ? first.reason : 'ngày nghỉ'}</b>
+                <b>{left(first) === 0 ? 'là' : 'ngày nữa là'} {first.reason && first.reason !== 'Ngày nghỉ' ? first.reason : 'ngày nghỉ'}{first.sessionOfDay ? ` (buổi ${sessionOfDayLabel(first.sessionOfDay).toLowerCase()})` : ''}</b>
               </span>
             </div>
             <MiniMonth month={dayjs(first.holidayDate)} campus={first.campusName} firstKey={first.holidayDate.slice(0, 10)} todayKey={todayKey} offDays={holidays} />
@@ -353,7 +357,7 @@ function HolidaysCard({ now, holidays, loading }: { now: Dayjs; holidays: Holida
               {rest.map((h, i) => (
                 <li key={h.holidayId} style={stagger(i)}>
                   <span className="tabular">{dayjs(h.holidayDate).format('DD/MM')}</span>
-                  <span>{h.reason ?? 'Ngày nghỉ'}{h.campusName ? ` · ${h.campusName}` : ''}</span>
+                  <span>{h.reason ?? 'Ngày nghỉ'}{h.sessionOfDay ? ` · nghỉ ${sessionOfDayLabel(h.sessionOfDay).toLowerCase()}` : ''}{h.campusName ? ` · ${h.campusName}` : ''}</span>
                   <em className="tabular">{left(h)} ngày</em>
                 </li>
               ))}

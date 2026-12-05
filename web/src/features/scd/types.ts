@@ -144,6 +144,8 @@ export interface DaySchedule {
   date: string;
   holidayReason: string | null;
   isHoliday: boolean;
+  /** null khi nghỉ cả ngày (hoặc không nghỉ); Morning/Afternoon khi chỉ nghỉ một buổi. */
+  holidaySessionOfDay?: 'Morning' | 'Afternoon' | null;
   classes: GridClass[];
   rows: DaySlotRow[];
 }
@@ -233,7 +235,8 @@ export interface AdjustWeek {
   to: string;
   canManage: boolean;
   sessions: AdjustSession[];
-  holidays: { date: string; reason: string | null }[];
+  /** sessionOfDay: null = nghỉ cả ngày, Morning/Afternoon = nghỉ một buổi. */
+  holidays: { date: string; reason: string | null; sessionOfDay?: 'Morning' | 'Afternoon' | null }[];
 }
 
 export interface TeacherAvailability {

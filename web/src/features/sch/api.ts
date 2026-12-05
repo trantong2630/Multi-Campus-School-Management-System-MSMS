@@ -47,7 +47,7 @@ export const schApi = {
   },
   holidays: {
     list: (params: { yearId?: number; campusId?: number }) => get<Holiday[]>('/sch/holidays', params),
-    impact: (params: { campusId?: number; date: string; endDate?: string }) => get<HolidayImpact>('/sch/holidays/impact', params),
+    impact: (params: { campusId?: number; date: string; endDate?: string; sessionOfDay?: string }) => get<HolidayImpact>('/sch/holidays/impact', params),
     create: (b: object) => post<Holiday>('/sch/holidays', b),
     /** Khai một đợt nghỉ từ startDate đến endDate; server bỏ qua Chủ nhật và ngày đã khai. */
     createRange: (b: object) => post<HolidayRangeResult>('/sch/holidays/range', b),

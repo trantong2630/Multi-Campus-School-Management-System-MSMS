@@ -180,17 +180,24 @@ public sealed class TimetablePublishService(
             .Where(e => e.VersionId == versionId).ToListAsync();
 
         // Ngày học = trong học kỳ, không phải Chủ nhật, không trùng ngày nghỉ toàn trường hay của phân hiệu (SCH-03).
+        // Ngày nghỉ một buổi chỉ bỏ các tiết của buổi đó; buổi còn lại vẫn sinh tiết.
         var holidays = (await db.Holiday.AsNoTracking()
                 .Where(h => h.AcademicYearId == semester.AcademicYearId && (h.CampusId == null || h.CampusId == version.CampusId)
                             && h.HolidayDate >= from && h.HolidayDate <= to)
-                .Select(h => h.HolidayDate).ToListAsync()).ToHashSet();
-        var datesByDow = SchoolCalendarRules.SchoolDays(from, to, [(semester.StartDate, semester.EndDate)], holidays).GroupBy(d => d.DayOfWeek).ToDictionary(g => g.Key, g => g.ToList());
+                .Select(h => new { h.HolidayDate, h.SessionOfDay }).ToListAsync())
+            .Select(h => (h.HolidayDate, h.SessionOfDay)).ToList();
+        var datesByDow = SchoolCalendarRules.SchoolDays(from, to, [(semester.StartDate, semester.EndDate)], SchoolCalendarRules.HolidayDates(holidays))
+            .GroupBy(d => d.DayOfWeek).ToDictionary(g => g.Key, g => g.ToList());
+        var offBySession = new Dictionary<string, HashSet<DateOnly>>();
+        HashSet<DateOnly> OffFor(string session) => offBySession.TryGetValue(session, out var set)
+            ? set : offBySession[session] = SchoolCalendarRules.HolidayDates(holidays, session);
 
         var newSessions = new List<NewSession>();
         foreach (var e in entries)
         {
             if (!datesByDow.TryGetValue(SchoolCalendarRules.ToDayOfWeek(e.DayOfWeek), out var dates)) continue;
-            newSessions.AddRange(dates.Select(d => new NewSession(e.ClassId, e.SubjectId, e.TeacherId, d, e.PeriodSlotId)));
+            var off = OffFor(e.PeriodSlot.SessionOfDay);
+            newSessions.AddRange(dates.Where(d => !off.Contains(d)).Select(d => new NewSession(e.ClassId, e.SubjectId, e.TeacherId, d, e.PeriodSlotId)));
         }
 
         var plan = new Plan

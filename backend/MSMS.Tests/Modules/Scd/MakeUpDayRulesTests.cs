@@ -140,6 +140,30 @@ public class MakeUpDayRulesTests
     }
 
     [Fact]
+    public async Task MorningOff_RejectsAMorningMakeUp_AsAHalfDay()
+    {
+        var (db, svc) = Create();
+        var friday = D(2026, 10, 30);
+        db.Holiday.Add(new Holiday { AcademicYearId = Year1, CampusId = null, HolidayDate = friday, SessionOfDay = "Morning", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        Assert.Contains("Buổi sáng ngày này là buổi nghỉ", await RejectionOf(svc, On(friday)));
+    }
+
+    [Fact]
+    public async Task AfternoonOff_StillAcceptsAMorningMakeUp()
+    {
+        var (db, svc) = Create();
+        var friday = D(2026, 10, 30);
+        db.Holiday.Add(new Holiday { AcademicYearId = Year1, CampusId = Campus1, HolidayDate = friday, SessionOfDay = "Afternoon", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        var result = await svc.AddMakeUpAsync(On(friday));
+
+        Assert.Equal(friday, (await db.TeachingSession.SingleAsync(s => s.SessionId == result.SessionId)).SessionDate);
+    }
+
+    [Fact]
     public async Task PastDate_IsRejected_BeforeAnyCalendarCheck()
     {
         var (_, svc) = Create();

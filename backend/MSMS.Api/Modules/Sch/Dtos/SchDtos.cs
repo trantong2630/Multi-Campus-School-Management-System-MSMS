@@ -19,14 +19,19 @@ public record AcademicYearDto(int AcademicYearId, string Name, DateOnly StartDat
 public record AcademicYearRequest(string Name, DateOnly StartDate, DateOnly EndDate);
 public record SemesterRange(DateOnly StartDate, DateOnly EndDate);
 public record SemestersRequest(SemesterRange Semester1, SemesterRange Semester2);
-public record HolidayDto(int HolidayId, int AcademicYearId, int? CampusId, string? CampusName, DateOnly HolidayDate, string? Reason, int CancelledSessions);
+/// <summary>SessionOfDay: null = nghỉ cả ngày, "Morning" = nghỉ sáng, "Afternoon" = nghỉ chiều.</summary>
+public record HolidayDto(int HolidayId, int AcademicYearId, int? CampusId, string? CampusName, DateOnly HolidayDate, string? Reason, int CancelledSessions,
+    string? SessionOfDay = null);
 public record HolidayImpactDto(int Sessions);
-public record HolidayRequest(int AcademicYearId, int? CampusId, DateOnly HolidayDate, string? Reason);
+public record HolidayRequest(int AcademicYearId, int? CampusId, DateOnly HolidayDate, string? Reason, string? SessionOfDay = null);
 /// <summary>Khai một đợt nghỉ từ StartDate đến EndDate (bằng nhau khi chỉ nghỉ một ngày).</summary>
-public record HolidayRangeRequest(int AcademicYearId, int? CampusId, DateOnly StartDate, DateOnly EndDate, string? Reason);
+public record HolidayRangeRequest(int AcademicYearId, int? CampusId, DateOnly StartDate, DateOnly EndDate, string? Reason, string? SessionOfDay = null);
 public record HolidayDeleteRequest(IReadOnlyList<int>? HolidayIds);
-/// <summary>Created: số ngày đã lưu. SkippedExisting: ngày đã khai từ trước. SkippedSundays: Chủ nhật trong khoảng.</summary>
-public record HolidayRangeResultDto(int Created, int SkippedExisting, int SkippedSundays, int CancelledSessions);
+/// <summary>
+/// Created: số ngày đã lưu. SkippedExisting: ngày đã khai từ trước. SkippedSundays: Chủ nhật trong khoảng.
+/// ExtendedToFullDay: ngày đã khai nghỉ một buổi, nay khai thêm buổi kia hoặc cả ngày nên thành nghỉ cả ngày.
+/// </summary>
+public record HolidayRangeResultDto(int Created, int SkippedExisting, int SkippedSundays, int CancelledSessions, int ExtendedToFullDay = 0);
 
 // SCH-04 Khung giờ tiết
 public record PeriodSlotDto(int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime, bool IsActive);

@@ -32,8 +32,8 @@ public class CalendarController(CalendarService service) : ControllerBase
     public Task<List<HolidayDto>> ListHolidays([FromQuery] int? yearId, [FromQuery] int? campusId) => service.ListHolidaysAsync(yearId, campusId);
 
     [HttpGet("holidays/impact"), Authorize(Policy = Policies.SchoolAdmin)]
-    public Task<HolidayImpactDto> HolidayImpact([FromQuery] int? campusId, [FromQuery] DateOnly? date, [FromQuery] DateOnly? endDate)
-        => service.HolidayImpactAsync(campusId, date ?? throw ApiException.BadRequest("Chọn ngày cần xem trước."), endDate);
+    public Task<HolidayImpactDto> HolidayImpact([FromQuery] int? campusId, [FromQuery] DateOnly? date, [FromQuery] DateOnly? endDate, [FromQuery] string? sessionOfDay)
+        => service.HolidayImpactAsync(campusId, date ?? throw ApiException.BadRequest("Chọn ngày cần xem trước."), endDate, sessionOfDay);
 
     [HttpPost("holidays"), Authorize(Policy = Policies.SchoolAdmin)]
     public Task<HolidayDto> CreateHoliday(HolidayRequest r) => service.CreateHolidayAsync(r);

@@ -35,6 +35,18 @@ public static class SchoolCalendarRules
         return holidays.Contains(date) ? SchoolDayStatus.Holiday : SchoolDayStatus.SchoolDay;
     }
 
+    /// <summary>
+    /// Các ngày nghỉ áp dụng cho một buổi. Mỗi dòng ngày nghỉ có buổi null (cả ngày), "Morning" hoặc "Afternoon".
+    /// <paramref name="sessionOfDay"/> null: chỉ lấy ngày nghỉ trọn ngày (dòng cả ngày, hoặc nghỉ sáng và nghỉ chiều cùng ngày, ví dụ
+    /// toàn trường nghỉ sáng còn phân hiệu nghỉ chiều). Có buổi: lấy ngày nghỉ cả ngày hoặc nghỉ đúng buổi đó.
+    /// </summary>
+    public static HashSet<DateOnly> HolidayDates(IEnumerable<(DateOnly Date, string? SessionOfDay)> holidays, string? sessionOfDay = null) =>
+        holidays.GroupBy(h => h.Date)
+            .Where(g => sessionOfDay is null
+                ? g.Any(h => h.SessionOfDay is null) || g.Select(h => h.SessionOfDay).Distinct().Count() >= 2
+                : g.Any(h => h.SessionOfDay is null || h.SessionOfDay == sessionOfDay))
+            .Select(g => g.Key).ToHashSet();
+
     public static bool IsSchoolDay(DateOnly date, IEnumerable<(DateOnly Start, DateOnly End)> semesters, ISet<DateOnly> holidays) =>
         Classify(date, semesters, holidays) == SchoolDayStatus.SchoolDay;
 
