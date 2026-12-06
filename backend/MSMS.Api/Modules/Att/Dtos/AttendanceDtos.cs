@@ -47,7 +47,9 @@ public record AttendanceSheetRowDto(
     string? RecordedByName,
     DateTime? RecordedAt,
     string? UpdatedByName,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    /// <summary>Có đơn nghỉ Đã duyệt phủ tiết này (BR-18): màn điểm danh chọn sẵn Vắng cho học sinh chưa điểm danh, giáo viên vẫn đổi được rồi mới lưu.</summary>
+    bool HasApprovedLeave);
 
 public record SaveAttendanceRequest(IReadOnlyList<SaveAttendanceItem> Items);
 

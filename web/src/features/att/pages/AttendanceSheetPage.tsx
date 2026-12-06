@@ -55,7 +55,10 @@ export function AttendanceSheetPage() {
   const sheet = useQuery({ queryKey: ['att', 'sheet', id], queryFn: () => attApi.sheet(id), enabled: Number.isFinite(id) });
   const data = sheet.data;
   const editable = !!data && data.readOnlyReason === null;
-  const draftOf = (row: AttendanceSheetRow): Draft => edits[row.studentId] ?? { status: row.status, note: row.note ?? '' };
+  // Học sinh chưa điểm danh mà có đơn nghỉ Đã duyệt phủ tiết: chọn sẵn Vắng (thành Vắng có phép khi lưu). Giáo viên đổi được nếu em vẫn đi học.
+  const initialOf = (row: AttendanceSheetRow): Draft =>
+    ({ status: row.status ?? (editable && row.hasApprovedLeave ? 'Absent' : null), note: row.note ?? '' });
+  const draftOf = (row: AttendanceSheetRow): Draft => edits[row.studentId] ?? initialOf(row);
 
   const save = useMutation({
     mutationFn: () => attApi.save(id, data!.students
@@ -76,14 +79,15 @@ export function AttendanceSheetPage() {
   const liveCounts = { Present: 0, Late: 0, Absent: 0, NotMarked: 0 };
   for (const s of data?.students ?? []) liveCounts[draftOf(s).status ?? 'NotMarked']++;
 
+  // So với bản đã lưu (kể cả phần chọn sẵn theo đơn nghỉ), để nút Lưu bật ngay khi có học sinh được chọn sẵn Vắng.
   const dirty = !!data && data.students.some((s) => {
-    const d = edits[s.studentId];
-    return d && (d.status !== s.status || d.note.trim() !== (s.note ?? ''));
+    const d = draftOf(s);
+    return d.status !== s.status || d.note.trim() !== (s.note ?? '');
   });
 
   const set = (row: AttendanceSheetRow, patch: Partial<Draft>) => {
     setSaveError(null);
-    setEdits((prev) => ({ ...prev, [row.studentId]: { ...(prev[row.studentId] ?? { status: row.status, note: row.note ?? '' }), ...patch } }));
+    setEdits((prev) => ({ ...prev, [row.studentId]: { ...(prev[row.studentId] ?? initialOf(row)), ...patch } }));
   };
 
   const markAllPresent = () => {
@@ -91,7 +95,7 @@ export function AttendanceSheetPage() {
     setEdits((prev) => {
       const next = { ...prev };
       for (const s of data?.students ?? []) {
-        const d = next[s.studentId] ?? { status: s.status, note: s.note ?? '' };
+        const d = next[s.studentId] ?? initialOf(s);
         if (!d.status) next[s.studentId] = { ...d, status: 'Present' };
       }
       return next;
@@ -204,8 +208,12 @@ export function AttendanceSheetPage() {
                   ) : (
                     row.note && <span>{row.note}</span>
                   )}
-                  {editable && row.status === 'Absent' && row.label === 'ExcusedAbsent' && (
-                    <span className="att-row__trail">Có đơn nghỉ đã duyệt — tính là Vắng có phép.</span>
+                  {editable && row.hasApprovedLeave && (
+                    <span className="att-row__trail">
+                      {d.status === 'Absent'
+                        ? 'Có đơn nghỉ đã duyệt — tính là Vắng có phép.'
+                        : 'Có đơn nghỉ đã duyệt nhưng em vẫn đi học.'}
+                    </span>
                   )}
                   <Trail row={row} />
                 </div>

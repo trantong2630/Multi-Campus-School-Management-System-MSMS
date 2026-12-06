@@ -48,6 +48,8 @@ export interface AttendanceSheetRow {
   recordedAt: string | null;
   updatedByName: string | null;
   updatedAt: string | null;
+  /** Có đơn nghỉ Đã duyệt phủ tiết này: chưa điểm danh thì màn chọn sẵn Vắng (có phép). */
+  hasApprovedLeave: boolean;
 }
 
 export interface AttendanceSheet {

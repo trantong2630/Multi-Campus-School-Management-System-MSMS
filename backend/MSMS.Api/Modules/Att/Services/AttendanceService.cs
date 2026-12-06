@@ -299,9 +299,10 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         var rows = students.Select(s =>
         {
             records.TryGetValue(s.StudentId, out var rec);
-            var label = AttendanceRules.Label(rec?.Status, AttendanceRules.IsExcused(s.StudentId, session.SessionDate, slot.SessionOfDay, slot.PeriodNo, leaves));
+            var onLeave = AttendanceRules.IsExcused(s.StudentId, session.SessionDate, slot.SessionOfDay, slot.PeriodNo, leaves);
+            var label = AttendanceRules.Label(rec?.Status, onLeave);
             return new AttendanceSheetRowDto(s.StudentId, s.PersonCode, s.FullName, rec?.Status, label, rec?.Note, rec?.IsBackfilled ?? false,
-                rec?.RecordedBy, rec?.RecordedAt, rec?.UpdatedBy, rec?.UpdatedAt);
+                rec?.RecordedBy, rec?.RecordedAt, rec?.UpdatedBy, rec?.UpdatedAt, onLeave);
         }).OrderBy(r => LastName(r.FullName)).ThenBy(r => r.FullName).ToList();
 
         var dto = (await ProjectSessionsAsync([session.SessionId])).Single();

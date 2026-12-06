@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Modal, Select } from 'antd';
+import { Button, Card, Checkbox, Form, Modal, Radio, Select } from 'antd';
 import { InlineAlert } from '@/shared/components/InlineAlert';
+import { FormModal } from '@/shared/components/FormModal';
 import { message } from '@/shared/lib/antdStatic';
-import { Eye, FileDown, FileUp, Pencil, Rocket, Trash2 } from 'lucide-react';
+import { Eye, FileDown, FileUp, Pencil, Plus, Rocket, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '@/app/apiClient';
 import { useCurrentYear, useYears } from '@/features/sch/hooks/useCatalogs';
@@ -57,7 +58,25 @@ export function TimetablePage() {
   const [gridOf, setGridOf] = useState<TimetableVersion | null>(null);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [draftOf, setDraftOf] = useState<TimetableVersion | null>(null);
-  const grid = useQuery({ queryKey: ['scd', 'grid', gridOf?.versionId], queryFn: () => scdApi.versionGrid(gridOf!.versionId), enabled: gridOf !== null });
+  const [creating, setCreating] = useState(false);
+  const [createForm] = Form.useForm<{ classIds: number[]; source: 'blank' | 'published' }>();
+  const draftClasses = useQuery({
+    queryKey: ['scd', 'draftClasses', effectiveCampus, effectiveSemester],
+    queryFn: () => scdApi.draftClasses(effectiveCampus!, effectiveSemester!),
+    enabled: creating && ready,
+  });
+
+  // Tạo bản Nháp thủ công (không qua file) rồi mở ngay lưới sửa bản Nháp để xếp tiết.
+  const createDraft = async (v: { classIds: number[]; source: 'blank' | 'published' }) => {
+    const res = await scdApi.createDraft({
+      campusId: effectiveCampus!, semesterId: effectiveSemester!, classIds: v.classIds, copyPublished: v.source === 'published',
+    });
+    await qc.invalidateQueries({ queryKey: ['scd', 'versions'] });
+    message.success(`Đã tạo bản Nháp #${res.versionId}${res.entryCount > 0 ? ` (${res.entryCount} ô chép từ thời khóa biểu đang chạy)` : ''}. Xếp tiết trên lưới rồi Phát hành.`);
+    const created = await scdApi.versions(effectiveCampus!, effectiveSemester!);
+    setDraftOf(created.find((x) => x.versionId === res.versionId) ?? null);
+  };
+  const grid =useQuery({ queryKey: ['scd', 'grid', gridOf?.versionId], queryFn: () => scdApi.versionGrid(gridOf!.versionId), enabled: gridOf !== null });
 
   const template = async () => {
     try {
@@ -111,6 +130,7 @@ export function TimetablePage() {
         title="Thời khóa biểu"
         extra={canManage && (
           <>
+            <Button icon={<Plus size={16} />} disabled={!ready} onClick={() => setCreating(true)}>Tạo thủ công</Button>
             <Button icon={<FileDown size={16} />} disabled={!ready} onClick={template}>Tải file mẫu</Button>
             <FileButton type="primary" icon={<FileUp size={16} />} disabled={!ready} loading={uploading} onFile={upload}>Tải lên</FileButton>
           </>
@@ -147,11 +167,11 @@ export function TimetablePage() {
       <Card className="table-card">
         <DataTable<TimetableVersion>
           rowKey="versionId" loading={versions.isLoading || campuses.isLoading || years.isLoading} dataSource={ready ? versions.data : []}
-          emptyText={ready ? 'Chưa có phiên bản nào. Tải file mẫu, điền rồi tải lên.' : 'Chọn phân hiệu và học kỳ để xem các phiên bản.'}
+          emptyText={ready ? 'Chưa có phiên bản nào. Tải file mẫu, điền rồi tải lên, hoặc bấm Tạo thủ công để xếp tiết ngay trên lưới.' : 'Chọn phân hiệu và học kỳ để xem các phiên bản.'}
           columns={[
             { title: 'Phiên bản', dataIndex: 'versionId', width: 90, className: 'tabular', render: (v: number) => `#${v}` },
             { title: 'Trạng thái', dataIndex: 'status', width: 140, align: 'center', render: (v: string) => <StatusBadge domain="timetableVersion" value={v} /> },
-            { title: 'File', dataIndex: 'sourceFileName', render: (v: string | null) => v ?? <span className="muted">—</span> },
+            { title: 'File', dataIndex: 'sourceFileName', render: (v: string | null) => v ?? <span className="muted">Tạo thủ công</span> },
             { title: 'Số ô', dataIndex: 'entryCount', width: 80, align: 'right', className: 'tabular' },
             { title: 'Import lúc', dataIndex: 'importedAt', width: 150, className: 'tabular', render: (v: string) => formatDateTime(v) },
             { title: 'Người import', dataIndex: 'importedByName', width: 150, render: (v: string | null) => v ?? '—' },
@@ -174,6 +194,28 @@ export function TimetablePage() {
 
       <PublishPreviewModal versionId={previewId} onClose={() => setPreviewId(null)} />
       <DraftEditorModal version={draftOf} onClose={() => setDraftOf(null)} />
+
+      <FormModal
+        open={creating} form={createForm} onClose={() => setCreating(false)} onSubmit={createDraft} width={560}
+        title="Tạo thời khóa biểu thủ công" okText="Tạo bản Nháp"
+        initialValues={{ classIds: [], source: 'published' }}
+      >
+        <p className="muted" style={{ marginTop: 0 }}>
+          Tạo bản Nháp không cần file Excel, rồi xếp tiết trên lưới (thêm tiết, kéo thả, đổi giáo viên). Lớp được chọn sẽ bị ghi đè khi Phát hành; lớp không chọn giữ nguyên lịch.
+        </p>
+        <Form.Item name="classIds" label="Lớp" rules={[{ required: true, type: 'array', min: 1, message: 'Chọn ít nhất một lớp' }]}>
+          <Checkbox.Group options={draftClasses.data?.map((c) => ({ value: c.classId, label: c.name })) ?? []} />
+        </Form.Item>
+        {draftClasses.isSuccess && draftClasses.data.length === 0 && (
+          <InlineAlert type="warning" title="Phân hiệu chưa có lớp nào đang hoạt động trong năm học này." />
+        )}
+        <Form.Item name="source" label="Bắt đầu từ">
+          <Radio.Group options={[
+            { value: 'published', label: 'Thời khóa biểu đang chạy của các lớp (sửa vài tiết)' },
+            { value: 'blank', label: 'Lưới trống (xếp từ đầu)' },
+          ]} />
+        </Form.Item>
+      </FormModal>
 
       <Modal
         open={gridOf !== null} width={1100} onCancel={() => setGridOf(null)} mask={{ closable: false }}

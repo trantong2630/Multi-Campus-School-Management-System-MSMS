@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
+using MSMS.Api.Common.Rules;
+using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Scd.Dtos;
@@ -12,8 +14,62 @@ namespace MSMS.Api.Modules.Scd.Services;
 /// khôi phục về file import, xóa cả bản Nháp. Chỉ sửa phiên bản đang Nháp và chỉ trong các lớp của phiên bản. Thao tác gây xung đột
 /// (BR-13) vẫn được lưu; xung đột chỉ chặn Phát hành. Mỗi thao tác lưu ngay, không đụng lịch dạy, không thông báo, không Audit.
 /// </summary>
-public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope, ScheduleQueryService query)
+public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope, ScheduleQueryService query, CurrentUser user, IClock clock)
 {
+    /// <summary>Lớp đang hoạt động của phân hiệu trong năm học của học kỳ, để chọn khi tạo bản Nháp thủ công.</summary>
+    public async Task<List<GridClassDto>> DraftClassesAsync(int campusId, int semesterId)
+    {
+        await scope.EnsureCanManageCampusAsync(campusId);
+        var yearId = await db.Semester.AsNoTracking().Where(s => s.SemesterId == semesterId).Select(s => (int?)s.AcademicYearId).FirstOrDefaultAsync()
+                     ?? throw ApiException.NotFound("Không tìm thấy học kỳ.");
+        return await db.Class.AsNoTracking().Where(c => c.CampusId == campusId && c.AcademicYearId == yearId && c.IsActive)
+            .OrderBy(c => c.GradeLevel).ThenBy(c => c.Name).Select(c => new GridClassDto(c.ClassId, c.Name)).ToListAsync();
+    }
+
+    /// <summary>
+    /// Tạo bản Nháp không qua file Excel: chọn các lớp, để trống hoặc chép thời khóa biểu đang chạy (bản Đã phát hành mới nhất của từng lớp),
+    /// rồi xếp tiết trên lưới như bản Nháp import. Nội dung lúc tạo được lưu làm mốc để nút Khôi phục đưa về.
+    /// </summary>
+    public async Task<TimetableImportResult> CreateAsync(CreateDraftRequest r)
+    {
+        await scope.EnsureCanManageCampusAsync(r.CampusId);
+        var campus = await db.Campus.AsNoTracking().FirstOrDefaultAsync(c => c.CampusId == r.CampusId)
+                     ?? throw ApiException.NotFound("Không tìm thấy phân hiệu.");
+        if (!campus.IsActive) throw ApiException.BadRequest("Phân hiệu đã ngừng hoạt động.");
+        var semester = await db.Semester.AsNoTracking().Include(s => s.AcademicYear).FirstOrDefaultAsync(s => s.SemesterId == r.SemesterId)
+                       ?? throw ApiException.NotFound("Không tìm thấy học kỳ.");
+
+        var classIds = (r.ClassIds ?? []).Distinct().ToList();
+        if (classIds.Count == 0) throw ApiException.BadRequest("Chọn ít nhất một lớp.");
+        var classes = await db.Class.AsNoTracking().Where(c => classIds.Contains(c.ClassId))
+            .Select(c => new { c.ClassId, c.Name, c.CampusId, c.AcademicYearId, c.IsActive }).ToListAsync();
+        if (classes.Count != classIds.Count || classes.Any(c => c.CampusId != r.CampusId || c.AcademicYearId != semester.AcademicYearId))
+            throw ApiException.BadRequest($"Có lớp không thuộc {campus.Name}, năm học {semester.AcademicYear.Name}. Tải lại danh sách lớp rồi chọn lại.");
+        var inactive = classes.Where(c => !c.IsActive).Select(c => c.Name).Order().ToList();
+        if (inactive.Count > 0) throw ApiException.BadRequest($"Lớp {string.Join(", ", inactive)} đã ngừng hoạt động.");
+
+        var entries = new List<TimetableEntry>();
+        if (r.CopyPublished)
+            entries = (await PublishedTimetable.LatestEntries(db, r.SemesterId).Where(e => classIds.Contains(e.ClassId)).ToListAsync())
+                .Select(e => new TimetableEntry
+                {
+                    ClassId = e.ClassId, DayOfWeek = e.DayOfWeek, PeriodSlotId = e.PeriodSlotId, SubjectId = e.SubjectId, TeacherId = e.TeacherId,
+                }).ToList();
+
+        var version = new TimetableVersion
+        {
+            CampusId = r.CampusId, SemesterId = r.SemesterId, Status = "Draft",
+            SourceFileName = null,   // null = tạo thủ công trên lưới, không qua file
+            ImportedByPersonId = user.PersonId, ImportedAt = clock.Now,
+            TimetableEntry = entries,
+            TimetableVersionClass = classIds.Select(id => new TimetableVersionClass { ClassId = id }).ToList(),
+            ImportSnapshot = DraftSnapshot.Serialize(entries),
+        };
+        db.TimetableVersion.Add(version);
+        await db.SaveChangesAsync();
+        return new TimetableImportResult(true, version.VersionId, entries.Count, [], 0);
+    }
+
     public async Task<DraftOptionsDto> OptionsAsync(int campusId)
     {
         await scope.EnsureCanManageCampusAsync(campusId);

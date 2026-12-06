@@ -57,9 +57,13 @@ export function DraftEditorModal({ version, onClose }: Props) {
     }
   };
 
+  // Bản Nháp tạo thủ công không có file (sourceFileName null): mốc khôi phục là nội dung lúc tạo.
+  const manual = version !== null && version.sourceFileName === null;
   const reset = () => confirmAction({
-    title: 'Khôi phục bản Nháp về file import?',
-    content: 'Mọi thay đổi bạn đã sửa trên lưới này sẽ mất, bản Nháp trở về đúng nội dung file đã tải lên.',
+    title: manual ? 'Khôi phục bản Nháp về lúc tạo?' : 'Khôi phục bản Nháp về file import?',
+    content: manual
+      ? 'Mọi thay đổi bạn đã sửa trên lưới này sẽ mất, bản Nháp trở về đúng nội dung lúc tạo.'
+      : 'Mọi thay đổi bạn đã sửa trên lưới này sẽ mất, bản Nháp trở về đúng nội dung file đã tải lên.',
     okText: 'Khôi phục',
     danger: true,
     onOk: async () => {
@@ -75,7 +79,7 @@ export function DraftEditorModal({ version, onClose }: Props) {
         open={version !== null} width={1360} centered onCancel={close} mask={{ closable: false }}
         title={version ? `Sửa bản Nháp #${version.versionId} — ${version.campusName}, ${version.semesterName}` : ''}
         footer={[
-          <Button key="reset" icon={<RotateCcw size={16} />} disabled={!g?.canReset} onClick={reset}>Khôi phục về file import</Button>,
+          <Button key="reset" icon={<RotateCcw size={16} />} disabled={!g?.canReset} onClick={reset}>{manual ? 'Khôi phục về lúc tạo' : 'Khôi phục về file import'}</Button>,
           <Button key="close" onClick={close}>Đóng</Button>,
           <Button key="publish" type="primary" icon={<Rocket size={16} />} disabled={!g || conflictCount > 0} onClick={() => setPublishId(versionId)}>
             Phát hành

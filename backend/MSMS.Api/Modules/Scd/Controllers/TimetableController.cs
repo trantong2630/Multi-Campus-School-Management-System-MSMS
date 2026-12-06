@@ -44,6 +44,12 @@ public class TimetableController(
     [HttpGet("draft-options"), Authorize(Policy = Policies.TimetableManager)]
     public Task<DraftOptionsDto> DraftOptions([FromQuery] int campusId) => draft.OptionsAsync(campusId);
 
+    [HttpGet("draft-classes"), Authorize(Policy = Policies.TimetableManager)]
+    public Task<List<GridClassDto>> DraftClasses([FromQuery] int campusId, [FromQuery] int semesterId) => draft.DraftClassesAsync(campusId, semesterId);
+
+    [HttpPost("versions"), Authorize(Policy = Policies.TimetableManager)]
+    public Task<TimetableImportResult> CreateDraft(CreateDraftRequest request) => draft.CreateAsync(request);
+
     [HttpPost("versions/{id:int}/entries/move"), Authorize(Policy = Policies.TimetableManager)]
     public Task<VersionGridDto> MoveEntry(int id, MoveEntryRequest request) => draft.MoveAsync(id, request);
 

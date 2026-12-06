@@ -26,6 +26,10 @@ export const scdApi = {
     apiClient.delete<VersionGrid>(`/scd/timetable/versions/${id}/entries`, { params }).then((r) => r.data),
   resetDraft: (id: number) => apiClient.post<VersionGrid>(`/scd/timetable/versions/${id}/reset`).then((r) => r.data),
   deleteDraft: (id: number) => apiClient.delete(`/scd/timetable/versions/${id}`),
+  draftClasses: (campusId: number, semesterId: number) =>
+    apiClient.get<GridClass[]>('/scd/timetable/draft-classes', { params: { campusId, semesterId } }).then((r) => r.data),
+  createDraft: (body: { campusId: number; semesterId: number; classIds: number[]; copyPublished: boolean }) =>
+    apiClient.post<TimetableImportResult>('/scd/timetable/versions', body).then((r) => r.data),
   import: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);

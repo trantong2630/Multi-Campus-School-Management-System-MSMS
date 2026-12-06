@@ -26,6 +26,8 @@ public record DraftOptionsDto(IReadOnlyList<SubjectOptionDto> Subjects, IReadOnl
 public record MoveEntryRequest(int ClassId, int FromDayOfWeek, int FromPeriodSlotId, int ToDayOfWeek, int ToPeriodSlotId);
 public record AddEntryRequest(int ClassId, int DayOfWeek, int PeriodSlotId, int SubjectId, int TeacherId);
 public record ChangeTeacherRequest(int ClassId, int DayOfWeek, int PeriodSlotId, int TeacherId);
+/// <summary>Tạo bản Nháp thủ công (không qua file): các lớp được chọn, để trống hoặc chép từ thời khóa biểu đang chạy của học kỳ.</summary>
+public record CreateDraftRequest(int CampusId, int SemesterId, IReadOnlyList<int> ClassIds, bool CopyPublished);
 
 // ---- Xem trước & phát hành ----
 public record PreviewClassRow(string ClassName, int DeleteCount, int CreateCount);
