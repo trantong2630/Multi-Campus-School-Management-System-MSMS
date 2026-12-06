@@ -16,40 +16,6 @@
   background: var(--c-green700);
 }
 
-.school-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
-  gap: 20px;
-  /* Hai thẻ cao bằng nhau cho cân. */
-  align-items: stretch;
-}
-
-.school-logo-box {
-  flex: none;
-  width: 140px;
-  height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--c-borderStrong);
-  border-radius: var(--radius-md);
-  background: var(--c-sunken);
-  overflow: hidden;
-}
-
-.school-logo-box img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.school-logo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 /* Form học kỳ: ngày bắt đầu + số tuần, ngày kết thúc tự tính. */
 .semester-row {
   display: grid;
@@ -711,97 +677,102 @@ button.hol-chip {
 
 
 /* ---------- Trang Thông tin trường ---------- */
-.school-grid > .ant-card { height: 100%; }
-
-/* Tên trường nổi bật trong một ô lõm, các thông tin còn lại xếp hai cột, ngăn bằng đường kẻ mảnh. */
-.school-name-box {
-  display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 16px 20px;
-  border: 1px solid var(--c-borderMint); border-radius: var(--radius-lg); background: var(--c-green50);
+/* Một khối trắng duy nhất: đầu khối là nhận diện trường, dưới là danh sách phân hiệu, ngăn bằng đường kẻ mảnh. */
+.school-block {
+  border: 1px solid var(--c-border); border-radius: var(--radius-xl); background: var(--c-surface); box-shadow: var(--shadow-card);
+  padding: 24px 28px;
 }
-.school-name-box > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.school-name-box__name { font-size: 20px; line-height: 28px; font-weight: 700; color: var(--c-text1); }
-.school-fact__label { font-size: 13px; line-height: 18px; color: var(--c-text2); }
-.school-facts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 32px; margin: 0; }
-.school-facts > div { padding: 12px 0; border-bottom: 1px solid var(--c-border); }
-.school-facts > div:nth-last-child(-n + 2) { border-bottom: none; }
-.school-facts dd { margin: 4px 0 0; font-weight: 600; color: var(--c-text1); overflow-wrap: anywhere; }
+/* Khối chữ căn giữa theo chiều cao logo; không kẻ đường dưới, phần phân hiệu tách ra bằng khoảng trống. */
+.school-hero { display: flex; align-items: center; gap: 40px; }
+/* Lúc sửa, form dài hơn logo nên logo neo ở đầu. */
+.school-hero:has(.school-hero__form) { align-items: flex-start; }
+
+/* Logo cỡ vừa: đủ nhận ra, không lấn tên trường. Ảnh ngang (logo chữ) vẫn nằm gọn nhờ contain. */
+.school-hero__logo { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.school-hero__logo-frame {
+  width: 172px; height: 172px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 1px solid var(--c-borderMint); border-radius: var(--radius-lg); background: var(--c-surface); padding: 8px;
+}
+.school-hero__logo-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.school-hero__logo-actions { display: flex; gap: 2px; }
+.school-hero__logo-actions .ant-btn { padding: 0 8px; font-size: 14px; font-weight: 600; }
+
+.school-hero__body, .school-hero__form { flex: 1; min-width: 0; }
+.school-hero__title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.school-hero__title h2 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 700; color: var(--c-ink); overflow-wrap: anywhere; }
+
+/* Lưới 3 cột, 2 hàng: Hiệu trưởng, Số điện thoại, Email / Địa chỉ (chiếm 2 cột), Website. Không kẻ vạch. */
+.school-hero__facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 48px;
+  max-width: 1000px; margin: 18px 0 0;
+}
+.school-hero__facts > .school-hero__fact--wide { grid-column: span 2; }
+.school-hero__facts dt { font-size: 14px; line-height: 20px; color: var(--c-text2); }
+.school-hero__facts dd { margin: 4px 0 0; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--c-text1); overflow-wrap: anywhere; }
 .school-form__actions { display: flex; gap: 8px; }
 
-/* Thẻ logo: ảnh bên trái, mô tả và nút bên phải. */
-.school-logo-row { display: flex; align-items: center; gap: 20px; }
-.school-logo-side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.school-logo-side .muted { font-size: 13px; }
+/* Danh sách phân hiệu: mỗi phân hiệu một dòng, bấm để mở chi tiết ngay bên dưới. */
+.campus-list { padding-top: 32px; }
+.campus-list__title { margin: 0 0 12px; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--c-ink); }
+.campus-list__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.campus-row--empty { padding: 8px 0; }
+.campus-row--add { padding-top: 6px; }
 
-/* Đầu phần Danh sách phân hiệu. */
-.school-section__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 32px 4px 16px; }
-.school-section__title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 22px; line-height: 30px; font-weight: 700; color: var(--c-text1); }
-.school-section__count {
-  padding: 0 10px; border-radius: var(--radius-sm); background: var(--c-green50); color: var(--c-green700);
-  font-size: 14px; line-height: 26px; font-weight: 600;
+/* Mỗi phân hiệu một thẻ trắng viền mảnh, cùng một tông xanh; mở ra thì đầu thẻ phủ nền xanh nhạt. */
+.campus-row:not(.campus-row--empty):not(.campus-row--add) {
+  overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface);
+  transition: box-shadow .16s ease;
 }
+.campus-row.is-open { box-shadow: var(--shadow-card); }
 
-/* Thẻ phân hiệu: hai thẻ một hàng; bấm thẻ để xem chi tiết. */
-.campus-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 20px; }
-.campus-card {
-  display: flex; flex-direction: column; gap: 16px; padding: 20px;
-  border: 1px solid var(--c-border); border-radius: var(--radius-xl); background: var(--c-surface); box-shadow: var(--shadow-card);
-  cursor: pointer; transition: box-shadow .16s ease, transform .16s ease;
+.campus-row__summary {
+  display: flex; align-items: center; gap: 18px; width: 100%; padding: 16px 20px; margin: 0;
+  border: none; background: transparent; font: inherit; color: inherit; text-align: left;
 }
-.campus-card:hover { box-shadow: var(--shadow-lift); transform: translateY(-1px); }
-.campus-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.campus-card--inactive { opacity: .72; }
-.campus-card__head { display: flex; align-items: center; gap: 14px; }
-.campus-card__code {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
-  border-radius: var(--radius-md); background: var(--c-green50); color: var(--c-green700); font-weight: 700;
-}
-.campus-card__title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.campus-card__title strong { font-size: 16px; line-height: 24px; color: var(--c-text1); }
-.campus-card__title span { font-size: 13px; }
-.campus-card__phone { flex: none; font-weight: 700; color: var(--c-green700); }
-.campus-card__address { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--c-text1); }
-.campus-card__address svg { flex: none; color: var(--c-green600); }
-.campus-card__numbers { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--c-border); border-bottom: 1px solid var(--c-border); }
-.campus-card__numbers > div { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px 8px; }
-.campus-card__numbers > div + div { border-left: 1px solid var(--c-border); }
-.campus-card__numbers b { font-size: 20px; line-height: 28px; color: var(--c-ink); }
-.campus-card__numbers span { font-size: 13px; color: var(--c-text2); }
-.campus-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button.campus-row__summary { cursor: pointer; transition: background .16s ease; }
+button.campus-row__summary:hover { background: var(--c-green50); }
+button.campus-row__summary:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.campus-row.is-open > .campus-row__summary { background: var(--c-green50); }
+.campus-row.is-off .campus-row__summary { opacity: .65; }
 
-@media (max-width: 1100px) {
-  .school-grid { grid-template-columns: minmax(0, 1fr); }
-  .campus-cards { grid-template-columns: minmax(0, 1fr); }
-}
+.campus-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.campus-row__name { display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 24px; font-weight: 700; color: var(--c-ink); }
+.campus-row__off { padding: 0 8px; border-radius: var(--radius-sm); background: var(--c-sunken); color: var(--c-text2); font-size: 12px; line-height: 20px; font-weight: 600; }
 
+/* Hiệu phó · điện thoại · địa chỉ: nhãn nhỏ trên, giá trị dưới, ngăn bằng vạch đứng mảnh như hàng liên hệ của trường. */
+.campus-row__facts { display: flex; flex-wrap: wrap; row-gap: 8px; }
+.campus-row__facts > span { display: flex; flex-direction: column; flex: none; min-width: 0; padding: 0 20px; border-left: 1px solid var(--c-border); }
+.campus-row__facts > span:first-child { padding-left: 0; border-left: none; }
+.campus-row__facts > .campus-row__fact--wide { flex: 1 1 220px; }
+.campus-row__label { font-size: 12px; line-height: 18px; color: var(--c-text2); }
+.campus-row__facts b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--c-text1); overflow-wrap: anywhere; }
+.campus-row__facts b.text-warn { color: var(--c-amberFg); }
 
-/* ---------- Ngăn chi tiết phân hiệu ---------- */
-/* Nền lõm nhẹ để các thẻ trắng bên trong nổi lên. */
-.campus-detail .ant-drawer-body { display: flex; flex-direction: column; gap: 16px; background: var(--c-bg); }
-.campus-detail__card {
-  padding: 20px; border: 1px solid var(--c-border); border-radius: var(--radius-xl); background: var(--c-surface); box-shadow: var(--shadow-card);
+/* Số liệu: số lớn trên, chữ nhỏ dưới, mỗi ô ngăn bằng vạch mảnh. */
+.campus-row__numbers { flex: none; display: flex; }
+.campus-row__numbers > span { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 0 14px; font-size: 12px; color: var(--c-text2); }
+.campus-row__numbers > span + span { border-left: 1px solid var(--c-border); }
+.campus-row__numbers b { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--c-ink); }
+.campus-row__chevron { flex: none; color: var(--c-text3); transition: transform .16s ease; }
+.campus-row.is-open .campus-row__chevron { transform: rotate(180deg); color: var(--c-green700); }
+
+/* Phần mở ra: lớp theo khối, cuối là thao tác của School Admin. */
+.campus-detail { padding: 16px 20px; border-top: 1px solid var(--c-border); }
+.campus-detail__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.campus-detail__head h4 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--c-ink); }
+.campus-detail__head > span { font-size: 14px; font-weight: 600; color: var(--c-text2); }
+.campus-detail__empty { margin: 8px 0; }
+.campus-detail__grades { list-style: none; margin: 0; padding: 0; }
+.campus-detail__grades li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px dashed var(--c-border); }
+.campus-detail__grade { flex: none; width: 64px; font-weight: 700; color: var(--c-green700); }
+.campus-detail__classes { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.campus-detail__class { padding: 0 10px; border-radius: var(--radius-pill); background: var(--c-green50); color: var(--c-text1); font-size: 13px; line-height: 24px; font-weight: 600; cursor: default; }
+.campus-detail__students { flex: none; font-size: 13px; color: var(--c-text2); }
+.campus-detail__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .school-hero { flex-direction: column; }
+  .school-hero__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campus-row__summary { flex-wrap: wrap; }
+  .campus-row__numbers { width: 100%; }
 }
-.campus-detail__card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.campus-card__code--sm { width: auto; height: 32px; padding: 0 12px; font-size: 14px; }
-.campus-detail__facts { border-top: 1px solid var(--c-border); }
-.campus-detail__facts > div:nth-last-child(-n + 2) { border-bottom: 1px solid var(--c-border); }
-.campus-detail__facts > .campus-detail__wide { grid-column: 1 / -1; border-bottom: none; }
-.campus-detail__facts .campus-card__address { margin-top: 4px; }
-.campus-detail__phone { color: var(--c-green700); }
-.campus-detail__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.campus-detail__title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--c-text1); }
-.campus-detail__year { padding: 2px 10px; border-radius: var(--radius-sm); background: var(--c-sunken); color: var(--c-text2); font-size: 13px; font-weight: 600; }
-.campus-detail__grades { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.campus-detail__grade {
-  display: flex; align-items: center; gap: 12px; padding: 12px;
-  border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface);
-}
-.campus-detail__grade-no {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
-  border-radius: var(--radius-md); background: var(--c-green50); color: var(--c-green700); font-size: 18px; font-weight: 700;
-}
-.campus-detail__grade-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.campus-detail__classes { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--c-text1); }
-.campus-detail__classes b { cursor: default; }
-.campus-detail__grade-count { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
-.campus-detail__grade-count b { font-size: 18px; line-height: 24px; color: var(--c-green700); }
-.campus-detail__grade-count span { font-size: 12px; color: var(--c-text2); }

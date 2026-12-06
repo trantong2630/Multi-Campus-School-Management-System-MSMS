@@ -14,6 +14,10 @@ public class SchoolController(SchoolProfileService service) : ControllerBase
     [HttpGet, AllowAnonymous]
     public Task<SchoolProfileDto> Get() => service.GetAsync();
 
+    // Tên hiệu trưởng không công khai: chỉ các vai trò xem trang Thông tin trường.
+    [HttpGet("principal"), Authorize(Policy = Policies.Management)]
+    public Task<SchoolPrincipalDto> Principal() => service.PrincipalAsync();
+
     [HttpPut, Authorize(Policy = Policies.SchoolAdmin)]
     public Task<SchoolProfileDto> Update(SchoolProfileRequest r) => service.UpdateAsync(r);
 

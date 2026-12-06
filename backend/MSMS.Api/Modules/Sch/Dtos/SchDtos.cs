@@ -47,6 +47,8 @@ public record ClassUpdateRequest(string Name, byte GradeLevel);
 // SCH-07 Thông tin trường
 public record SchoolProfileDto(string? Name, string? Address, string? PhoneNumber, string? Email, string? Website, bool HasLogo, long? LogoVersion);
 public record SchoolProfileRequest(string Name, string? Address, string? PhoneNumber, string? Email, string? Website);
+/// <summary>Hiệu trưởng hiện tại: tài khoản Principal chưa khóa (BR-01 cho phép tối đa một); null là chưa có.</summary>
+public record SchoolPrincipalDto(string? FullName);
 
 // SCH-05 Ghi danh
 public record RosterItemDto(int EnrollmentId, int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth,
@@ -62,7 +64,8 @@ public record CloseManyRequest(List<int> EnrollmentIds, string Reason);
 
 // Thống kê cấu trúc đặt ngay trên các màn Cơ cấu nhà trường (thay cho các bảng cấu trúc trước đây nằm ở Dashboard).
 // Tính tại hôm nay, năm học hiện hành; không lưu số liệu suy ra.
-public record CampusStatDto(int CampusId, int ClassCount, int StudentCount, int StaffCount, IReadOnlyList<string> Leaders);
+// Hiệu phó thấy mọi phân hiệu nhưng số lớp, học sinh, cán bộ chỉ có ở phân hiệu mình phụ trách; phân hiệu khác để null.
+public record CampusStatDto(int CampusId, int? ClassCount, int? StudentCount, int? StaffCount, IReadOnlyList<string> Leaders);
 public record DepartmentStatDto(int DepartmentId, string? HeadName, int TeacherCount);
 /// <summary>Giáo viên và lớp đang học môn theo thời khóa biểu đã phát hành của học kỳ hiện hành (BR-14).</summary>
 public record SubjectStatDto(int SubjectId, int TeacherCount, int ClassCount);

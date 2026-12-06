@@ -6,7 +6,7 @@ using MSMS.Tests.Modules.Iam;
 
 namespace MSMS.Tests.Modules.Sch;
 
-/// <summary>Thống kê cấu trúc trên màn Cơ cấu nhà trường: Principal chỉ xem, toàn trường (BR-01).</summary>
+/// <summary>Thống kê cấu trúc trên màn Cơ cấu nhà trường: Principal chỉ xem, toàn trường (BR-01); Vice Principal theo phân hiệu phụ trách.</summary>
 public class StructureStatsTests
 {
     private static StructureStatsService Stats(AccountTestFixture f, string role, int personId)
@@ -43,6 +43,29 @@ public class StructureStatsTests
         Assert.Equal("Nguyễn An 1", Assert.Single(first.Leaders));
         Assert.Equal(1, all.Single(c => c.CampusId == 2).StaffCount);
         Assert.Empty(all.Single(c => c.CampusId == 2).Leaders);
+    }
+
+    [Fact]
+    public async Task VicePrincipal_SeesAllCampuses_ButNumbersOnlyForTheCampusTheyLead()
+    {
+        using var f = new AccountTestFixture();
+        f.AddAccount(1, AccountTypes.VicePrincipal);
+        f.AddPerson(3, campusId: 2);
+        f.Db.CampusLeadership.Add(new CampusLeadership { StaffId = 1, CampusId = 1, StartDate = f.Clock.Today.AddDays(-10) });
+        f.Db.SaveChanges();
+        Enroll(f, 100, 1);
+        Enroll(f, 101, 2);
+
+        var all = await Stats(f, AccountTypes.VicePrincipal, 1).CampusesAsync();
+        Assert.Equal(2, all.Count);
+        var led = all.Single(c => c.CampusId == 1);
+        Assert.Equal(1, led.StudentCount);
+        Assert.Equal(1, led.StaffCount);
+        Assert.Equal("Nguyễn An 1", Assert.Single(led.Leaders));
+        var other = all.Single(c => c.CampusId == 2);
+        Assert.Null(other.ClassCount);
+        Assert.Null(other.StudentCount);
+        Assert.Null(other.StaffCount);
     }
 
     [Fact]

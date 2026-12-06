@@ -1,4 +1,4 @@
-using MSMS.Api.Modules.Lrn.Services;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Tests.Modules.Lrn;
 
@@ -9,12 +9,12 @@ public class MatrixOrderTests
     public void Topics_AreOrderedByLessonNumber()
     {
         var sorted = new[] { "Bài 19. Hình chữ nhật", "Bài 2. Cách ghi số tự nhiên", "Bài 1. Tập hợp", "Bài 10. Số nguyên tố" }
-            .OrderBy(t => t, ExamMatrixService.NaturalComparer.Instance).ToList();
+            .OrderBy(t => t, NaturalComparer.Instance).ToList();
 
         Assert.Equal(["Bài 1. Tập hợp", "Bài 2. Cách ghi số tự nhiên", "Bài 10. Số nguyên tố", "Bài 19. Hình chữ nhật"], sorted);
     }
 
     [Fact]
     public void SameNumber_FallsBackToText() =>
-        Assert.True(ExamMatrixService.NaturalComparer.Instance.Compare("Bài 2. Ba", "Bài 2. Tư") < 0);
+        Assert.True(NaturalComparer.Instance.Compare("Bài 2. Ba", "Bài 2. Tư") < 0);
 }

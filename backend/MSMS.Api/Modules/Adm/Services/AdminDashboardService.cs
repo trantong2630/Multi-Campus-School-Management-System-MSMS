@@ -5,6 +5,7 @@ using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Adm.Services;
 
@@ -32,8 +33,9 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
             .Where(c => c.IsActive && c.AcademicYearId == term.YearId && c.Campus.IsActive)
             .Select(c => new { c.ClassId, c.CampusId }).ToListAsync();
 
-        var campuses = await db.Campus.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name)
-            .Select(c => new { c.CampusId, c.Name }).ToListAsync();
+        var campuses = (await db.Campus.AsNoTracking().Where(c => c.IsActive)
+            .Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync())
+            .OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
 
         var accounts = (await db.Account.AsNoTracking()
                 .Select(a => new { a.AccountType, a.Status, NeverLoggedIn = a.LastLoginAt == null }).ToListAsync())

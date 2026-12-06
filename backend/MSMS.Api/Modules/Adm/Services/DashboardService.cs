@@ -6,6 +6,7 @@ using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Adm.Services;
 
@@ -27,7 +28,8 @@ public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeRe
         var currentFrom = current.ToDateTime(TimeOnly.MinValue);
 
         var campuses = await db.Campus.AsNoTracking().Where(c => campusIds.Contains(c.CampusId))
-            .OrderBy(c => c.Name).Select(c => new { c.CampusId, c.Name }).ToListAsync();
+            .Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync();
+        campuses = campuses.OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
 
         var inScope = db.Class.AsNoTracking()
             .Where(c => c.IsActive && c.AcademicYearId == term.YearId && campusIds.Contains(c.CampusId));

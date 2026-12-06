@@ -191,7 +191,7 @@ public class PolicyMatrixTests(ApiFactory f)
         await AssertMatrixAsync("GET", "/api/ppl/responsibilities/history?kind=homeroom&targetId=1", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/att/sessions", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/sch/stats/catalog", null, Admin, Principal, Vice);
-        await AssertMatrixAsync("GET", "/api/sch/stats/campuses", null, Admin, Principal);
+        await AssertMatrixAsync("GET", "/api/sch/stats/campuses", null, Admin, Principal, Vice);
     }
 
     [Fact]

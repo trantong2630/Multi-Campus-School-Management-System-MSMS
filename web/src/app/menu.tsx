@@ -79,7 +79,7 @@ export const menu: MenuGroup[] = [
     key: 'sch', label: 'Cơ cấu nhà trường', icon: Settings2, section: 'manage',
     children: [
       // Màn cấu trúc kèm thống kê: School Admin sửa, Hiệu trưởng chỉ xem. Thông tin trường gồm cả các phân hiệu;
-      // Hiệu phó chỉ thấy phần thông tin chung (thống kê phân hiệu chỉ mở cho Admin và Hiệu trưởng).
+      // Hiệu phó thấy mọi phân hiệu, số liệu và chi tiết chỉ có ở phân hiệu mình phụ trách.
       { key: 'sch-school', label: 'Thông tin trường', path: '/sch/school', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'sch-subject', label: 'Tổ chuyên môn & Môn học', path: '/sch/subjects', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'sch-year', label: 'Năm học & Học kỳ', path: '/sch/years', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },

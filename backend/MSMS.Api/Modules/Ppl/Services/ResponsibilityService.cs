@@ -7,6 +7,7 @@ using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Ppl.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Ppl.Services;
 
@@ -43,7 +44,7 @@ public sealed class ResponsibilityService(MsmsDbContext db, CurrentUser user, IC
                     var led = await scope.LedCampusIdsAsync();
                     campusesQuery = campusesQuery.Where(c => led.Contains(c.CampusId));
                 }
-                var campuses = await campusesQuery.OrderBy(c => c.Name).ToListAsync();
+                var campuses = (await campusesQuery.ToListAsync()).OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
                 return campuses.Select(c =>
                 {
                     var h = holders.FirstOrDefault(x => x.CampusId == c.CampusId);

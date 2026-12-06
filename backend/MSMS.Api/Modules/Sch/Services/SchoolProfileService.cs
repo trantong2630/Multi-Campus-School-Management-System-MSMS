@@ -24,6 +24,11 @@ public sealed class SchoolProfileService(MsmsDbContext db, CurrentUser user, ICl
         return p is null ? new SchoolProfileDto(null, null, null, null, null, false, null) : ToDto(p);
     }
 
+    /// <summary>Tên hiệu trưởng hiện ở trang Thông tin trường. Tách khỏi GetAsync vì thông tin trường công khai, tên người thì không.</summary>
+    public async Task<SchoolPrincipalDto> PrincipalAsync() => new(await db.Account.AsNoTracking()
+        .Where(a => a.AccountType == AccountTypes.Principal && a.Status != AccountStatuses.Locked)
+        .Select(a => a.Person.FullName).FirstOrDefaultAsync());
+
     public async Task<SchoolProfileDto> UpdateAsync(SchoolProfileRequest r)
     {
         var name = Guard.Required(r.Name, "Tên trường", 200);

@@ -9,6 +9,7 @@ using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Storage;
 using MSMS.Api.Data;
+using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Sch.Controllers;
 using MSMS.Api.Modules.Sch.Dtos;
 using MSMS.Api.Modules.Sch.Services;
@@ -342,5 +343,32 @@ public sealed class SchoolProfileTests : IDisposable
 
         Assert.Null(method.GetCustomAttribute<AllowAnonymousAttribute>());
         Assert.Equal(Policies.SchoolAdmin, method.GetCustomAttribute<AuthorizeAttribute>()?.Policy);
+    }
+
+    // ---- Hiệu trưởng hiện tại (không công khai) ----
+    [Fact]
+    public void PrincipalName_IsNotPublic_OnlyForManagement()
+    {
+        var method = Endpoint(nameof(SchoolController.Principal));
+
+        Assert.Null(method.GetCustomAttribute<AllowAnonymousAttribute>());
+        Assert.Equal(Policies.Management, method.GetCustomAttribute<AuthorizeAttribute>()?.Policy);
+    }
+
+    [Fact]
+    public async Task PrincipalName_IsTheUnlockedPrincipalAccount_OrNullWhenThereIsNone()
+    {
+        var (db, svc) = Create();
+        Assert.Null((await svc.PrincipalAsync()).FullName);
+
+        AddStaff(db, 1, "Nguyễn Văn Cũ");
+        AddStaff(db, 2, "Trần Thị Mới");
+        db.Account.Add(new Account { AccountId = 1, PersonId = 1, Username = "cu", PasswordHash = "x", AccountType = AccountTypes.Principal,
+            Status = AccountStatuses.Locked, CreatedAt = DateTime.UtcNow });
+        db.Account.Add(new Account { AccountId = 2, PersonId = 2, Username = "moi", PasswordHash = "x", AccountType = AccountTypes.Principal,
+            Status = AccountStatuses.PendingPasswordChange, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        Assert.Equal("Trần Thị Mới", (await svc.PrincipalAsync()).FullName);
     }
 }

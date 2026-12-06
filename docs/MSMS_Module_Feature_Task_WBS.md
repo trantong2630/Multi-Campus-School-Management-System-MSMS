@@ -151,13 +151,13 @@ Xem loại tài khoản, trạng thái và lần đăng nhập gần nhất củ
 
 ## 4.2 SCH — School Setup (Thiết lập trường)
 
-School Admin là người duy nhất ghi dữ liệu của module. Principal có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc; Ngày nghỉ, Khung giờ tiết và Kết chuyển năm học chỉ có màn hình cho School Admin. Vice Principal xem các màn chỉ xem của Principal, trừ Phân hiệu: thống kê tổ, môn là toàn trường, còn Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách; giáo viên chủ nhiệm có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm (4.2.29). Ngoài hai màn đó, Vice Principal và Teacher đọc dữ liệu SCH qua API ngay tại thời khóa biểu, lịch dạy và trang chủ (Vice Principal chỉ đọc dữ liệu của phân hiệu mình phụ trách; Dev_Conventions §4.7).
+School Admin là người duy nhất ghi dữ liệu của module. Principal có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc; Ngày nghỉ, Khung giờ tiết và Kết chuyển năm học chỉ có màn hình cho School Admin. Vice Principal xem các màn chỉ xem của Principal: thống kê tổ, môn là toàn trường; Thông tin trường liệt kê mọi phân hiệu nhưng số liệu và các lớp chỉ có ở phân hiệu mình phụ trách; Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách; giáo viên chủ nhiệm có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm (4.2.29). Ngoài hai màn đó, Vice Principal và Teacher đọc dữ liệu SCH qua API ngay tại thời khóa biểu, lịch dạy và trang chủ (Vice Principal chỉ đọc dữ liệu của phân hiệu mình phụ trách; Dev_Conventions §4.7).
 
 ### SCH-01 Campus (Phân hiệu)
 
 **4.2.1 — Xem danh sách phân hiệu / View Campus List**  
 `BE + Web` · 0.5 MD · dep: 4.1.4  
-Xem các phân hiệu cùng mã, tên, địa chỉ, số điện thoại và tình trạng hoạt động, kèm số lớp, học sinh, cán bộ và hiệu phó phụ trách (tính tại hôm nay, năm học hiện hành). Màn hình này dành cho School Admin (sửa) và Hiệu trưởng (chỉ xem, toàn trường). Thông tin nhận diện của trường làm ở SCH-07.
+Xem các phân hiệu cùng mã, tên, địa chỉ, số điện thoại và tình trạng hoạt động, kèm số lớp, học sinh, cán bộ và hiệu phó phụ trách (tính tại hôm nay, năm học hiện hành). Danh sách nằm trong khối Thông tin trường, bấm một phân hiệu để mở ngay bên dưới các lớp theo khối của năm học hiện hành. Danh sách xếp theo mã phân hiệu (số trong mã tính theo giá trị: PH2 trước PH10) nhưng mã không hiện trên thẻ. School Admin sửa, Hiệu trưởng chỉ xem toàn trường; Hiệu phó thấy mọi phân hiệu nhưng số liệu và các lớp chỉ có ở phân hiệu mình phụ trách. Thông tin nhận diện của trường làm ở SCH-07.
 
 **4.2.2 — Tạo phân hiệu / Create Campus**  
 `BE + Web` · 1 MD · dep: 4.2.1  
@@ -321,7 +321,7 @@ Chạy lại không xếp lớp trùng; dữ liệu năm cũ không bị đụng
 
 **4.2.39 — Xem thông tin trường / View School Profile**  
 `BE + Web` · 1 MD · dep: 4.1.4  
-Xem tên, địa chỉ, điện thoại, email, website và logo của trường. Chưa lưu lần nào thì giao diện dùng tên mặc định MSMS. Tên và logo là thông tin công khai nên đọc được cả khi chưa đăng nhập (SCH-07).
+Xem tên, địa chỉ, điện thoại, email, website và logo của trường. Chưa lưu lần nào thì giao diện dùng tên mặc định MSMS. Tên và logo là thông tin công khai nên đọc được cả khi chưa đăng nhập (SCH-07). Dưới tên trường hiện tên hiệu trưởng, lấy từ tài khoản Principal chưa khóa (BR-01), chưa có thì ẩn; tên này không công khai, chỉ School Admin, Principal và Vice Principal đọc được.
 
 **4.2.40 — Cập nhật thông tin trường / Update School Profile**  
 `BE + Web` · 1.5 MD · dep: 4.2.39  

@@ -9,6 +9,7 @@ using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Services;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Adm.Ai;
 
@@ -77,7 +78,8 @@ internal sealed class AiScope
             if (led.Count == 0) throw ApiException.Forbidden("Thầy cô chưa được gán phụ trách phân hiệu nào nên chưa dùng được MSMS AI.");
             campusQuery = campusQuery.Where(c => led.Contains(c.CampusId));
         }
-        var campuses = await campusQuery.OrderBy(c => c.Name).Select(c => new ScopeNamed(c.CampusId, c.Name)).ToListAsync();
+        var campuses = (await campusQuery.Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync())
+            .OrderBy(c => c.Code, NaturalComparer.Instance).Select(c => new ScopeNamed(c.CampusId, c.Name)).ToList();
         var campusIds = campuses.Select(c => c.Id).ToList();
         var term = await DashboardSupport.CurrentTermAsync(db, today);
 

@@ -208,7 +208,7 @@ Cột Đọc là quyền đọc **dữ liệu**, không phải quyền có **mà
 
 ### SCH — School Setup (7) — chỉ SA ghi
 
-SA là người duy nhất ghi. HT có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc. Ngày nghỉ, Khung giờ tiết và Kết chuyển năm học chỉ có màn hình cho SA. HP xem các màn chỉ xem của HT, trừ Phân hiệu: thống kê tổ, môn là toàn trường, còn Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách. CN có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm, trên cả web và mobile; bấm tên một em mở Hồ sơ học sinh (PPL-02). Mọi màn khác của SCH chỉ có trên web. Ngoài các màn đó, cột Đọc thêm là dữ liệu HP và GV dùng ở màn hình khác (HP chỉ đọc dữ liệu của phân hiệu mình phụ trách).
+SA là người duy nhất ghi. HT có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc. Ngày nghỉ, Khung giờ tiết và Kết chuyển năm học chỉ có màn hình cho SA. HP xem các màn chỉ xem của HT: thống kê tổ, môn là toàn trường; Thông tin trường liệt kê mọi phân hiệu nhưng số lớp, học sinh, cán bộ và các lớp theo khối chỉ có ở phân hiệu mình phụ trách; Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách. CN có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm, trên cả web và mobile; bấm tên một em mở Hồ sơ học sinh (PPL-02). Mọi màn khác của SCH chỉ có trên web. Ngoài các màn đó, cột Đọc thêm là dữ liệu HP và GV dùng ở màn hình khác (HP chỉ đọc dữ liệu của phân hiệu mình phụ trách).
 
 | ID | Feature | Nội dung chính | Đọc thêm | BR |
 | --- | --- | --- | --- | --- |
@@ -218,7 +218,7 @@ SA là người duy nhất ghi. HT có các màn hình xem Thông tin trường,
 | SCH-04 | Khung giờ tiết | Khung giờ dùng chung toàn trường, khóa là cặp (Buổi, Tiết) | HT, HP, GV, HS, PH | BR-07 |
 | SCH-05 | Lớp & Xếp lớp | Lớp theo phân hiệu và năm học; xếp lớp có hiệu lực (một hoặc nhiều học sinh một lượt); chuyển lớp giữa năm (cùng khối); cho rời lớp | HT, HP, CN 📱 | BR-07, 09 |
 | SCH-06 | Kết chuyển năm học | Sao chép danh sách lớp sang năm mới (gợi ý tên và khối tăng 1, sửa được trước khi tạo); chuyển nguyên lớp hoặc từng học sinh sang lớp đích do người dùng chọn; cho học sinh khối 9 tốt nghiệp. Không tự xét lên lớp hay lưu ban, không sao chép thời khóa biểu hay trách nhiệm | — | BR-09 |
-| SCH-07 | Thông tin trường | Tên trường, địa chỉ, điện thoại, email, website và logo. Đúng một bản; tên trường hiện ở thanh đường dẫn đầu trang và tiêu đề tab trình duyệt, logo hiện ở Trang chủ; ai cũng đọc được, kể cả chưa đăng nhập. **Chỉ SA ghi**; HT, HP xem trên màn Cơ cấu nhà trường | HP, GV | BR-27 |
+| SCH-07 | Thông tin trường | Tên trường, địa chỉ, điện thoại, email, website và logo; màn hình hiện thêm tên hiệu trưởng (tài khoản Principal chưa khóa, chỉ cán bộ quản lý đọc được). Đúng một bản; tên trường hiện ở thanh đường dẫn đầu trang và tiêu đề tab trình duyệt, logo hiện ở Trang chủ; ai cũng đọc được, kể cả chưa đăng nhập. **Chỉ SA ghi**; HT, HP xem trên màn Cơ cấu nhà trường | HP, GV | BR-27 |
 
 ### PPL — People & Responsibility (4)
 

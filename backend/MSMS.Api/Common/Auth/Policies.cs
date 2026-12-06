@@ -11,9 +11,9 @@ public static class Policies
     public const string TimetableManager = nameof(TimetableManager);   // ghi thời khóa biểu: VicePrincipal (SchoolAdmin không làm thời khóa biểu)
     public const string TimetableReader = nameof(TimetableReader);     // đọc thời khóa biểu và lịch dạy theo phân hiệu: Principal, VicePrincipal
     public const string ResponsibilityManager = nameof(ResponsibilityManager);   // gán trách nhiệm: Principal
-    public const string SchoolStructureReader = nameof(SchoolStructureReader);   // xem thống kê phân hiệu và lớp của Cơ cấu nhà trường: SchoolAdmin, Principal
+    public const string SchoolStructureReader = nameof(SchoolStructureReader);   // xem thống kê lớp toàn trường của Cơ cấu nhà trường: SchoolAdmin, Principal
     public const string DashboardReader = nameof(DashboardReader);     // Dashboard: Principal (toàn trường hoặc lọc phân hiệu), VicePrincipal (phân hiệu mình)
-    public const string CampusReader = nameof(CampusReader);           // đọc dữ liệu phân hiệu: SchoolAdmin, Principal, VicePrincipal
+    public const string CampusReader = nameof(CampusReader);           // đọc dữ liệu và thống kê phân hiệu: SchoolAdmin, Principal, VicePrincipal (số liệu của HP theo phạm vi)
     public const string Teacher = nameof(Teacher);
     public const string StaffOrFamily = nameof(StaffOrFamily);   // cán bộ, học sinh, phụ huynh: đọc dữ liệu cấu hình dùng chung (khung giờ tiết)
     public const string Student = nameof(Student);

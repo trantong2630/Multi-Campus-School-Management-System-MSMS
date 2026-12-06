@@ -327,7 +327,7 @@ public class StructureTests(ApiFactory f)
     [Fact]
     public async Task STR_30_Structure_statistics_by_role()
     {
-        await f.AssertGetByRoleAsync("/api/sch/stats/campuses", Admin, Principal);
+        await f.AssertGetByRoleAsync("/api/sch/stats/campuses", Admin, Principal, Vice);
         await f.AssertGetByRoleAsync("/api/sch/stats/classes", Admin, Principal);
         await f.AssertGetByRoleAsync("/api/sch/stats/catalog", Admin, Principal, Vice);
     }

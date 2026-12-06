@@ -176,11 +176,12 @@ export interface RolloverMoveResult {
 
 // ---- Thống kê cấu trúc trên màn Thiết lập (tính tại hôm nay, năm học hiện hành) ----
 
+/** Hiệu phó: phân hiệu ngoài phạm vi phụ trách có số liệu null. */
 export interface CampusStat {
   campusId: number;
-  classCount: number;
-  studentCount: number;
-  staffCount: number;
+  classCount: number | null;
+  studentCount: number | null;
+  staffCount: number | null;
   leaders: string[];
 }
 

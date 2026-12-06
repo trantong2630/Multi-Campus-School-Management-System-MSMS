@@ -11,6 +11,7 @@ const put = <T = void>(url: string, body?: object) => apiClient.put<T>(url, body
 export const schApi = {
   school: {
     get: () => get<SchoolProfile>('/school'),
+    principal: () => get<{ fullName: string | null }>('/school/principal'),
     update: (b: object) => put<SchoolProfile>('/school', b),
     uploadLogo: (file: File) => {
       const fd = new FormData();
