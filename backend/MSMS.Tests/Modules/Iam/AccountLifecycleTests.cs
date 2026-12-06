@@ -305,6 +305,65 @@ public class AccountLifecycleTests
         await Assert.ThrowsAsync<ApiException>(() => f.Accounts.BuildTempPasswordSheetAsync(new([])));
     }
 
+    // ---- BR-01: tối đa một Hiệu trưởng chưa khóa ----
+
+    [Theory]
+    [InlineData(AccountStatuses.Active)]
+    [InlineData(AccountStatuses.PendingPasswordChange)]
+    public async Task CreatePrincipal_IsRejected_WhileAnotherUnlockedPrincipalExists(string status)
+    {
+        using var f = new AccountTestFixture();
+        f.AddAccount(1, AccountTypes.Principal, status);
+        f.AddPerson(2);
+        var e = await Assert.ThrowsAsync<ApiException>(() => f.Accounts.CreateAsync(new(2, AccountTypes.Principal)));
+        Assert.Contains("Nguyễn An 1", e.Message);
+        Assert.Single(f.Db.Account);
+        await f.Accounts.CreateAsync(new(2, AccountTypes.VicePrincipal));   // loại khác vẫn tạo bình thường
+    }
+
+    [Fact]
+    public async Task BulkPrincipal_CreatesOnlyTheFirst_AndSkipsTheRestWithReason()
+    {
+        using var f = new AccountTestFixture();
+        f.AddPerson(1);
+        f.AddPerson(2);
+        var result = await f.Accounts.BulkCreateAsync(new([1, 2], AccountTypes.Principal));
+        Assert.Equal(1, Assert.Single(result.Created).PersonId);
+        var skipped = Assert.Single(result.Skipped);
+        Assert.Equal(2, skipped.PersonId);
+        Assert.Contains("Nguyễn An 1", skipped.Reason);
+    }
+
+    [Fact]
+    public async Task Handover_LockOldPrincipal_ThenNewOneIsAllowed_AndOldCannotBeUnlocked()
+    {
+        using var f = new AccountTestFixture();
+        f.AddAccount(900, AccountTypes.SchoolAdmin);
+        f.AddAccount(1, AccountTypes.Principal);
+        f.AddPerson(2);
+        await f.Accounts.LockAsync(1);
+        await f.Accounts.CreateAsync(new(2, AccountTypes.Principal));
+
+        var e = await Assert.ThrowsAsync<ApiException>(() => f.Accounts.UnlockAsync(1));
+        Assert.Contains("Nguyễn An 2", e.Message);
+        Assert.Equal(AccountStatuses.Locked, f.Db.Account.Single(a => a.AccountId == 1).Status);
+    }
+
+    [Fact]
+    public async Task ChangeTypeToPrincipal_IsRejected_WhileAnotherUnlockedPrincipalExists()
+    {
+        using var f = new AccountTestFixture();
+        f.AddAccount(900, AccountTypes.SchoolAdmin);
+        f.AddAccount(1, AccountTypes.Principal);
+        var vice = f.AddAccount(2, AccountTypes.VicePrincipal);
+        await Assert.ThrowsAsync<ApiException>(() => f.Accounts.ChangeTypeAsync(2, new(AccountTypes.Principal)));
+        Assert.Equal(AccountTypes.VicePrincipal, vice.AccountType);
+
+        await f.Accounts.ChangeTypeAsync(1, new(AccountTypes.VicePrincipal));   // hiệu trưởng cũ thôi giữ chức thì được đổi người khác lên
+        await f.Accounts.ChangeTypeAsync(2, new(AccountTypes.Principal));
+        Assert.Equal(AccountTypes.Principal, vice.AccountType);
+    }
+
     [Fact]
     public async Task BulkWithOneSelectedProfile_StillRecordsBulkOperation()
     {

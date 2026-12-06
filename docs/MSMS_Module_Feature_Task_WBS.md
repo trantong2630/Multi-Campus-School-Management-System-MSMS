@@ -65,11 +65,11 @@ Thu hẹp danh sách theo tên, mã hồ sơ, tên đăng nhập, loại tài kh
 
 **4.1.11 — Tạo tài khoản cho một hồ sơ / Create Single Account**  
 `BE + Web` · 1.5 MD · dep: 4.1.9  
-Chọn một hồ sơ chưa có tài khoản, chọn loại tài khoản phù hợp với loại hồ sơ; hệ thống sinh tên đăng nhập và mật khẩu tạm (BR-03, BR-04). School Admin đầu tiên không tạo qua màn này: khi ứng dụng khởi động mà chưa có tài khoản nào, hệ thống tạo một School Admin từ cấu hình `Seed:AdminUsername` và `Seed:AdminPassword` (mật khẩu từ 8 ký tự), ở trạng thái Chờ đổi mật khẩu; đã có tài khoản hoặc chưa đặt cấu hình thì bỏ qua.
+Chọn một hồ sơ chưa có tài khoản, chọn loại tài khoản phù hợp với loại hồ sơ; hệ thống sinh tên đăng nhập và mật khẩu tạm (BR-03, BR-04). Đã có một Principal chưa khóa thì không tạo thêm Principal (BR-01). School Admin đầu tiên không tạo qua màn này: khi ứng dụng khởi động mà chưa có tài khoản nào, hệ thống tạo một School Admin từ cấu hình `Seed:AdminUsername` và `Seed:AdminPassword` (mật khẩu từ 8 ký tự), ở trạng thái Chờ đổi mật khẩu; đã có tài khoản hoặc chưa đặt cấu hình thì bỏ qua.
 
 **4.1.12 — Tạo tài khoản hàng loạt từ danh bạ / Bulk Create Accounts from Directory**  
 `BE + Web` · 2 MD · dep: 4.1.11  
-Chọn nhiều dòng trên danh bạ rồi tạo một lượt, tối đa 200 hồ sơ mỗi lần. Danh bạ học sinh ra Pupil, danh bạ phụ huynh ra Parent, danh bạ cán bộ chọn một loại cho cả lô. Học sinh và phụ huynh lọc được theo lớp hiện tại (phụ huynh theo lớp của con), có lựa chọn Chưa xếp lớp, để tạo và phát tài khoản theo từng lớp; danh bạ hiện 50 dòng mỗi trang kèm cột lớp. Hồ sơ đã có tài khoản thì bỏ qua (BR-04).
+Chọn nhiều dòng trên danh bạ rồi tạo một lượt, tối đa 200 hồ sơ mỗi lần. Danh bạ học sinh ra Pupil, danh bạ phụ huynh ra Parent, danh bạ cán bộ chọn một loại cho cả lô. Học sinh và phụ huynh lọc được theo lớp hiện tại (phụ huynh theo lớp của con), có lựa chọn Chưa xếp lớp, để tạo và phát tài khoản theo từng lớp; danh bạ hiện 50 dòng mỗi trang kèm cột lớp. Hồ sơ đã có tài khoản thì bỏ qua (BR-04). Chọn loại Principal thì chỉ người đầu tiên của lô được tạo, và chỉ khi trường chưa có Principal chưa khóa; các hồ sơ còn lại bị bỏ qua kèm lý do (BR-01).
 
 **4.1.13 — Nhận danh sách mật khẩu tạm sau khi tạo / Receive Temporary Password List**  
 `BE + Web` · 1 MD · dep: 4.1.12  
@@ -85,11 +85,11 @@ Khóa tài khoản không bị chặn bởi lịch dạy. Cùng một transactio
 
 **4.1.16 — Mở khóa tài khoản / Unlock Account**  
 `BE + Web` · 0.5 MD · dep: 4.1.14  
-Mở lại tài khoản đang bị khóa. Tài khoản chưa từng đổi mật khẩu lần đầu quay về trạng thái Chờ đổi mật khẩu (BR-05).
+Mở lại tài khoản đang bị khóa. Tài khoản chưa từng đổi mật khẩu lần đầu quay về trạng thái Chờ đổi mật khẩu (BR-05). Không mở khóa được một Principal khi trường đã có Principal khác chưa khóa (BR-01).
 
 **4.1.17 — Đổi loại tài khoản / Change Account Type**  
 `BE + Web` · 1.5 MD · dep: 4.1.9, 4.1.15  
-Cấp sai loại thì đổi loại tài khoản bằng MỘT thao tác: ghi Audit, cấp lại mật khẩu tạm, đưa tài khoản về Chờ đổi mật khẩu và thu hồi mọi phiên. Trách nhiệm đang hiệu lực kết thúc vào ngày đổi, và nếu loại cũ là Teacher thì tiết tương lai chuyển Chờ xử lý, cùng cách với 4.1.15. Hồ sơ và mọi lịch sử nghiệp vụ giữ nguyên vì chúng gắn với hồ sơ, không gắn với tài khoản (BR-01, BR-05, BR-28).
+Cấp sai loại thì đổi loại tài khoản bằng MỘT thao tác: ghi Audit, cấp lại mật khẩu tạm, đưa tài khoản về Chờ đổi mật khẩu và thu hồi mọi phiên. Trách nhiệm đang hiệu lực kết thúc vào ngày đổi, và nếu loại cũ là Teacher thì tiết tương lai chuyển Chờ xử lý, cùng cách với 4.1.15. Hồ sơ và mọi lịch sử nghiệp vụ giữ nguyên vì chúng gắn với hồ sơ, không gắn với tài khoản (BR-01, BR-05, BR-28). Không đổi sang Principal khi trường đã có Principal khác chưa khóa (BR-01).
 
 **4.1.18 — Kiểm thử vòng đời tài khoản / Account Lifecycle Tests**  
 `QA` · 1.5 MD · dep: 4.1.12, 4.1.15, 4.1.17  
