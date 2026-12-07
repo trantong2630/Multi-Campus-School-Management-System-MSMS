@@ -63,7 +63,8 @@ export function StudentImportModal({ open, onClose, yearId, campusId }: Props) {
     >
       <p className="import-modal__hint">
         Tải file mẫu, điền rồi tải lên. Mỗi dòng là một học sinh mới kèm phụ huynh đại diện; mỗi file một phân hiệu và một năm học.
-        Cột Tên lớp có giá trị thì xếp lớp luôn từ ngày bắt đầu năm học (lớp phải tạo trước). Học sinh đã có (trùng số định danh) bị bỏ qua
+        Cột Tên lớp có giá trị thì xếp lớp luôn từ ngày bắt đầu năm học (lớp phải tạo trước); để trống thì điền cột Khối, học sinh chờ Hiệu phó xếp lớp ở phân hiệu của file.
+        Cột Điểm khảo sát (0–100) không bắt buộc. Học sinh đã có (trùng số định danh) bị bỏ qua
         cả dòng; import chỉ tạo hồ sơ, không tạo tài khoản.
       </p>
       <div className="import-modal__actions">

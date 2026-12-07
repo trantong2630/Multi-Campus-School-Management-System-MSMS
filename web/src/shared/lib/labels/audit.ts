@@ -1,8 +1,8 @@
 // Nhật ký (AuditLog, BR-28). Bản ghi mới lưu nhóm, hành động và tên trường nội dung bằng tiếng Việt nên hiện nguyên văn.
 // Các bảng dưới đây chỉ để đọc bản ghi cũ còn lưu bằng mã tiếng Anh.
 
-/** Năm nhóm sự kiện hiện có, dùng cho ô lọc theo nhóm. */
-export const auditCategories = ['Tài khoản', 'Phát hành thời khóa biểu', 'Điều chỉnh lịch', 'Trách nhiệm', 'Điểm danh'];
+/** Các nhóm sự kiện hiện có, dùng cho ô lọc theo nhóm. */
+export const auditCategories = ['Tài khoản', 'Phát hành thời khóa biểu', 'Điều chỉnh lịch', 'Trách nhiệm', 'Điểm danh', 'Điểm & đánh giá'];
 
 export const auditCategoryLabel: Record<string, string> = {
   Account: 'Tài khoản',
@@ -33,7 +33,8 @@ export const auditTargetKindLabel: Record<string, string> = {
   Account: 'Tài khoản',
   TimetableVersion: 'Phiên bản thời khóa biểu',
   TeachingSession: 'Tiết học',
-  TeacherAbsence: 'Khai báo vắng',
+  TeacherAbsence: 'Đơn nghỉ giáo viên',
+  Class: 'Lớp',
 };
 
 export const auditFieldLabel: Record<string, string> = {

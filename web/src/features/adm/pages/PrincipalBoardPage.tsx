@@ -60,7 +60,7 @@ export function PrincipalBoardPage() {
         <RateTile hue="peach" label="Vắng không phép" k={d.unexcused} higherIsBetter={false} empty="chưa có điểm danh" />
         <CountTile hue="lilac" label="Tiết bị ảnh hưởng" k={d.affected} unit=" tiết" onClick={go('/scd/absences')}
           alert={al.uncoveredSessions ? { text: `${al.uncoveredSessions} tiết chưa có người dạy`, onClick: go('/scd/absences') } : null} />
-        <RateTile hue="aqua" label="Nộp bài rèn luyện" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
+        <RateTile hue="aqua" label="Nộp bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
       </div>
 
       <Section title="Chuyên cần" />

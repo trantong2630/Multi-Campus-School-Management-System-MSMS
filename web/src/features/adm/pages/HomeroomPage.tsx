@@ -46,7 +46,7 @@ export function HomeroomPage() {
           alert={d.streakStudents ? { text: `${d.streakStudents} học sinh vắng liền`, onClick: go('/sch/homeroom-students') } : null} />
         <Tile hue="lilac" label="Đơn nghỉ chờ duyệt" value={<Count value={d.pendingLeave} />} unit=" đơn" onClick={leave}
           foot={d.pendingLeave ? 'bấm để duyệt' : 'không có đơn đang chờ'} />
-        <RateTile hue="aqua" label="Nộp bài rèn luyện" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
+        <RateTile hue="aqua" label="Nộp bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
       </div>
 
       <Section title="Chuyên cần" />

@@ -1,5 +1,5 @@
 import { apiClient } from '@/app/apiClient';
-import type { AcademicYear, Campus, CampusStat, CatalogStats, ClassStats, Department, Holiday, HolidayImpact, HolidayRangeResult, PeriodSlot, Roster, RolloverCreateResult, RolloverMoveResult, RolloverRow, RolloverStudent, SchoolClass, SchoolProfile, StudentCandidate, Subject } from './types';
+import type { AcademicYear, Campus, CampusStat, CatalogStats, ClassStats, Department, Holiday, HolidayImpact, HolidayRangeResult, PeriodSlot, Roster, RolloverCreateResult, RolloverMoveResult, RolloverRow, PlacementClass, RolloverStudent, SchoolClass, SchoolProfile, StudentCandidate, Subject } from './types';
 
 /** Đường dẫn ảnh logo; tham số v đổi theo lần cập nhật để trình duyệt không giữ logo cũ. */
 export const schoolLogoUrl = (version: number | null) => `/api/school/logo?v=${version ?? 0}`;
@@ -44,6 +44,7 @@ export const schApi = {
     update: (id: number, b: object) => put(`/sch/academic-years/${id}`, b),
     setCurrent: (id: number) => put(`/sch/academic-years/${id}/current`),
     remove: (id: number) => apiClient.delete(`/sch/academic-years/${id}`),
+    setGradeWindow: (id: number, semesterId: number, b: { from: string | null; until: string | null }) => put<AcademicYear>(`/sch/academic-years/${id}/semesters/${semesterId}/grade-window`, b),
     configureSemesters: (id: number, b: object) => put<AcademicYear>(`/sch/academic-years/${id}/semesters`, b),
   },
   holidays: {
@@ -77,15 +78,17 @@ export const schApi = {
   rollover: {
     overview: (params: { fromYearId: number; toYearId: number; campusId?: number }) => get<RolloverRow[]>('/sch/rollover', params),
     createClasses: (b: object) => post<RolloverCreateResult>('/sch/rollover/classes', b),
-    move: (b: object) => post<RolloverMoveResult>('/sch/rollover/move', b),
+    move: (pairs: { sourceClassId: number; targetClassId: number | null }[]) => post<RolloverMoveResult>('/sch/rollover/move', { pairs }),
     students: (fromClassId: number, toYearId: number) => get<RolloverStudent[]>('/sch/rollover/students', { fromClassId, toYearId }),
-    moveStudents: (b: { fromClassId: number; toClassId: number; studentIds: number[] }) => post<RolloverMoveResult>('/sch/rollover/move-students', b),
-    graduate: (classId: number, studentIds: number[]) => post<number>(`/sch/classes/${classId}/graduate`, { studentIds }),
-    undo: (enrollmentIds: number[]) => post<number>('/sch/rollover/undo', { enrollmentIds }),
+    undo: (sourceClassId: number, toYearId: number) => post<number>('/sch/rollover/undo', { sourceClassId, toYearId }),
   },
   enrollments: {
     roster: (classId: number, date: string) => get<Roster>(`/sch/classes/${classId}/roster`, { date }),
-    candidates: (yearId: number, search: string, limit?: number) => get<StudentCandidate[]>('/sch/enrollments/candidates', { yearId, search, limit }),
+    candidates: (yearId: number, search: string, limit?: number, gradeLevel?: number, campusId?: number) =>
+      get<StudentCandidate[]>('/sch/enrollments/candidates', { yearId, search, limit, gradeLevel, campusId }),
+    /** Đề xuất chia tự động học sinh chờ xếp lớp vào các lớp chọn (chưa lưu). */
+    autoPlan: (b: { yearId: number; campusId: number; gradeLevel: number; classIds: number[] }) => post<PlacementClass[]>('/sch/enrollments/auto-plan', b),
+    applyPlan: (b: { items: { studentId: number; classId: number }[]; startDate: string }) => post<number>('/sch/enrollments/apply-plan', b),
     enrollMany: (classId: number, b: object) => post(`/sch/classes/${classId}/enrollments/bulk`, b),
     transferMany: (b: object) => post('/sch/enrollments/transfer-bulk', b),
     closeMany: (b: object) => post('/sch/enrollments/close-bulk', b),

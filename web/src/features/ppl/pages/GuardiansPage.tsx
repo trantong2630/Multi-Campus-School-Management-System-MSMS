@@ -33,7 +33,7 @@ const dash = <span className="muted">—</span>;
 /** PPL-03: danh bạ phụ huynh (4.3.22–4.3.25). Số điện thoại là khóa nhận diện. Chỉ School Admin tạo và sửa. */
 export function GuardiansPage() {
   const { user } = useAuth();
-  const canWrite = user?.accountType === 'SchoolAdmin';
+  const canWrite = ['OfficeStaff', 'Principal', 'VicePrincipal'].includes(user?.accountType ?? '');
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');

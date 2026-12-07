@@ -5,16 +5,16 @@ import { formatDate, formatTime, sessionOfDayLabel, weekdayOfDate } from '@/shar
 import type { AbsenceSession } from '../types';
 
 /**
- * SCD-03: các tiết của một khai báo vắng theo tình trạng hiện tại — còn chờ (kèm đề xuất của tổ trưởng), có người dạy, đã hủy hoặc bỏ lỡ.
- * Dùng cho mọi khai báo, kể cả đã duyệt hay đã qua, nên dòng khai báo luôn mở ra xem được. Tải khi dòng được mở.
+ * SCD-03: các tiết của một đơn nghỉ theo tình trạng hiện tại — còn chờ, có người dạy, đã hủy hoặc bỏ lỡ.
+ * Dùng cho mọi đơn, kể cả đã duyệt hay đã qua, nên dòng đơn luôn mở ra xem được. Tải khi dòng được mở.
  */
-export function AbsenceSessionList({ queryKey, load, showCampus, noProposalHint }: {
+export function AbsenceSessionList({ queryKey, load, showCampus, waitingHint }: {
   queryKey: readonly unknown[];
   load: () => Promise<AbsenceSession[]>;
   /** Tổ trưởng xem mọi phân hiệu nên cần cột Phân hiệu; hiệu phó chỉ xem phân hiệu mình. */
   showCampus?: boolean;
-  /** Chữ hiện cho tiết còn chờ mà chưa có đề xuất. */
-  noProposalHint?: string;
+  /** Chữ hiện cho tiết còn chờ xử lý, ví dụ ai là người xử lý. */
+  waitingHint?: string;
 }) {
   const sessions = useQuery({ queryKey, queryFn: load });
   return (
@@ -35,22 +35,20 @@ export function AbsenceSessionList({ queryKey, load, showCampus, noProposalHint 
         { title: 'Lớp', dataIndex: 'className', width: 90 },
         { title: 'Môn', dataIndex: 'subjectName', width: 140 },
         ...(showCampus ? [{ title: 'Phân hiệu', dataIndex: 'campusName', width: 150 }] : []),
-        { title: 'Tình trạng', key: 'state', render: (_: unknown, s: AbsenceSession) => <SessionState s={s} noProposalHint={noProposalHint} /> },
+        { title: 'Tình trạng', key: 'state', render: (_: unknown, s: AbsenceSession) => <SessionState s={s} waitingHint={waitingHint} /> },
       ]}
     />
   );
 }
 
-function SessionState({ s, noProposalHint }: { s: AbsenceSession; noProposalHint?: string }) {
+function SessionState({ s, waitingHint }: { s: AbsenceSession; waitingHint?: string }) {
   if (s.status === 'Cancelled') return <Tag color="red">Đã hủy</Tag>;
   if (s.status === 'Scheduled') return <Tag color="green">Giáo viên dạy: {s.teacherName}</Tag>;
   if (s.ended) return <Tag color="orange">Bỏ lỡ, không ai xử lý</Tag>;
-  const proposal = s.proposedAction === 'Cancel' ? 'đề xuất hủy tiết'
-    : s.proposedAction === 'Substitute' ? `đề xuất dạy thay: ${s.proposedTeacherName}` : null;
   return (
     <>
       <Tag color="gold">Chờ xử lý</Tag>
-      {proposal ?? <span className="muted">{noProposalHint ?? 'Chưa có đề xuất'}</span>}
+      {waitingHint && <span className="muted">{waitingHint}</span>}
     </>
   );
 }

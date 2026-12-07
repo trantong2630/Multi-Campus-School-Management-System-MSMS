@@ -68,7 +68,7 @@ export function CampusBoardPage() {
           alert={d.alerts.streakStudents ? { text: `${d.alerts.streakStudents} học sinh vắng liền`, onClick: go('/att') } : null} />
         <Tile hue="sun" label="Tiết chưa điểm danh" value={<Count value={d.alerts.unmarkedSessions} />} unit=" tiết" onClick={go('/att')}
           foot="tiết đã qua trong 4 tuần" />
-        <RateTile hue="aqua" label="Nộp bài rèn luyện" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
+        <RateTile hue="aqua" label="Nộp bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn" />
       </div>
 
       <Section title="Chuyên cần" />

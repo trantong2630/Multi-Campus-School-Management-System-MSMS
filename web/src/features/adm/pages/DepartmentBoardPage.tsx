@@ -37,7 +37,7 @@ export function DepartmentBoardPage() {
         <CountTile hue="lilac" label="Tiết bị ảnh hưởng" k={d.affected} unit=" tiết"
           alert={d.absentToday.length ? { text: `Vắng hôm nay: ${d.absentToday.join(', ')}`, onClick: go('/scd/schedule') } : null} />
         <Tile hue="sun" label="Tiết chưa điểm danh" value={<Count value={d.unmarkedSessions} />} unit=" tiết" onClick={go('/att')} foot="tiết đã qua trong 4 tuần" />
-        <RateTile hue="aqua" label="Nộp bài rèn luyện" k={d.submission} higherIsBetter empty="chưa có bài hết hạn"
+        <RateTile hue="aqua" label="Nộp bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn"
           alert={idle ? { text: `${idle} thầy cô chưa giao bài trong 4 tuần` } : null} />
         <Tile hue="peach" label="Bài đang mở" value={<Count value={d.assignments.open} />} unit=" bài"
           foot={d.assignments.dueSoon ? `${d.assignments.dueSoon} bài hết hạn trong 7 ngày` : undefined} />

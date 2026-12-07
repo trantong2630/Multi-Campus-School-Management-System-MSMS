@@ -70,10 +70,10 @@ export function WeekdayPanel({ values }: { values: (number | null)[] }) {
   return <Panel title="Chuyên cần theo thứ" meta="4 tuần"><WeekdayBars values={values} /></Panel>;
 }
 
-/** Bài rèn luyện: hai con số đáng theo dõi và tỷ lệ nộp theo nhóm (khối hoặc môn). */
+/** Bài tập về nhà: hai con số đáng theo dõi và tỷ lệ nộp theo nhóm (khối hoặc môn). */
 export function AssignmentPanel({ a, rows, groupLabel }: { a: AssignmentSummary; rows: { key: string; label: string; value: number | null }[]; groupLabel: string }) {
   return (
-    <Panel title="Bài rèn luyện" meta="4 tuần">
+    <Panel title="Bài tập về nhà" meta="4 tuần">
       <Figures items={[
         { key: 'open', label: 'bài đang mở', value: a.open },
         { key: 'low', label: 'bài nộp dưới 50%', value: a.lowCount, tone: 'low' },

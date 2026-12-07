@@ -19,6 +19,9 @@ export interface Staff {
   accountId: number | null;
   accountType: string | null;
   accountStatus: string | null;
+  /** Trình độ đào tạo cao nhất: College, Bachelor, Master hoặc Doctor. */
+  qualification: string | null;
+  specialization: string | null;
 }
 
 export interface Student {
@@ -38,6 +41,12 @@ export interface Student {
   className: string | null;
   guardianName: string | null;
   guardianPhone: string | null;
+  /** Học sinh chưa có lớp: khối và phân hiệu đang chờ Hiệu phó xếp lớp. */
+  pendingGradeLevel: number | null;
+  pendingCampusId: number | null;
+  pendingCampusName: string | null;
+  /** Điểm khảo sát đầu vào (0–100), tham khảo khi chia lớp. */
+  entranceScore: number | null;
 }
 
 /** Hồ sơ một học sinh, chỉ xem (PPL-02, 4.3.12). */
@@ -59,6 +68,9 @@ export interface StudentDetail {
   campusName: string | null;
   guardian: StudentGuardian | null;
   enrollments: StudentEnrollment[];
+  pendingGradeLevel: number | null;
+  pendingCampusName: string | null;
+  entranceScore: number | null;
 }
 
 export interface StudentGuardian {

@@ -32,7 +32,7 @@ export interface AffectedSession {
 export interface AttendanceMix { present: number; late: number; absentExcused: number; absentUnexcused: number; notMarked: number }
 /** Tiết bị ảnh hưởng của một tuần: số giáo viên vắng và số tiết theo kết quả. */
 export interface AbsenceWeek { weekStart: string; teachers: number; substituted: number; cancelled: number; pending: number }
-/** Tổng quan bài rèn luyện: mở trong 4 tuần, đang mở, hết hạn trong 7 ngày tới, đã hết hạn mà nộp dưới 50%. */
+/** Tổng quan bài tập về nhà: mở trong 4 tuần, đang mở, hết hạn trong 7 ngày tới, đã hết hạn mà nộp dưới 50%. */
 export interface AssignmentSummary { given: number; open: number; dueSoon: number; lowCount: number }
 export interface RateRow { id: number; name: string; rate: number | null }
 

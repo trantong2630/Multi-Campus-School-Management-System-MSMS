@@ -230,7 +230,7 @@ function AssignmentsCard({ report, statusFilter, onFilter }: {
   const items = statusFilter ? assignments.items.filter((i) => i.status === statusFilter) : assignments.items;
   return (
     <section className="report-card">
-      <h3 className="report-card__title">Bài tập rèn luyện <span className="report-card__sub">{assignments.assignedCount} bài đến hạn trong tuần</span></h3>
+      <h3 className="report-card__title">Bài tập về nhà <span className="report-card__sub">{assignments.assignedCount} bài đến hạn trong tuần</span></h3>
       {assignments.assignedCount === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có bài tập đến hạn trong tuần này" />
       ) : (

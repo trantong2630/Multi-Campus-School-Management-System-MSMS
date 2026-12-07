@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { admRoutes } from '@/features/adm/routes';
 import { attRoutes } from '@/features/att/routes';
+import { grdRoutes } from '@/features/grd/routes';
 import { iamRoutes } from '@/features/iam/routes';
 import { pplRoutes } from '@/features/ppl/routes';
 import { schRoutes } from '@/features/sch/routes';
@@ -23,7 +24,7 @@ export const router = createBrowserRouter([
       {
         path: '/',
         element: <AppLayout />,
-        children: [...admRoutes, ...iamRoutes, ...schRoutes, ...pplRoutes, ...scdRoutes, ...attRoutes, ...lrnRoutes, ...parRoutes, ...comRoutes],
+        children: [...admRoutes, ...iamRoutes, ...schRoutes, ...pplRoutes, ...scdRoutes, ...grdRoutes, ...attRoutes, ...lrnRoutes, ...parRoutes, ...comRoutes],
       },
     ],
   },

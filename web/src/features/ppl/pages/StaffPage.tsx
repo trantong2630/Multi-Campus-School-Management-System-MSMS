@@ -37,9 +37,15 @@ interface FormValues {
   primaryCampusId: number;
   departmentId?: number;
   teacherAbbr?: string;
+  qualification?: string;
+  specialization?: string;
 }
 
 const PAGE_SIZE = 20;
+const QUALIFICATIONS = [
+  { value: 'College', label: 'Cao đẳng' }, { value: 'Bachelor', label: 'Đại học' },
+  { value: 'Master', label: 'Thạc sĩ' }, { value: 'Doctor', label: 'Tiến sĩ' },
+];
 const GENDERS = [{ value: 'Male', label: 'Nam' }, { value: 'Female', label: 'Nữ' }, { value: 'Other', label: 'Khác' }];
 
 export function StaffPage() {
@@ -162,6 +168,10 @@ export function StaffPage() {
             { title: 'Số định danh', dataIndex: 'nationalId', width: 120, className: 'tabular', render: (v: string | null) => v ?? <span className="muted">—</span> },
             { title: 'Phân hiệu chính', dataIndex: 'primaryCampusName', width: 120, render: (v: string | null) => v ?? <span className="muted">—</span> },
             { title: 'Tổ chuyên môn', dataIndex: 'departmentName', width: 130, render: (v: string | null) => v ?? <span className="muted">—</span> },
+            {
+              title: 'Trình độ', key: 'qualification', width: 150,
+              render: (_: unknown, s: Staff) => s.qualification ? <>{QUALIFICATIONS.find((q) => q.value === s.qualification)?.label}{s.specialization && <span className="cell-sub">{s.specialization}</span>}</> : <span className="muted">—</span>,
+            },
             { title: 'Viết tắt GV', dataIndex: 'teacherAbbr', width: 96, render: (v: string | null) => v ? <code className="mono">{v}</code> : <span className="muted">Chưa có</span> },
             {
               title: 'Tài khoản', key: 'account', width: 150,
@@ -209,7 +219,8 @@ export function StaffPage() {
         initialValues={editing && editing !== 'new'
           ? { ...editing, nationalId: editing.nationalId ?? undefined, dateOfBirth: editing.dateOfBirth ? dayjs(editing.dateOfBirth) : undefined, gender: editing.gender ?? undefined,
             phoneNumber: editing.phoneNumber ?? undefined, email: editing.email ?? undefined, departmentId: editing.departmentId ?? undefined,
-            teacherAbbr: editing.teacherAbbr ?? undefined } as Partial<FormValues>
+            teacherAbbr: editing.teacherAbbr ?? undefined, qualification: editing.qualification ?? undefined,
+            specialization: editing.specialization ?? undefined } as Partial<FormValues>
           : undefined}
       >
         <div className="form-grid">
@@ -244,6 +255,8 @@ export function StaffPage() {
           >
             <Input maxLength={10} />
           </Form.Item>
+          <Form.Item label="Trình độ đào tạo" name="qualification"><Select allowClear options={QUALIFICATIONS} /></Form.Item>
+          <Form.Item label="Chuyên ngành" name="specialization" extra="Ví dụ: Sư phạm Toán."><Input maxLength={150} /></Form.Item>
         </div>
       </FormModal>
 

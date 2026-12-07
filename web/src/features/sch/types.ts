@@ -33,6 +33,10 @@ export interface Subject {
   name: string;
   abbreviation: string;
   isActive: boolean;
+  /** Score: môn tính điểm; Comment: môn nhận xét Đạt / Chưa đạt (TT22). */
+  assessmentType: 'Score' | 'Comment';
+  /** Số cột điểm thường xuyên mỗi học kỳ (2–4), chỉ có nghĩa với môn tính điểm. */
+  regularScoreCount: number;
 }
 
 export interface Semester {
@@ -41,6 +45,9 @@ export interface Semester {
   name: string;
   startDate: string;
   endDate: string;
+  /** Hạn nhập điểm của học kỳ; trống là mặc định theo ngày đầu và cuối học kỳ. */
+  gradeEntryFrom: string | null;
+  gradeEntryUntil: string | null;
 }
 
 export interface AcademicYear {
@@ -53,6 +60,8 @@ export interface AcademicYear {
   /** Ngày kết thúc muộn nhất của học kỳ 1 và 2, do backend tính (SemesterRules). */
   semester1LatestEnd: string;
   semester2LatestEnd: string;
+  /** Hiệu trưởng đã duyệt kết quả năm học: sổ điểm khóa hẳn. */
+  resultsApprovedAt: string | null;
 }
 
 export interface Holiday {
@@ -129,6 +138,19 @@ export interface StudentCandidate {
   fullName: string;
   dateOfBirth: string | null;
   gender: string | null;
+  /** Khối đang chờ xếp lớp và điểm khảo sát đầu vào (nếu có). */
+  pendingGradeLevel?: number | null;
+  entranceScore?: number | null;
+}
+
+/** Một lớp trong đề xuất chia tự động: sĩ số hiện có, số nam, nữ sau khi chia và các em được thêm vào. */
+export interface PlacementClass {
+  classId: number;
+  className: string;
+  existing: number;
+  male: number;
+  female: number;
+  added: { studentId: number; personCode: string; fullName: string; gender: string | null; entranceScore: number | null }[];
 }
 
 export interface RolloverTarget {
@@ -148,7 +170,15 @@ export interface RolloverRow {
   alreadyEnrolled: number;
   suggestedName: string;
   suggestedGrade: number | null;
+  /** Lớp năm mới nhận học sinh lên lớp (khối kế tiếp); khối 9 không có. */
   target: RolloverTarget | null;
+  /** Số học sinh theo kết quả năm học đã duyệt; undecided là em chưa có kết quả (chờ xét hè hoặc chưa duyệt). */
+  promoted: number;
+  retained: number;
+  graduated: number;
+  undecided: number;
+  /** Mọi học sinh của lớp đã được kết chuyển. */
+  done: boolean;
 }
 
 export interface RolloverCreateResult {
@@ -166,12 +196,17 @@ export interface RolloverStudent {
   graduated: boolean;
   dateOfBirth: string | null;
   gender: string | null;
+  /** Promoted / Retained / Graduated; trống là chưa có kết quả. */
+  outcome: 'Promoted' | 'Retained' | 'Graduated' | null;
+  /** Học sinh ở lại lớp đang chờ hiệu phó xếp vào lớp khối cũ. */
+  waiting: boolean;
 }
 
 export interface RolloverMoveResult {
-  moved: number;
-  skipped: number;
-  items: { sourceClassId: number; targetClassId: number; moved: number; skipped: number }[];
+  promoted: number;
+  retained: number;
+  graduated: number;
+  items: { sourceClassId: number; targetClassId: number | null; promoted: number; retained: number; graduated: number }[];
 }
 
 // ---- Thống kê cấu trúc trên màn Thiết lập (tính tại hôm nay, năm học hiện hành) ----

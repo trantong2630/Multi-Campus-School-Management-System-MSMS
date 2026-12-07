@@ -1,7 +1,7 @@
 import { apiClient } from '@/app/apiClient';
 import type {
-  Absence, AdjustResult, AdjustWeek, ApproveResult, CampusOption, DaySchedule, DeclareAbsenceBody, DraftOptions,
-  AbsenceSession, GridClass, MakeUpBody, MySession, PendingSession, ProposeBody, PublishPreview, PublishResult, ResolveBody, ResponsibilityList, TeacherAvailability, TeacherOption,
+  Absence, AbsenceState, AdjustResult, AdjustWeek, CampusOption, DaySchedule, DraftOptions,
+  AbsenceSession, GridClass, MakeUpBody, MySession, PendingSession, PublishPreview, PublishResult, ResolveBody, ResponsibilityList, SubmitLeaveBody, TeacherAvailability, TeacherOption,
   StudentClass, TimetableImportResult, TimetableVersion, VersionGrid, ViewSession,
 } from './types';
 
@@ -69,11 +69,9 @@ export const scdApi = {
     apiClient.post<AdjustResult>(`/scd/adjust/sessions/${sessionId}/cancel`).then((r) => r.data),
   addMakeUp: (body: MakeUpBody) => apiClient.post<AdjustResult>('/scd/adjust/makeup', body).then((r) => r.data),
 
-  // ---- SCD-03: giáo viên vắng ----
+  // ---- SCD-03: đơn nghỉ của giáo viên ----
+  /** Đơn nghỉ theo phân hiệu (Hiệu trưởng, Hiệu phó): các tiết ảnh hưởng tính ở phân hiệu đó. */
   absences: (campusId: number) => apiClient.get<Absence[]>('/scd/absences', { params: { campusId } }).then((r) => r.data),
-  approveAbsence: (id: number) => apiClient.post<ApproveResult>(`/scd/absences/${id}/approve`).then((r) => r.data),
-  returnAbsence: (id: number, reason: string) =>
-    apiClient.post<{ absenceId: number; status: string }>(`/scd/absences/${id}/return`, { reason }).then((r) => r.data),
   pending: (campusId: number, params: { from?: string; to?: string; classId?: number }) =>
     apiClient.get<PendingSession[]>('/scd/absences/pending', { params: { campusId, ...params } }).then((r) => r.data),
   absenceSessions: (id: number, campusId: number) =>
@@ -83,20 +81,25 @@ export const scdApi = {
   resolvePending: (sessionId: number, body: ResolveBody) =>
     apiClient.post<AdjustResult>(`/scd/absences/pending/${sessionId}/resolve`, body).then((r) => r.data),
 
-  // ---- SCD-03: tổ trưởng khai vắng cho giáo viên của tổ và đề xuất người dạy thay ----
-  departmentAbsences: () => apiClient.get<Absence[]>('/scd/absences/department').then((r) => r.data),
+  // Giáo viên: đơn của mình
+  myAbsences: () => apiClient.get<Absence[]>('/scd/absences/mine').then((r) => r.data),
+  submitLeave: (body: SubmitLeaveBody) => apiClient.post<AbsenceState>('/scd/absences/mine', body).then((r) => r.data),
+  withdrawLeave: (id: number) => apiClient.post<AbsenceState>(`/scd/absences/mine/${id}/withdraw`).then((r) => r.data),
+  requestSessions: (id: number) => apiClient.get<AbsenceSession[]>(`/scd/absences/requests/${id}/sessions`).then((r) => r.data),
+
+  // Hiệu trưởng: duyệt đơn
+  leaveRequests: () => apiClient.get<Absence[]>('/scd/absences/requests').then((r) => r.data),
+  approveLeave: (id: number) => apiClient.post<AbsenceState>(`/scd/absences/requests/${id}/approve`).then((r) => r.data),
+  rejectLeave: (id: number, reason: string) => apiClient.post<AbsenceState>(`/scd/absences/requests/${id}/reject`, { reason }).then((r) => r.data),
+
+  // Tổ trưởng: xếp người dạy thay hoặc hủy từng tiết của đơn đã duyệt
   departmentTeachers: () => apiClient.get<TeacherOption[]>('/scd/absences/department/teachers').then((r) => r.data),
-  declareDepartmentAbsence: (body: DeclareAbsenceBody) =>
-    apiClient.post<{ absenceId: number; pendingCount: number }>('/scd/absences/department', body).then((r) => r.data),
-  submitDepartmentAbsence: (id: number) =>
-    apiClient.post<{ absenceId: number; status: string }>(`/scd/absences/department/${id}/submit`).then((r) => r.data),
-  deleteDepartmentAbsence: (id: number) =>
-    apiClient.delete<{ restoredCount: number }>(`/scd/absences/department/${id}`).then((r) => r.data),
+  departmentAbsences: () => apiClient.get<Absence[]>('/scd/absences/department').then((r) => r.data),
   departmentAbsenceSessions: (id: number) =>
     apiClient.get<AbsenceSession[]>(`/scd/absences/department/${id}/sessions`).then((r) => r.data),
   departmentPending: () => apiClient.get<PendingSession[]>('/scd/absences/department/pending').then((r) => r.data),
   departmentSuggestions: (sessionId: number) =>
     apiClient.get<TeacherAvailability[]>(`/scd/absences/department/pending/${sessionId}/suggestions`).then((r) => r.data),
-  proposeSession: (sessionId: number, body: ProposeBody) =>
-    apiClient.post<AdjustResult>(`/scd/absences/department/pending/${sessionId}/propose`, body).then((r) => r.data),
+  resolveDepartmentPending: (sessionId: number, body: ResolveBody) =>
+    apiClient.post<AdjustResult>(`/scd/absences/department/pending/${sessionId}/resolve`, body).then((r) => r.data),
 };

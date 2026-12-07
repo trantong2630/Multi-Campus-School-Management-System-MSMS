@@ -15,7 +15,7 @@ export function rateTone(rate: number | null | undefined): RateTone {
 
 /** Ngưỡng cảnh báo chuyên cần (mục 5.1): dưới 90% là lớp cần chú ý. */
 export const ATTENDANCE_ALERT = 90;
-/** Ngưỡng cảnh báo nộp bài rèn luyện: dưới 50%. */
+/** Ngưỡng cảnh báo nộp bài tập về nhà: dưới 50%. */
 export const SUBMISSION_ALERT = 50;
 
 /** Nhãn tuần theo năm học: "Tuần 12"; chưa có năm học thì dùng ngày thứ Hai. */

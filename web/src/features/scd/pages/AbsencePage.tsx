@@ -1,9 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, DatePicker, Select, Switch, Tabs, Tag, Tooltip } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { BadgeCheck, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { Key } from 'react';
+import { BadgeCheck, ClipboardPen, X } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '@/app/AuthProvider';
 import { schApi } from '@/features/sch/api';
 import { DataTable } from '@/shared/components/DataTable';
@@ -13,51 +12,154 @@ import { PageHeader } from '@/shared/components/PageHeader';
 import { message } from '@/shared/lib/antdStatic';
 import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, formatTime, sessionOfDayLabel, toDateString, weekdayOfDate } from '@/shared/lib/format';
+import { filterByLabel } from '@/shared/lib/search';
 import { scdApi } from '../api';
-import { ReturnAbsenceModal } from '../components/AbsenceModals';
+import { RejectLeaveModal, ResolveModal } from '../components/AbsenceModals';
+import type { ResolveTarget } from '../components/AbsenceModals';
 import { AbsenceSessionList } from '../components/AbsenceSessionList';
+import { LeaveStatusTag } from '../components/LeaveStatusTag';
 import { absenceScopeLabel } from '../labels';
 import type { Absence, PendingSession } from '../types';
 import { useScdCampus } from '../useScdCampus';
-import { filterByLabel } from '@/shared/lib/search';
 
 /**
- * SCD-03: giáo viên vắng. Tổ trưởng khai báo, quyết định từng tiết rồi gửi duyệt; hiệu phó thấy khai báo đã gửi, bấm một khai báo để xem các tiết kèm quyết định của tổ trưởng, rồi Duyệt hoặc Trả lại kèm lý do (BR-16). Xử lý riêng một tiết thì dùng lưới Lịch dạy ở chế độ Điều chỉnh, không có nút riêng ở đây.
- * Hiệu trưởng xem được cả hai danh sách (toàn trường) nhưng không duyệt hay xử lý tiết: đó là việc của Hiệu phó.
+ * SCD-03: đơn nghỉ của giáo viên. Hiệu trưởng duyệt hoặc từ chối đơn; đơn đã duyệt thì tổ trưởng xếp người dạy thay cho từng tiết.
+ * Hiệu phó xem các đơn ảnh hưởng phân hiệu mình và chỉ xử lý tiết của môn chưa có tổ trưởng (BR-16).
  */
 export function AbsencePage() {
   const qc = useQueryClient();
-  const canManage = useAuth().user?.accountType === 'VicePrincipal';
+  const accountType = useAuth().user?.accountType;
+  const isPrincipal = accountType === 'Principal';
   const { campuses, effective: effectiveCampus, select: campusSelect, head: campusHead } = useScdCampus();
-  const [tab, setTab] = useState('absences');
-
-  // Không làm mới gợi ý giáo viên: ô chọn trong hộp "Xử lý tiết" vẫn đang mở, gọi lại cho tiết vừa xử lý xong sẽ bị báo lỗi vì tiết không còn Chờ xử lý.
+  const [tab, setTab] = useState(isPrincipal ? 'requests' : 'absences');
   const refresh = () => qc.invalidateQueries({ queryKey: ['scd'], predicate: (q) => q.queryKey[1] !== 'teacherAvailability' });
 
   return (
     <>
       <PageHeader title="Giáo viên vắng" />
       {campusHead}
-      {campuses.isSuccess && campuses.data.length === 0 && canManage && (
+      {campuses.isSuccess && campuses.data.length === 0 && !isPrincipal && (
         <InlineAlert type="warning" title="Chưa có phân hiệu nào để thao tác" description="Hiệu phó cần được gán phụ trách phân hiệu ở Hồ sơ → Trách nhiệm." />
       )}
-      {effectiveCampus !== undefined && (
-        <Tabs
-          activeKey={tab} onChange={setTab}
-          items={[
-            { key: 'absences', label: 'Khai báo vắng', children: <AbsenceTab campusId={effectiveCampus} lead={campusSelect} canManage={canManage} onChanged={refresh} /> },
-            { key: 'pending', label: 'Tiết chờ xử lý', children: <PendingTab campusId={effectiveCampus} lead={campusSelect} canManage={canManage} /> },
+      <Tabs
+        activeKey={tab} onChange={setTab}
+        items={[
+          ...(isPrincipal ? [{ key: 'requests', label: 'Chờ duyệt', children: <RequestsTab onChanged={refresh} /> }] : []),
+          ...(effectiveCampus !== undefined ? [
+            { key: 'absences', label: 'Đơn nghỉ', children: <AbsenceTab campusId={effectiveCampus} lead={campusSelect} /> },
+            { key: 'pending', label: 'Tiết chờ xử lý', children: <PendingTab campusId={effectiveCampus} lead={campusSelect} canResolve={accountType === 'VicePrincipal'} onChanged={refresh} /> },
+          ] : []),
+        ]}
+      />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Chờ duyệt (Hiệu trưởng)
+function RequestsTab({ onChanged }: { onChanged: () => void }) {
+  const requests = useQuery({ queryKey: ['scd', 'leaveRequests'], queryFn: scdApi.leaveRequests });
+  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
+  const [rejecting, setRejecting] = useState<{ absenceId: number; title: string } | null>(null);
+  const waiting = (requests.data ?? []).filter((a) => a.status === 'Requested');
+
+  const approve = (a: Absence) => confirmAction({
+    title: `Duyệt đơn nghỉ của ${a.teacherName}?`,
+    content: 'Các tiết bị ảnh hưởng chuyển sang Chờ xử lý để tổ trưởng xếp người dạy thay (không có tổ trưởng thì hiệu phó xử lý). Giáo viên được thông báo.',
+    okText: 'Duyệt',
+    onOk: async () => {
+      try {
+        const res = await scdApi.approveLeave(a.absenceId);
+        onChanged();
+        message.success(`Đã duyệt đơn: ${res.pendingCount} tiết chuyển sang Chờ xử lý.`);
+      } catch (e) {
+        showError(e, 'Không duyệt được đơn');
+      }
+    },
+  });
+
+  return (
+    <>
+      <Card className="table-card">
+        <DataTable<Absence>
+          rowKey="absenceId" loading={requests.isLoading} dataSource={waiting} emptyText="Không có đơn nghỉ nào đang chờ duyệt."
+          columns={[
+            { title: 'Giáo viên', key: 't', width: 220, render: (_: unknown, a: Absence) => <>{a.teacherName} {a.teacherAbbr && <code className="mono">{a.teacherAbbr}</code>}<span className="cell-sub">{a.departmentName ?? ''}</span></> },
+            {
+              title: 'Khoảng ngày', key: 'range', width: 190, className: 'tabular',
+              render: (_: unknown, a: Absence) => a.fromDate === a.toDate ? formatDate(a.fromDate) : `${formatDate(a.fromDate)} – ${formatDate(a.toDate)}`,
+            },
+            { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => absenceScopeLabel(a.slotIds, slots.data) },
+            { title: 'Lý do', dataIndex: 'reason', render: (v: string | null) => v ?? <span className="muted">—</span> },
+            {
+              title: 'Thao tác', key: 'actions', width: 110, align: 'center' as const,
+              render: (_: unknown, a: Absence) => (
+                <div className="row-actions">
+                  <Tooltip title="Duyệt"><Button type="text" className="icon-btn" aria-label="Duyệt đơn" icon={<BadgeCheck size={16} />} disabled={!a.canDecide} onClick={() => approve(a)} /></Tooltip>
+                  <Tooltip title="Từ chối kèm lý do"><Button type="text" className="icon-btn" aria-label="Từ chối đơn" icon={<X size={16} />} disabled={!a.canDecide} onClick={() => setRejecting({ absenceId: a.absenceId, title: a.teacherName })} /></Tooltip>
+                </div>
+              ),
+            },
           ]}
         />
-      )}
+      </Card>
+      <RejectLeaveModal target={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); onChanged(); }} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Đơn nghỉ theo phân hiệu
+function AbsenceTab({ campusId, lead }: { campusId: number; lead: React.ReactNode }) {
+  const absences = useQuery({ queryKey: ['scd', 'absences', campusId], queryFn: () => scdApi.absences(campusId) });
+  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
+  const [showPast, setShowPast] = useState(false);
+
+  const all = (absences.data ?? []).filter((a) => a.status === 'Approved');
+  const visible = all.filter((a) => showPast || !a.isPast);
+  const hiddenPast = all.length - all.filter((a) => !a.isPast).length;
+
+  return (
+    <>
+      <FilterBar>
+        {lead}
+        <label className="filter-switch">
+          <Switch size="small" checked={showPast} onChange={setShowPast} />
+          <span>Hiện cả đơn đã qua{hiddenPast > 0 && !showPast ? ` (${hiddenPast})` : ''}</span>
+        </label>
+      </FilterBar>
+      <Card className="table-card">
+        <DataTable<Absence>
+          rowKey="absenceId" loading={absences.isLoading} dataSource={visible}
+          emptyText="Chưa có đơn nghỉ nào được duyệt ảnh hưởng phân hiệu này."
+          expandable={{
+            expandRowByClick: true,
+            expandedRowRender: (a) => (
+              <AbsenceSessionList queryKey={['scd', 'absenceSessions', a.absenceId, campusId]} load={() => scdApi.absenceSessions(a.absenceId, campusId)} waitingHint="Tổ trưởng hoặc hiệu phó xử lý" />
+            ),
+          }}
+          columns={[
+            { title: 'Giáo viên', key: 't', width: 200, render: (_: unknown, a: Absence) => <>{a.teacherName} {a.teacherAbbr && <code className="mono">{a.teacherAbbr}</code>}</> },
+            {
+              title: 'Khoảng ngày', key: 'range', width: 190, className: 'tabular',
+              render: (_: unknown, a: Absence) => a.fromDate === a.toDate ? formatDate(a.fromDate) : `${formatDate(a.fromDate)} – ${formatDate(a.toDate)}`,
+            },
+            { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => absenceScopeLabel(a.slotIds, slots.data) },
+            { title: 'Lý do', dataIndex: 'reason', render: (v: string | null) => v ?? <span className="muted">—</span> },
+            { title: 'Trạng thái', key: 'state', width: 200, align: 'center', render: (_: unknown, a: Absence) => <LeaveStatusTag a={a} /> },
+            { title: 'Còn chờ', dataIndex: 'pendingCount', width: 90, align: 'right', className: 'tabular' },
+            { title: 'Bỏ lỡ', dataIndex: 'missedCount', width: 80, align: 'right', className: 'tabular', render: (v: number) => v > 0 ? <span style={{ color: 'var(--c-amber)' }}>{v}</span> : v },
+            { title: 'Đã xử lý', dataIndex: 'handledCount', width: 90, align: 'right', className: 'tabular' },
+          ]}
+        />
+      </Card>
     </>
   );
 }
 
 // ---------------------------------------------------------------- Tiết chờ xử lý
-function PendingTab({ campusId, lead, canManage }: { campusId: number; lead: React.ReactNode; canManage: boolean }) {
+function PendingTab({ campusId, lead, canResolve, onChanged }: { campusId: number; lead: React.ReactNode; canResolve: boolean; onChanged: () => void }) {
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [classId, setClassId] = useState<number | undefined>();
+  const [resolving, setResolving] = useState<ResolveTarget | null>(null);
   const from = range ? toDateString(range[0]) : undefined;
   const to = range ? toDateString(range[1]) : undefined;
 
@@ -72,8 +174,8 @@ function PendingTab({ campusId, lead, canManage }: { campusId: number; lead: Rea
 
   return (
     <>
-      {canManage && (
-        <InlineAlert type="info" title="Muốn xử lý riêng một tiết" description="Mở Lịch dạy, bấm Điều chỉnh, chọn lớp và tuần rồi bấm vào tiết đang Chờ xử lý: chọn giáo viên dạy thay hoặc hủy tiết. Tiết tổ trưởng đang quyết định (chưa gửi duyệt) thì chờ tổ trưởng gửi rồi mới xử lý được." />
+      {canResolve && (
+        <InlineAlert type="info" title="Hiệu phó chỉ xử lý tiết của môn chưa có tổ trưởng" description="Tiết của môn có tổ trưởng do tổ trưởng xếp người dạy thay." />
       )}
       <FilterBar>
         {lead}
@@ -102,131 +204,20 @@ function PendingTab({ campusId, lead, canManage }: { campusId: number; lead: Rea
             { title: 'Môn', dataIndex: 'subjectName', width: 160 },
             {
               title: 'Nguyên nhân', key: 'cause',
-              render: (_: unknown, s: PendingSession) => s.absentTeacherName ? `${s.absentTeacherName} vắng` : (s.note ?? '—'),
+              render: (_: unknown, s: PendingSession) => s.absentTeacherName ? `${s.absentTeacherName} nghỉ` : (s.note ?? '—'),
             },
-            {
-              title: 'Tình trạng', key: 'state', width: 130, align: 'center',
-              render: () => <Tag color="gold">Chờ xử lý</Tag>,
-            },
-          ]}
-        />
-      </Card>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Khai báo vắng
-/** Khai báo tổ trưởng còn đang soạn hoặc bị trả lại: hiệu phó chưa phải làm gì nên không hiện trong danh sách, chỉ hiện khi tổ trưởng gửi duyệt. */
-const inProgress = (a: Absence) => !a.isPast && a.pendingCount > 0 && a.status !== 'Submitted';
-
-function StateTag({ a }: { a: Absence }) {
-  if (a.isPast) return <Tag>Đã qua</Tag>;
-  if (a.pendingCount === 0) return <Tag color="green">Đã xử lý</Tag>;
-  if (a.status === 'Submitted') return <Tag color="blue">Chờ duyệt</Tag>;
-  if (a.status === 'Returned') return <Tag color="red">Đã trả lại tổ trưởng</Tag>;
-  return <Tag color="gold">Tổ trưởng đang quyết định</Tag>;
-}
-
-function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number; lead: React.ReactNode; canManage: boolean; onChanged: () => void }) {
-  const absences = useQuery({ queryKey: ['scd', 'absences', campusId], queryFn: () => scdApi.absences(campusId) });
-  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
-  const [showPast, setShowPast] = useState(false);
-  const [returning, setReturning] = useState<{ absenceId: number; title: string } | null>(null);
-  const [expanded, setExpanded] = useState<Key[]>([]);
-  const openNeedingApproval = useRef(true);   // mở sẵn các khai báo chờ duyệt: lần đầu có dữ liệu
-
-  const all = absences.data ?? [];
-  const visible = all.filter((a) => (showPast || !a.isPast) && !inProgress(a));
-  const hiddenPast = all.filter((a) => a.isPast).length;
-
-  useEffect(() => {
-    if (!openNeedingApproval.current || !absences.data) return;
-    openNeedingApproval.current = false;
-    setExpanded(absences.data.filter((a) => a.canApprove).map((a) => a.absenceId));
-  }, [absences.data]);
-
-  // Duyệt: áp mọi đề xuất của tổ trưởng cho tiết ở phân hiệu này cùng lúc, tất cả hoặc không. Chỉ duyệt được khi tổ trưởng đã gửi khai báo.
-  const approve = (a: Absence) => confirmAction({
-    title: `Duyệt khai báo vắng của ${a.teacherName}?`,
-    content: 'Các tiết ở phân hiệu này có đề xuất được áp theo quyết định của tổ trưởng (giáo viên dạy thay hoặc hủy tiết). Giáo viên dạy thay và học sinh của lớp được thông báo, giáo viên dạy thay còn nhận email nếu hồ sơ có email. Tiết chưa có đề xuất (môn của tổ khác) bạn xử lý riêng trên lưới Điều chỉnh.',
-    okText: 'Duyệt',
-    onOk: async () => {
-      try {
-        const res = await scdApi.approveAbsence(a.absenceId);
-        onChanged();
-        const extra = [
-          res.leftPendingCount > 0 ? `${res.leftPendingCount} tiết chưa có đề xuất bạn xử lý riêng trên lưới Điều chỉnh` : '',
-          res.otherCampusPendingCount > 0 ? `${res.otherCampusPendingCount} tiết ở phân hiệu khác chờ hiệu phó đó duyệt` : '',
-        ].filter(Boolean).join('; ');
-        message.success(`Đã duyệt: ${res.substitutedCount} tiết có người dạy thay, ${res.cancelledCount} tiết hủy${extra ? `. ${extra}` : ''}.`);
-      } catch (e) {
-        showError(e, 'Không duyệt được khai báo');
-      }
-    },
-  });
-
-  return (
-    <>
-      <FilterBar>
-        {lead}
-        <label className="filter-switch">
-          <Switch size="small" checked={showPast} onChange={setShowPast} />
-          <span>Hiện cả khai báo đã qua{hiddenPast > 0 && !showPast ? ` (${hiddenPast})` : ''}</span>
-        </label>
-      </FilterBar>
-      <Card className="table-card">
-        <DataTable<Absence>
-          rowKey="absenceId" loading={absences.isLoading} dataSource={visible}
-          emptyText={hiddenPast > 0 && !showPast
-            ? 'Chưa có khai báo nào chờ bạn duyệt. Bật "Hiện cả khai báo đã qua" để tra cứu.'
-            : 'Chưa có khai báo nào chờ bạn duyệt.'}
-          expandable={{
-            expandedRowKeys: expanded,
-            onExpandedRowsChange: (keys) => setExpanded([...keys]),
-            expandRowByClick: true,
-            // Mọi khai báo đều mở ra xem được các tiết, kể cả đã duyệt hay đã qua.
-            expandedRowRender: (a) => (
-              <AbsenceSessionList
-                queryKey={['scd', 'absenceSessions', a.absenceId, campusId]} load={() => scdApi.absenceSessions(a.absenceId, campusId)}
-                noProposalHint="Chưa có đề xuất — bạn xử lý riêng trên lưới Điều chỉnh"
-              />
-            ),
-          }}
-          columns={[
-            { title: 'Giáo viên', key: 't', width: 200, render: (_: unknown, a: Absence) => <>{a.teacherName} {a.teacherAbbr && <code className="mono">{a.teacherAbbr}</code>}</> },
-            {
-              title: 'Khoảng ngày', key: 'range', width: 190, className: 'tabular',
-              render: (_: unknown, a: Absence) => a.fromDate === a.toDate ? formatDate(a.fromDate) : `${formatDate(a.fromDate)} – ${formatDate(a.toDate)}`,
-            },
-            { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => absenceScopeLabel(a.slotIds, slots.data) },
-            { title: 'Lý do', dataIndex: 'reason', render: (v: string | null) => v ?? <span className="muted">—</span> },
-            { title: 'Người khai', dataIndex: 'declaredByName', width: 150, render: (v: string | null) => v ?? '—' },
-            {
-              title: 'Trạng thái', key: 'state', width: 190, align: 'center',
-              render: (_: unknown, a: Absence) => <StateTag a={a} />,
-            },
-            {
-              title: 'Tổ trưởng đã quyết định', key: 'decided', width: 160, align: 'right', className: 'tabular',
-              render: (_: unknown, a: Absence) => a.decidableCount > 0 ? `${a.decidedCount}/${a.decidableCount} tiết` : '—',
-            },
-            { title: 'Còn chờ xử lý', dataIndex: 'pendingCount', width: 120, align: 'right', className: 'tabular' },
-            { title: 'Bỏ lỡ', dataIndex: 'missedCount', width: 90, align: 'right', className: 'tabular', render: (v: number) => v > 0 ? <span style={{ color: 'var(--c-amber)' }}>{v}</span> : v },
-            { title: 'Đã xử lý', dataIndex: 'handledCount', width: 100, align: 'right', className: 'tabular' },
-            ...(canManage ? [{
-              title: 'Thao tác', key: 'actions', width: 110, align: 'center' as const, fixed: 'right' as const,
-              // Khai báo đã qua không còn thao tác nào: để trống thay vì một nút tắt. Bấm nút không làm mở rộng hay thu gọn dòng.
-              render: (_: unknown, a: Absence) => a.isPast || a.pendingCount === 0 ? null : (
-                <div className="row-actions" onClick={(e) => e.stopPropagation()}>
-                  <Tooltip title={a.canApprove ? 'Duyệt khai báo' : a.status === 'Submitted' ? 'Không có đề xuất ở phân hiệu này: xử lý riêng các tiết trên lưới Điều chỉnh' : 'Chờ tổ trưởng gửi duyệt'}>
+            { title: 'Tình trạng', key: 'state', width: 120, align: 'center', render: () => <Tag color="gold">Chờ xử lý</Tag> },
+            ...(canResolve ? [{
+              title: 'Thao tác', key: 'actions', width: 90, align: 'center' as const,
+              render: (_: unknown, s: PendingSession) => (
+                <div className="row-actions">
+                  <Tooltip title="Xử lý tiết">
                     <Button
-                      type="text" className="icon-btn" disabled={!a.canApprove} aria-label="Duyệt khai báo"
-                      icon={<BadgeCheck size={16} />} onClick={() => approve(a)}
-                    />
-                  </Tooltip>
-                  <Tooltip title={a.canReturn ? 'Trả lại tổ trưởng kèm lý do' : 'Chỉ trả lại được khai báo tổ trưởng đã gửi'}>
-                    <Button
-                      type="text" className="icon-btn" disabled={!a.canReturn} aria-label="Trả lại tổ trưởng"
-                      icon={<Undo2 size={16} />} onClick={() => setReturning({ absenceId: a.absenceId, title: a.teacherName })}
+                      type="text" className="icon-btn" aria-label="Xử lý tiết" icon={<ClipboardPen size={16} />}
+                      onClick={() => setResolving({
+                        sessionId: s.sessionId, title: `${s.subjectName} — lớp ${s.className}`,
+                        summary: `${weekdayOfDate(s.date)}, ${formatDate(s.date)} · ${sessionOfDayLabel(s.sessionOfDay)} tiết ${s.periodNo}${s.absentTeacherName ? ` · ${s.absentTeacherName} nghỉ` : ''}`,
+                      })}
                     />
                   </Tooltip>
                 </div>
@@ -235,7 +226,7 @@ function AbsenceTab({ campusId, lead, canManage, onChanged }: { campusId: number
           ]}
         />
       </Card>
-      <ReturnAbsenceModal target={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); onChanged(); }} />
+      <ResolveModal target={resolving} onClose={() => setResolving(null)} onDone={() => { setResolving(null); onChanged(); }} />
     </>
   );
 }
