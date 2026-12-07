@@ -57,7 +57,7 @@ Seeder cho demo: `DemoSeeder` dựng sẵn trường THCS Lạc Sơn để demo 
 | Bỏ | Lý do |
 | --- | --- |
 | Hangfire / Quartz | Job nền duy nhất (tự nộp bản nháp quá hạn, BR-21) chỉ là một vòng lặp định kỳ nên dùng `BackgroundService` có sẵn của ASP.NET Core; các trạng thái khác vẫn suy lúc đọc |
-| ASP.NET Core Identity | Đã có bảng Account riêng, 6 loại tài khoản cố định |
+| ASP.NET Core Identity | Đã có bảng Account riêng, 7 loại tài khoản cố định |
 | Redis | Chưa có nhu cầu cache thật |
 | Thư viện i18n | Chỉ một ngôn ngữ |
 
@@ -267,8 +267,9 @@ Chốt chữ nào hiện trên màn hình. Mọi màn hình, mọi file xuất E
 | SCH | Cơ cấu nhà trường |
 | PPL | Hồ sơ |
 | SCD | Thời khóa biểu · Lịch dạy |
+| GRD | Điểm & đánh giá |
 | ATT | Điểm danh |
-| LRN | Bài tập rèn luyện |
+| LRN | Bài tập về nhà |
 | PAR | Phụ huynh |
 | COM | Thông báo · Bảng tin |
 | ADM | Bảng điều khiển · Quản trị (Tài khoản · Nhật ký) |
@@ -374,9 +375,10 @@ Sidebar web có menu con, **tối đa 2 cấp**. Tên mục con hiển thị ti�
 | Danh sách học sinh | — |
 | Cơ cấu nhà trường | Thông tin trường · Phân hiệu · Tổ chuyên môn & Môn học · Năm học & Học kỳ · Ngày nghỉ · Khung giờ tiết · Lớp · Xếp lớp · Kết chuyển năm học |
 | Hồ sơ | Cán bộ · Học sinh · Phụ huynh · Trách nhiệm |
-| Thời khóa biểu | Thời khóa biểu · Phụ trách chuyên môn · Lịch dạy · Giáo viên vắng |
+| Thời khóa biểu | Thời khóa biểu · Phụ trách chuyên môn · Lịch dạy · Lịch học · Đơn nghỉ của tôi · Giáo viên vắng · Giáo viên vắng của tổ |
+| Điểm & đánh giá | Sổ điểm · Nhập điểm cuối kỳ · Tổng kết lớp · Kết quả năm học |
 | Điểm danh | — |
-| Bài tập rèn luyện | Kho câu hỏi · Giao bài tập · Bài tập đã giao · Bài tập được giao · Danh sách bài tập · Kết quả của con |
+| Bài tập về nhà | Kho câu hỏi · Giao bài tập · Bài tập đã giao · Bài tập được giao · Danh sách bài tập · Kết quả của con |
 | Phụ huynh | Đơn xin nghỉ · Hộp thư |
 | Bảng tin | Đăng tin · Bảng tin |
 | Báo cáo tuần | — |
@@ -403,19 +405,28 @@ Sidebar web có menu con, **tối đa 2 cấp**. Tên mục con hiển thị ti�
 | Bảng điều khiển › Thống kê hệ thống | SA |
 | Danh sách học sinh | GV (chỉ chủ nhiệm) |
 | Cơ cấu nhà trường › Phân hiệu | SA (sửa), HT (chỉ xem) |
-| Cơ cấu nhà trường › Thông tin trường · Tổ chuyên môn & Môn học · Năm học & Học kỳ · Lớp · Xếp lớp | SA (sửa), HT, HP (chỉ xem; HP chỉ có số liệu phân hiệu, lớp và Xếp lớp của phân hiệu mình phụ trách) |
-| Cơ cấu nhà trường › Ngày nghỉ · Khung giờ tiết · Kết chuyển năm học | SA |
-| Hồ sơ › Cán bộ · Học sinh · Phụ huynh | SA, HT, HP |
+| Cơ cấu nhà trường › Thông tin trường · Tổ chuyên môn & Môn học · Lớp | SA (sửa), HT, HP (chỉ xem; HP chỉ có số liệu phân hiệu và lớp của phân hiệu mình phụ trách) |
+| Cơ cấu nhà trường › Năm học & Học kỳ | SA (sửa), NVHC (chỉ đặt hạn nhập điểm), HT, HP (chỉ xem) |
+| Cơ cấu nhà trường › Xếp lớp | HP (xếp lớp, chia tự động cho phân hiệu mình), HT, NVHC (chỉ xem) |
+| Cơ cấu nhà trường › Kết chuyển năm học | NVHC |
+| Cơ cấu nhà trường › Ngày nghỉ · Khung giờ tiết | SA |
+| Hồ sơ › Cán bộ | SA (sửa), HT, HP (chỉ xem) |
+| Hồ sơ › Học sinh · Phụ huynh | NVHC, HT, HP (sửa) |
 | Hồ sơ › Trách nhiệm | HT |
 | Thời khóa biểu › Thời khóa biểu · Phụ trách chuyên môn | HT (chỉ xem), HP |
-| Thời khóa biểu › Giáo viên vắng | HT (chỉ xem), HP |
+| Thời khóa biểu › Đơn nghỉ của tôi | GV |
+| Thời khóa biểu › Giáo viên vắng | HT (duyệt đơn), HP (xử lý tiết khi tổ không có tổ trưởng) |
+| Thời khóa biểu › Giáo viên vắng của tổ | GV (chỉ tổ trưởng) |
+| Điểm & đánh giá › Sổ điểm | HT, HP, NVHC, GV |
+| Điểm & đánh giá › Nhập điểm cuối kỳ | NVHC |
+| Điểm & đánh giá › Tổng kết lớp · Kết quả năm học | HT, HP, NVHC, GV (chỉ chủ nhiệm) |
 | Thời khóa biểu › Lịch dạy | HT, HP, GV |
 | Điểm danh | SA, HT, HP, GV, HS, PH |
-| Bài tập rèn luyện › Kho câu hỏi · Giao bài tập · Bài tập đã giao | GV |
-| Bài tập rèn luyện › Bài tập được giao · Danh sách bài tập | HS |
-| Bài tập rèn luyện › Kết quả của con | PH |
+| Bài tập về nhà › Kho câu hỏi · Soạn đề · Bài tập đã giao | GV |
+| Bài tập về nhà › Bài tập được giao · Danh sách bài tập | HS |
+| Bài tập về nhà › Kết quả của con | PH |
 | Phụ huynh › Đơn xin nghỉ | GV (chỉ chủ nhiệm), PH |
 | Phụ huynh › Hộp thư | GV, PH |
 | Quản trị › Tài khoản · Nhật ký | SA |
 
-Ký hiệu như Business Spec §5. Kết quả với các màn đã có: **SA** Trang chủ · Bảng điều khiển (Thống kê hệ thống) · Cơ cấu nhà trường (đủ 8 mục) · Hồ sơ (Cán bộ) · Tài khoản · Nhật ký — **HT** Trang chủ · Bảng điều khiển (Tình hình toàn trường) · Cơ cấu nhà trường (5 mục chỉ xem) · Hồ sơ (Cán bộ, Trách nhiệm) · Lịch dạy — **HP** Trang chủ · Bảng điều khiển (Tình hình phân hiệu) · Cơ cấu nhà trường (4 mục chỉ xem, không có Phân hiệu) · Cán bộ · Thời khóa biểu (Thời khóa biểu, Lịch dạy) — **GV** Trang chủ · Lịch dạy (chủ nhiệm thêm Danh sách học sinh; chủ nhiệm hoặc tổ trưởng thêm Bảng điều khiển) — **HS, PH** Trang chủ.
+Ký hiệu như Business Spec §5; **NVHC** là nhân viên hành chính (Office Staff). Kết quả với các màn đã có: **SA** Trang chủ · Bảng điều khiển (Thống kê hệ thống) · Cơ cấu nhà trường (đủ 8 mục) · Hồ sơ (Cán bộ) · Tài khoản · Nhật ký — **HT** Trang chủ · Bảng điều khiển (Tình hình toàn trường) · Cơ cấu nhà trường (5 mục chỉ xem) · Hồ sơ (Cán bộ, Trách nhiệm) · Lịch dạy — **HP** Trang chủ · Bảng điều khiển (Tình hình phân hiệu) · Cơ cấu nhà trường (4 mục chỉ xem, không có Phân hiệu) · Cán bộ · Thời khóa biểu (Thời khóa biểu, Lịch dạy) — **GV** Trang chủ · Lịch dạy (chủ nhiệm thêm Danh sách học sinh; chủ nhiệm hoặc tổ trưởng thêm Bảng điều khiển) — **HS, PH** Trang chủ.
