@@ -15,7 +15,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
     {
         await w.EnsureAsync();
         f.Clock.Reset();
-        var admin = await f.LoginAsync(w.SchoolAdmin.Username);
+        var admin = await f.LoginAsync(w.ViceA.Username);   // xếp lớp do hiệu phó phân hiệu làm
         var s = await w.NewScenarioAsync();
         var d = w.NextMonday();
         var (s1, enr) = await w.NewStudentAsync(s.ClassAId, "HS chuyển điểm danh " + U());
@@ -49,7 +49,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
     {
         await w.EnsureAsync();
         f.Clock.Reset();
-        var admin = await f.LoginAsync(w.SchoolAdmin.Username);
+        var admin = await f.LoginAsync(w.ViceA.Username);   // xếp lớp do hiệu phó phân hiệu làm
         var clsA = await w.NewClassAsync(w.CampusAId, "H1" + U(), 6);
         var clsB = await w.NewClassAsync(w.CampusAId, "H2" + U(), 6);
         var hrA = await w.NewStaffAsync("GVCN A " + U(), "Teacher", w.CampusAId, null);

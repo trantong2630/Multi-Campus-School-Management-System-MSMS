@@ -1,4 +1,4 @@
-using System.Text.Encodings.Web;
+﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
 using MSMS.Api.Common.Auth;
@@ -17,8 +17,9 @@ public static class AuditCategories
     public const string ScheduleAdjust = "Điều chỉnh lịch";
     public const string Responsibility = "Trách nhiệm";
     public const string Attendance = "Điểm danh";
+    public const string Grades = "Điểm & đánh giá";
 
-    public static readonly string[] All = [Account, TimetablePublish, ScheduleAdjust, Responsibility, Attendance];
+    public static readonly string[] All = [Account, TimetablePublish, ScheduleAdjust, Responsibility, Attendance, Grades];
 }
 
 /// <summary>Hành động ghi trong nhật ký. Giá trị là chữ tiếng Việt, lưu thẳng vào bản ghi (tối đa 50 ký tự).</summary>
@@ -42,10 +43,8 @@ public static class AuditActions
     public const string DeleteTeacherAbsence = "Xóa khai báo giáo viên vắng";
     public const string ResolvePendingSubstitute = "Xử lý tiết chờ: dạy thay";
     public const string ResolvePendingCancel = "Xử lý tiết chờ: hủy tiết";
-    public const string ProposeSession = "Tổ trưởng đề xuất xử lý tiết chờ";
-    public const string ApproveAbsence = "Hiệu phó duyệt khai báo vắng";
-    public const string SubmitAbsence = "Tổ trưởng gửi khai báo vắng chờ duyệt";
-    public const string ReturnAbsence = "Hiệu phó trả lại khai báo vắng";
+    public const string ApproveTeacherLeave = "Hiệu trưởng duyệt đơn nghỉ giáo viên";
+    public const string RejectTeacherLeave = "Hiệu trưởng từ chối đơn nghỉ giáo viên";
 
     public const string AssignResponsibility = "Gán trách nhiệm";
     public const string ReplaceResponsibility = "Thay người đảm nhiệm";
@@ -53,6 +52,14 @@ public static class AuditActions
     public const string CancelResponsibility = "Hủy lịch hẹn trách nhiệm";
 
     public const string CorrectAttendance = "Nhập bù hoặc sửa điểm danh";
+
+    public const string UnlockGradebook = "Mở lại sổ điểm";
+    public const string ImportFinalScores = "Import điểm cuối kỳ";
+    public const string CloseClassReview = "Chốt tổng kết lớp";
+    public const string ReopenClassReview = "Mở lại tổng kết lớp";
+    public const string ApproveYearResults = "Duyệt kết quả năm học";
+    public const string CancelYearResults = "Hủy duyệt kết quả năm học";
+    public const string ApproveSummerResults = "Duyệt kết quả xét hè";
 }
 
 /// <summary>Nhãn tiếng Việt cho các mã dùng trong nội dung nhật ký, để bản ghi không chứa mã tiếng Anh.</summary>
@@ -63,6 +70,7 @@ public static class AuditLabels
         AccountTypes.SchoolAdmin => "Quản trị hệ thống",
         AccountTypes.Principal => "Hiệu trưởng",
         AccountTypes.VicePrincipal => "Hiệu phó",
+        AccountTypes.OfficeStaff => "Nhân viên hành chính",
         AccountTypes.Teacher => "Giáo viên",
         AccountTypes.Student => "Học sinh",
         AccountTypes.Parent => "Phụ huynh",

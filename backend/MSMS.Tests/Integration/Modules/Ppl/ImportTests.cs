@@ -15,6 +15,7 @@ public class ImportTests(ApiFactory f)
     private static string NewPhone() => "09" + (10_000_000 + Interlocked.Increment(ref idSeq) % 80_000_000).ToString("D8");
 
     private async Task<ApiClient> AdminAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.SchoolAdmin.Username); }
+    private async Task<ApiClient> OfficeAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.Office.Username); }   // hồ sơ học sinh, phụ huynh do nhân viên hành chính quản lý
 
     private static byte[] Fill(byte[] template, int firstRow, params object?[][] rows)
     {
@@ -72,7 +73,7 @@ public class ImportTests(ApiFactory f)
     [Fact]
     public async Task PPLP_18_Student_import_creates_students_with_guardians_and_class_placement()
     {
-        var admin = await AdminAsync();
+        var admin = await OfficeAsync();
         var (yearName, campusName) = await f.WithDbAsync(async db => (await db.AcademicYear.Where(y => y.AcademicYearId == w.YearId).Select(y => y.Name).SingleAsync(), await db.Campus.Where(c => c.CampusId == w.CampusAId).Select(c => c.Name).SingleAsync()));
         var cls = "IM" + U();
         var classId = await w.NewClassAsync(w.CampusAId, cls, 6);
@@ -113,7 +114,7 @@ public class ImportTests(ApiFactory f)
     [Fact]
     public async Task PPLP_22_Changing_the_representative_moves_the_parents_access_to_the_child()
     {
-        var admin = await AdminAsync();
+        var admin = await OfficeAsync();
         var cls = await w.NewClassAsync(w.CampusAId, "RP" + U(), 6);
         var (child, _) = await w.NewStudentAsync(cls, "HS đổi đại diện " + U());
         var g1 = await w.NewAccountAsync("PH cũ " + U(), "Parent", "Parent", "Active");
@@ -133,7 +134,7 @@ public class ImportTests(ApiFactory f)
     [Fact]
     public async Task PPLP_17_A_pupil_who_leaves_school_stops_receiving_new_assignments_and_keeps_the_results()
     {
-        var admin = await AdminAsync();
+        var admin = await OfficeAsync();
         var s = await w.NewScenarioAsync();
         var cls = await w.NewClassAsync(w.CampusAId, "LS" + U(), 6);
         var (stay, _) = await w.NewStudentAsync(cls, "HS ở lại " + U());

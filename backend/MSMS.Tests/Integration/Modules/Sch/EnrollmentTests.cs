@@ -7,7 +7,7 @@ namespace MSMS.Tests.Integration.Modules.Sch;
 public class EnrollmentTests(ApiFactory f)
 {
     private World w => f.World;
-    private async Task<ApiClient> AdminAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.SchoolAdmin.Username); }
+    private async Task<ApiClient> AdminAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.ViceA.Username); }   // xếp lớp do hiệu phó phân hiệu làm
     private DateOnly Today => f.Clock.Today;
 
     private async Task<int> StudentIdsInRoster(ApiClient c, int classId, DateOnly date, int studentId)
@@ -130,7 +130,7 @@ public class EnrollmentTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task ENR_10_And_12_Close_with_a_reason_and_graduate_only_the_final_grade()
+    public async Task ENR_10_And_25_Close_with_a_reason_and_graduate_only_the_final_grade()
     {
         var admin = await AdminAsync();
         var c6 = await w.NewClassAsync(w.CampusAId, "EN10a" + World.Uniq(), 6);
@@ -152,17 +152,8 @@ public class EnrollmentTests(ApiFactory f)
         Assert.Equal("Học sinh này đã rời lớp từ trước.", (await admin.PostAsync($"/api/sch/enrollments/{e6}/close", new { reason = "SchoolTransfer" })).Message);
         // ENR-25: tốt nghiệp ở lớp 9 được
         Assert.Equal(204, (await admin.PostAsync($"/api/sch/enrollments/{e9}/close", new { reason = "Graduated" })).Status);
-        // ENR-12: tốt nghiệp cả lớp
-        var r6 = await admin.PostAsync($"/api/sch/classes/{c6}/graduate", new { studentIds = new[] { s6b.PersonId } });
-        Assert.Equal(400, r6.Status);
-        Assert.StartsWith($"Lớp ", r6.Message);
-        Assert.Contains("chưa phải khối cuối cấp nên không cho tốt nghiệp được.", r6.Message);
-        var left = await admin.PostAsync($"/api/sch/classes/{c9}/graduate", new { studentIds = new[] { s9.PersonId } });   // đã rời lớp
-        Assert.Equal(400, left.Status);
-        Assert.StartsWith("Có học sinh không còn học ở lớp này.", left.Message);
-        var ok = await admin.PostAsync($"/api/sch/classes/{c9}/graduate", new { studentIds = new[] { s9b.PersonId } });
-        Assert.Equal(200, ok.Status);
-        Assert.Equal("Graduated", await f.WithDbAsync(db => db.StudentProfile.Where(p => p.StudentId == s9b.PersonId).Select(p => p.Status).SingleAsync()));
+        // Tốt nghiệp cả lớp không còn là thao tác riêng: kết chuyển cho em lớp 9 đủ điều kiện tốt nghiệp theo kết quả năm học.
+        Assert.NotEqual(0, s6b.PersonId); Assert.NotEqual(0, s9b.PersonId);
         Assert.Equal(e6b, e6b);
     }
 

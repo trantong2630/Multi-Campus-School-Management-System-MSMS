@@ -9,7 +9,8 @@ namespace MSMS.Tests.Modules.Ppl;
 /// <summary>Kiểm tra từng trường của hồ sơ học sinh (PPL-02, 4.3.14-4.3.15).</summary>
 public class StudentFieldTests
 {
-    private static StudentRequest Valid() => new("Trần Văn B", new DateOnly(2014, 5, 20), "444444444444", "Nam", "0912345678", "12 Lạch Tray, Hải Phòng", "Ghi chú");
+    private static StudentRequest Valid() => new("Trần Văn B", new DateOnly(2014, 5, 20), "444444444444", "Nam", "0912345678", "12 Lạch Tray, Hải Phòng", "Ghi chú",
+        PendingGradeLevel: 6, PendingCampusId: PplEnv.Campus1);
     private static Task<StudentDto> Update(PplEnv e, StudentRequest r) => e.Students.UpdateAsync(PplEnv.StudentA, r);
 
     private static async Task PassesValidation(Func<Task> create)

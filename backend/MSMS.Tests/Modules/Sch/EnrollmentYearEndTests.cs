@@ -21,7 +21,7 @@ public class EnrollmentYearEndTests
     {
         var db = NewDb();
         var clock = ClockAt(today);
-        var user = UserOf(AccountTypes.SchoolAdmin);
+        var user = UserOf(AccountTypes.OfficeStaff);
         AddCampus(db, Campus1, "Phân hiệu 1");
         AddYear(db, Year1, "2026-2027", Year1Start, Year1End, current: true);
         AddYear(db, Year2, "2027-2028", Year2Start, new DateOnly(2028, 5, 31));

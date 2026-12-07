@@ -76,9 +76,12 @@ public sealed class StructureStatsService(MsmsDbContext db, CurrentUser user, Sc
 
     public async Task<ClassStatsDto> ClassesAsync()
     {
-        if (user.AccountType != AccountTypes.SchoolAdmin) return new ClassStatsDto(null);
+        // Hiệu phó (người xếp lớp) thấy số học sinh chờ xếp lớp ở phân hiệu mình phụ trách.
+        if (user.AccountType != AccountTypes.VicePrincipal) return new ClassStatsDto(null);
+        var campuses = await scope.LedCampusIdsAsync();
         var today = clock.Today;
         var count = await db.StudentProfile.AsNoTracking()
+            .Where(s => s.PendingCampusId != null && campuses.Contains(s.PendingCampusId.Value))
             .CountAsync(s => s.Status == "Studying" && !s.Enrollment.AsQueryable().Any(EnrollmentRules.ActiveAsOf(today)));
         return new ClassStatsDto(count);
     }

@@ -22,7 +22,7 @@ internal sealed class PplEnv : IDisposable
     public static readonly DateOnly Today = new(2026, 10, 27);
     public static readonly DateOnly YearEnd = new(2027, 5, 31);   // ngày cuối của năm học Year1
     public const int Campus1 = 1, CampusInactive = 2, Year1 = 1, Class6A = 11, Class9A = 12, Dept1 = 1, DeptInactive = 2;
-    public const int Teacher = 10, ViceP = 11, LockedTeacher = 12, NoAccountStaff = 13, InactiveStaff = 14, PrincipalId = 15, OtherTeacher = 16;
+    public const int Teacher = 10, ViceP = 11, LockedTeacher = 12, NoAccountStaff = 13, InactiveStaff = 14, PrincipalId = 15, OtherTeacher = 16, Office = 17;
     public const int StudentA = 101, StudentGrade9 = 102, StudentNoClass = 103, StudentGraduated = 104, Parent1 = 201, Parent2 = 202, Admin = 900;
     public const string ExistingNid = "111111111111";
 
@@ -31,17 +31,26 @@ internal sealed class PplEnv : IDisposable
     public CurrentUser User { get; }
     public ScopeResolver Scope { get; }
 
+    /// <summary>
+    /// Người ghi hồ sơ học sinh, phụ huynh và xếp lớp: School Admin không còn làm việc này nên môi trường mặc định (School Admin) dùng
+    /// nhân viên hành chính; môi trường dựng cho vai trò khác thì dùng chính vai trò đó.
+    /// </summary>
+    public CurrentUser PupilUser { get; }
+    public ScopeResolver PupilScope { get; }
+
     public StaffService Staff => new(Db, Clock, User, Scope);
-    public GuardianService Guardians => new(Db, Clock, Scope);
+    public GuardianService Guardians => new(Db, Clock, PupilScope);
     public ResponsibilityService Resp => new(Db, User, Clock, Scope, new MSMS.Api.Common.Audit.AuditWriter(Db, User, Clock));
-    public EnrollmentService Enrollments => new(Db, Clock, User, Scope, new AuditWriter(Db, User, Clock), new SessionService(Db, Clock, Options.Create(new JwtOptions())));
+    public EnrollmentService Enrollments => new(Db, Clock, PupilUser, PupilScope, new AuditWriter(Db, PupilUser, Clock), new SessionService(Db, Clock, Options.Create(new JwtOptions())));
     public AttendanceService Attendance => new(Db, User, Scope, new AccountScopeResolver(Db, Clock), Clock, new MSMS.Api.Common.Audit.AuditWriter(Db, User, Clock));
-    public StudentService Students => new(Db, Clock, User, Scope, Enrollments);
+    public StudentService Students => new(Db, Clock, PupilUser, PupilScope, Enrollments);
 
     public PplEnv(string accountType = AccountTypes.SchoolAdmin, int personId = Admin)
     {
         User = SchTestSupport.UserOf(accountType, personId);
         Scope = new ScopeResolver(Db, User, Clock);
+        PupilUser = accountType == AccountTypes.SchoolAdmin ? SchTestSupport.UserOf(AccountTypes.OfficeStaff, Office) : User;
+        PupilScope = accountType == AccountTypes.SchoolAdmin ? new ScopeResolver(Db, PupilUser, Clock) : Scope;
 
         SchTestSupport.AddCampus(Db, Campus1, "Phân hiệu 1");
         SchTestSupport.AddCampus(Db, CampusInactive, "Phân hiệu cũ", active: false);

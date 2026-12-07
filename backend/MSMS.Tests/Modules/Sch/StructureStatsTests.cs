@@ -90,13 +90,22 @@ public class StructureStatsTests
     }
 
     [Fact]
-    public async Task StudentsWithoutClass_OnlyForSchoolAdmin()
+    public async Task StudentsWaitingForPlacement_OnlyForTheViceOfTheCampus()
     {
         using var f = new AccountTestFixture();
         f.AddPerson(100, "Student");
+        f.AddPerson(102, "Student");
         Enroll(f, 101, 1);
+        f.Db.StudentProfile.Find(100)!.PendingGradeLevel = 6;
+        f.Db.StudentProfile.Find(100)!.PendingCampusId = 1;
+        f.Db.StudentProfile.Find(102)!.PendingGradeLevel = 6;
+        f.Db.StudentProfile.Find(102)!.PendingCampusId = 2;   // chờ ở phân hiệu khác
+        f.AddPerson(1, campusId: 1);
+        f.Db.CampusLeadership.Add(new CampusLeadership { StaffId = 1, CampusId = 1, StartDate = f.Clock.Today.AddDays(-10) });
+        f.Db.SaveChanges();
 
-        Assert.Equal(1, (await Stats(f, AccountTypes.SchoolAdmin, 900).ClassesAsync()).StudentsWithoutClass);
+        Assert.Equal(1, (await Stats(f, AccountTypes.VicePrincipal, 1).ClassesAsync()).StudentsWithoutClass);
+        Assert.Null((await Stats(f, AccountTypes.SchoolAdmin, 900).ClassesAsync()).StudentsWithoutClass);
         Assert.Null((await Stats(f, AccountTypes.Principal, 2).ClassesAsync()).StudentsWithoutClass);
     }
 }

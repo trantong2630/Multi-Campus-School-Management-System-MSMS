@@ -16,12 +16,13 @@ public class InputAbuseTests(ApiFactory f)
     public async Task TC_SEC_032_SQL_injection_text_in_search_boxes_is_treated_as_plain_text()
     {
         var admin = await AdminAsync();
+        var vice = await f.LoginAsync(w.ViceA.Username);   // danh sách chờ xếp lớp chỉ hiệu phó phân hiệu xem
         var persons = await f.WithDbAsync(db => db.Person.CountAsync());
         var accounts = await f.WithDbAsync(db => db.Account.CountAsync());
         foreach (var payload in new[] { "' OR 'a'='a' --", "'; DROP TABLE Person;--", "\" OR \"\"=\"", "%' OR 'x'='x", "x; SELECT * FROM Account" })
             foreach (var url in new[] { "/api/iam/accounts?search=", "/api/ppl/students?search=", "/api/ppl/staff?search=", $"/api/sch/enrollments/candidates?yearId={w.YearId}&search=", "/api/ppl/guardians?search=" })
             {
-                var r = await admin.GetAsync(url + Uri.EscapeDataString(payload));
+                var r = await (url.Contains("candidates") ? vice : admin).GetAsync(url + Uri.EscapeDataString(payload));
                 Assert.True(r.Status == 200, $"{url}{payload}: {r.Status}");
                 Assert.DoesNotContain("SqlException", r.Raw);
                 var items = r.Body is JsonObject o && o["items"] is JsonArray a ? a.Count : r.Body is JsonArray b ? b.Count : 0;
@@ -159,18 +160,15 @@ public class InputAbuseTests(ApiFactory f)
         var s = await w.NewScenarioAsync();
         var day = w.NextMonday();
         var sess = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
-        var head = await f.LoginAsync(s.Head.Username); var vice = await f.LoginAsync(w.ViceA.Username);
-        var decl = await head.PostAsync("/api/scd/absences/department", new { teacherId = s.Absent.PersonId, fromDate = World.Iso(day), toDate = World.Iso(day), reason = "Ốm" });
+        var head = await f.LoginAsync(s.Head.Username); var principal = await f.LoginAsync(w.Principal.Username);
+        var decl = await (await f.LoginAsync(s.Absent.Username)).PostAsync("/api/scd/absences/mine", new { fromDate = World.Iso(day), toDate = World.Iso(day), reason = "Ốm" });
         var id = decl.Body!["absenceId"]!.GetValue<int>();
-        Assert.Equal(200, (await head.PostAsync($"/api/scd/absences/department/pending/{sess}/propose", new { action = "Substitute", teacherId = s.Sub.PersonId })).Status);
-        Assert.Equal(200, (await head.PostAsync($"/api/scd/absences/department/{id}/submit")).Status);
-        Assert.Equal(200, (await vice.PostAsync($"/api/scd/absences/{id}/return", new { reason = "Đổi người dạy thay" })).Status);
+        Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{id}/approve")).Status);
+        Assert.Equal(200, (await head.PostAsync($"/api/scd/absences/department/pending/{sess}/resolve", new { action = "Substitute", teacherId = s.Sub.PersonId })).Status);
         var rows = await f.WithDbAsync(db => db.AuditLog.Where(a => a.Category == "Điều chỉnh lịch" && a.TargetIds!.Contains(id.ToString())).Select(a => new { a.Action, a.ActorPersonId, a.CreatedAt, a.Detail }).ToListAsync());
-        var submit = rows.Single(a => a.Action == "Tổ trưởng gửi khai báo vắng chờ duyệt");
-        var ret = rows.Single(a => a.Action == "Hiệu phó trả lại khai báo vắng");
-        Assert.Equal(s.Head.PersonId, submit.ActorPersonId);
-        Assert.Equal(w.ViceA.PersonId, ret.ActorPersonId);
-        Assert.Contains("Đổi người dạy thay", ret.Detail);   // lý do trả lại được ghi
+        var approve = rows.Single(a => a.Action == "Hiệu trưởng duyệt đơn nghỉ giáo viên");
+        Assert.Equal(w.Principal.PersonId, approve.ActorPersonId);
+        Assert.True(await f.WithDbAsync(db => db.AuditLog.CountAsync(a => a.Action == "Xử lý tiết chờ: dạy thay" && a.ActorPersonId == s.Head.PersonId && a.TargetIds!.Contains(sess.ToString()))) >= 1);
         Assert.All(rows, a => Assert.True(a.CreatedAt > DateTime.MinValue));
     }
 }

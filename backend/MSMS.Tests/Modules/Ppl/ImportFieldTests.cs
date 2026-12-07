@@ -32,7 +32,7 @@ internal static class ImportRun
 
     public static async Task<ImportOutcome> Student(PplEnv e, Action<IXLWorksheet>? tamper = null, params string[][] rows)
     {
-        var svc = new StudentImportService(e.Db, e.Clock);
+        var svc = new StudentImportService(e.Db, e.Clock, e.PupilScope);
         using var wb = new XLWorkbook(new MemoryStream((await svc.BuildTemplateAsync(null, null)).FileContents));
         var ws = wb.Worksheet(1);
         ws.Cell(3, 2).Value = "2026-2027";
@@ -272,7 +272,7 @@ public class StudentImportFieldTests
     // Cột: 1 Họ tên | 2 Ngày sinh | 3 Giới tính | 4 Địa chỉ | 5 Tên lớp | 6 PH họ tên | 7 PH quan hệ | 8 PH SĐT | 9 PH email | 10 Số định danh
     private static string[] Row(params (int Col, string Value)[] change)
     {
-        var row = new[] { "Trần Văn B", "20/05/2014", "Nam", "12 Lạch Tray", "6A", "Trần Văn C", "Bố", "0900000099", "c@gmail.com", "444444444444" };
+        var row = new[] { "Trần Văn B", "20/05/2014", "Nam", "12 Lạch Tray", "6A", "Trần Văn C", "Bố", "0900000099", "c@gmail.com", "444444444444", "", "" };   // hai cột cuối: Khối, Điểm khảo sát
         foreach (var (col, value) in change) row[col - 1] = value;
         return row;
     }
@@ -288,7 +288,15 @@ public class StudentImportFieldTests
     public async Task Class_Blank_Passes()
     {
         using var e = new PplEnv();
-        Assert.True((await ImportRun.Student(e, null, Row((5, "")))).Passed);
+        Assert.True((await ImportRun.Student(e, null, Row((5, ""), (11, "6"), (12, "8.5")))).Passed);   // chưa có lớp thì phải có Khối để chờ xếp lớp
+    }
+
+    [Fact(DisplayName = "PPL | Import học sinh | Khối | chưa có lớp mà thiếu Khối thì bị từ chối")]
+    public async Task Class_Blank_NeedsGrade()
+    {
+        using var e = new PplEnv();
+        var r = await ImportRun.Student(e, null, Row((5, "")));
+        Assert.False(r.Passed);
     }
 
     [Theory(DisplayName = "PPL | Import học sinh | Từng cột | giá trị sai bị từ chối kèm đúng cột và nguyên nhân")]
@@ -468,7 +476,7 @@ public class StudentImportFieldTests
     public async Task NotAnXlsx_Rejected()
     {
         using var e = new PplEnv();
-        var ex = await Assert.ThrowsAsync<MSMS.Api.Common.Errors.ApiException>(() => new StudentImportService(e.Db, e.Clock).ImportAsync(new MemoryStream("không phải excel"u8.ToArray())));
+        var ex = await Assert.ThrowsAsync<MSMS.Api.Common.Errors.ApiException>(() => new StudentImportService(e.Db, e.Clock, e.PupilScope).ImportAsync(new MemoryStream("không phải excel"u8.ToArray())));
         Assert.Equal(400, ex.StatusCode);
     }
 
@@ -476,7 +484,7 @@ public class StudentImportFieldTests
     public async Task Template_Layout_AndPrefilledMeta()
     {
         using var e = new PplEnv();
-        using var wb = new XLWorkbook(new MemoryStream((await new StudentImportService(e.Db, e.Clock).BuildTemplateAsync(PplEnv.Year1, PplEnv.Campus1)).FileContents));
+        using var wb = new XLWorkbook(new MemoryStream((await new StudentImportService(e.Db, e.Clock, e.PupilScope).BuildTemplateAsync(PplEnv.Year1, PplEnv.Campus1)).FileContents));
         var ws = wb.Worksheet("03_Hoc_sinh");
         Assert.Equal("2026-2027", ws.Cell(3, 2).GetString());
         Assert.Equal("Phân hiệu 1", ws.Cell(4, 2).GetString());

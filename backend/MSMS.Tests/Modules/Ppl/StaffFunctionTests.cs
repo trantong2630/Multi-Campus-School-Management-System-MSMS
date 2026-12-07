@@ -45,14 +45,15 @@ public class StaffFunctionTests
         Assert.Equal((await List(e)).Total - 2, (await List(e, hasAbbr: false)).Total);
     }
 
-    [Fact(DisplayName = "PPL | Cán bộ | Danh bạ | tìm theo tên, mã hồ sơ và viết tắt chính xác")]
+    [Fact(DisplayName = "PPL | Cán bộ | Danh bạ | tìm theo tên, mã hồ sơ và một phần viết tắt")]
     public async Task List_Search()
     {
         using var e = new PplEnv();
         Assert.Equal(1, (await List(e, search: "Giáo viên A")).Total);
         Assert.Equal(1, (await List(e, search: "CB000010")).Total);
         Assert.Equal(1, (await List(e, search: "ABC")).Total);
-        Assert.Equal(0, (await List(e, search: "AB")).Total);   // viết tắt phải khớp đúng, không tìm gần đúng
+        Assert.Equal(1, (await List(e, search: "AB")).Total);   // viết tắt khớp một phần
+        Assert.Equal(0, (await List(e, search: "ACB")).Total);
         Assert.Equal(0, (await List(e, search: "không có")).Total);
     }
 

@@ -45,11 +45,29 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("ResultsApprovedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("ResultsApprovedByPersonId")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("SummerApprovedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("SummerApprovedByPersonId")
+                        .HasColumnType("int");
+
                     b.HasKey("AcademicYearId")
                         .HasName("PK__Academic__C54C7A0198EA872A");
+
+                    b.HasIndex("ResultsApprovedByPersonId");
+
+                    b.HasIndex("SummerApprovedByPersonId");
 
                     b.HasIndex(new[] { "Name" }, "UQ__Academic__737584F647FE2DE1")
                         .IsUnique();
@@ -555,6 +573,95 @@ namespace MSMS.Api.Migrations
                     b.ToTable("Class");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.ClassReview", b =>
+                {
+                    b.Property<int>("ClassReviewId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ClassReviewId"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ClosedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("ClosedByPersonId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Term")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("ClassReviewId");
+
+                    b.HasIndex("ClosedByPersonId");
+
+                    b.HasIndex(new[] { "ClassId", "Term" }, "UQ_ClassReview")
+                        .IsUnique();
+
+                    b.ToTable("ClassReview", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClassReview_Term", "[Term] IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.ConductResult", b =>
+                {
+                    b.Property<int>("ConductResultId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ConductResultId"));
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Level")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("PupilId");
+
+                    b.Property<byte>("Term")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("UpdatedByPersonId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ConductResultId");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("UpdatedByPersonId");
+
+                    b.HasIndex(new[] { "ClassId", "Term" }, "IX_ConductResult_Class");
+
+                    b.HasIndex(new[] { "StudentId", "AcademicYearId", "Term" }, "UQ_ConductResult")
+                        .IsUnique();
+
+                    b.ToTable("ConductResult", t =>
+                        {
+                            t.HasCheckConstraint("CK_ConductResult_Level", "[Level] IS NULL OR [Level] IN (N'Good', N'Fair', N'Pass', N'Fail')");
+
+                            t.HasCheckConstraint("CK_ConductResult_Term", "[Term] IN (1, 2, 3)");
+                        });
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.Conversation", b =>
                 {
                     b.Property<int>("ConversationId")
@@ -681,6 +788,51 @@ namespace MSMS.Api.Migrations
                     b.HasIndex(new[] { "StudentId", "StartDate" }, "IX_Enrollment_Pupil");
 
                     b.ToTable("Enrollment");
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.GradeUnlock", b =>
+                {
+                    b.Property<int>("GradeUnlockId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GradeUnlockId"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UnlockedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("UnlockedByPersonId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Until")
+                        .HasColumnType("date");
+
+                    b.HasKey("GradeUnlockId");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("UnlockedByPersonId");
+
+                    b.HasIndex(new[] { "ClassId", "SubjectId", "SemesterId" }, "UQ_GradeUnlock")
+                        .IsUnique();
+
+                    b.ToTable("GradeUnlock");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.Holiday", b =>
@@ -1355,6 +1507,55 @@ namespace MSMS.Api.Migrations
                     b.ToTable("QuestionOption");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.RetestScore", b =>
+                {
+                    b.Property<int>("RetestScoreId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RetestScoreId"));
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("Passed")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("PupilId");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("UpdatedByPersonId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Value")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
+                    b.HasKey("RetestScoreId");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("UpdatedByPersonId");
+
+                    b.HasIndex(new[] { "StudentId", "AcademicYearId", "SubjectId" }, "UQ_RetestScore")
+                        .IsUnique();
+
+                    b.ToTable("RetestScore", t =>
+                        {
+                            t.HasCheckConstraint("CK_RetestScore_Value", "([Value] IS NULL AND [Passed] IS NOT NULL) OR ([Passed] IS NULL AND [Value] BETWEEN 0 AND 10)");
+                        });
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.SchoolProfile", b =>
                 {
                     b.Property<int>("SchoolProfileId")
@@ -1400,6 +1601,67 @@ namespace MSMS.Api.Migrations
                     b.ToTable("SchoolProfile");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.Score", b =>
+                {
+                    b.Property<int>("ScoreId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ScoreId"));
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool?>("Passed")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Seq")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("PupilId");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int>("UpdatedByPersonId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Value")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
+                    b.HasKey("ScoreId");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("UpdatedByPersonId");
+
+                    b.HasIndex(new[] { "SubjectId", "SemesterId" }, "IX_Score_SubjectSemester");
+
+                    b.HasIndex(new[] { "StudentId", "SubjectId", "SemesterId", "Kind", "Seq" }, "UQ_Score")
+                        .IsUnique();
+
+                    b.ToTable("Score", t =>
+                        {
+                            t.HasCheckConstraint("CK_Score_Kind", "[Kind] IN (N'Regular', N'Midterm', N'Final')");
+
+                            t.HasCheckConstraint("CK_Score_Seq", "[Seq] BETWEEN 1 AND 4 AND ([Kind] = N'Regular' OR [Seq] = 1)");
+
+                            t.HasCheckConstraint("CK_Score_Value", "([Value] IS NULL AND [Passed] IS NOT NULL) OR ([Passed] IS NULL AND [Value] BETWEEN 0 AND 10)");
+                        });
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.Semester", b =>
                 {
                     b.Property<int>("SemesterId")
@@ -1412,6 +1674,12 @@ namespace MSMS.Api.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("GradeEntryFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("GradeEntryUntil")
                         .HasColumnType("date");
 
                     b.Property<string>("Name")
@@ -1431,7 +1699,10 @@ namespace MSMS.Api.Migrations
                     b.HasIndex(new[] { "AcademicYearId", "SemesterNo" }, "UQ_Semester")
                         .IsUnique();
 
-                    b.ToTable("Semester");
+                    b.ToTable("Semester", t =>
+                        {
+                            t.HasCheckConstraint("CK_Semester_GradeEntry", "[GradeEntryFrom] IS NULL OR [GradeEntryUntil] IS NULL OR [GradeEntryFrom] <= [GradeEntryUntil]");
+                        });
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.StaffProfile", b =>
@@ -1457,6 +1728,14 @@ namespace MSMS.Api.Migrations
                     b.Property<int>("PrimaryCampusId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Qualification")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Specialization")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("TeacherAbbr")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
@@ -1472,7 +1751,10 @@ namespace MSMS.Api.Migrations
                         .IsUnique()
                         .HasFilter("([TeacherAbbr] IS NOT NULL)");
 
-                    b.ToTable("StaffProfile");
+                    b.ToTable("StaffProfile", t =>
+                        {
+                            t.HasCheckConstraint("CK_StaffProfile_Qualification", "[Qualification] IS NULL OR [Qualification] IN (N'College', N'Bachelor', N'Master', N'Doctor')");
+                        });
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.StudentProfile", b =>
@@ -1484,12 +1766,22 @@ namespace MSMS.Api.Migrations
                     b.Property<DateOnly?>("AdmissionDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal?>("EntranceScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateOnly?>("LeftDate")
                         .HasColumnType("date");
 
                     b.Property<string>("Note")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("PendingCampusId")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("PendingGradeLevel")
+                        .HasColumnType("tinyint");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1501,7 +1793,12 @@ namespace MSMS.Api.Migrations
                     b.HasKey("StudentId")
                         .HasName("PK__StudentP__32C52B996A753723");
 
-                    b.ToTable("PupilProfile", (string)null);
+                    b.HasIndex("PendingCampusId");
+
+                    b.ToTable("PupilProfile", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PupilProfile_PendingGradeLevel", "[PendingGradeLevel] IS NULL OR [PendingGradeLevel] BETWEEN 6 AND 9");
+                        });
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.Subject", b =>
@@ -1517,6 +1814,13 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("AssessmentType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Score");
+
                     b.Property<int>("DepartmentId")
                         .HasColumnType("int");
 
@@ -1530,6 +1834,11 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<byte>("RegularScoreCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)4);
+
                     b.HasKey("SubjectId")
                         .HasName("PK__Subject__AC1BA3A8B189A9AB");
 
@@ -1541,7 +1850,12 @@ namespace MSMS.Api.Migrations
                     b.HasIndex(new[] { "Abbreviation" }, "UQ__Subject__9C41170ED2F47C9B")
                         .IsUnique();
 
-                    b.ToTable("Subject");
+                    b.ToTable("Subject", t =>
+                        {
+                            t.HasCheckConstraint("CK_Subject_AssessmentType", "[AssessmentType] IN (N'Score', N'Comment')");
+
+                            t.HasCheckConstraint("CK_Subject_RegularScoreCount", "[RegularScoreCount] BETWEEN 2 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.SubjectDepartment", b =>
@@ -1678,6 +1992,13 @@ namespace MSMS.Api.Migrations
                         .HasColumnType("datetime2(0)")
                         .HasDefaultValueSql("(CONVERT([datetime2](0),(sysdatetimeoffset() AT TIME ZONE 'SE Asia Standard Time')))");
 
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<int?>("DecidedByPersonId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("DeclaredByPersonId")
                         .HasColumnType("int");
 
@@ -1688,7 +2009,7 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.Property<string>("ReturnReason")
+                    b.Property<string>("RejectReason")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
@@ -1696,9 +2017,12 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<DateTime?>("SubmittedAt")
-                        .HasPrecision(0)
-                        .HasColumnType("datetime2(0)");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Approved");
 
                     b.Property<int>("TeacherId")
                         .HasColumnType("int");
@@ -1709,11 +2033,16 @@ namespace MSMS.Api.Migrations
                     b.HasKey("AbsenceId")
                         .HasName("PK__TeacherA__3A074E674F278659");
 
+                    b.HasIndex("DecidedByPersonId");
+
                     b.HasIndex("DeclaredByPersonId");
 
                     b.HasIndex(new[] { "TeacherId", "FromDate", "ToDate" }, "IX_Absence_Teacher");
 
-                    b.ToTable("TeacherAbsence");
+                    b.ToTable("TeacherAbsence", t =>
+                        {
+                            t.HasCheckConstraint("CK_TeacherAbsence_Status", "[Status] IN (N'Requested', N'Approved', N'Rejected', N'Withdrawn')");
+                        });
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.TeachingSession", b =>
@@ -1741,13 +2070,6 @@ namespace MSMS.Api.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PeriodSlotId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ProposedAction")
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<int?>("ProposedTeacherId")
                         .HasColumnType("int");
 
                     b.Property<DateOnly>("SessionDate")
@@ -1792,8 +2114,6 @@ namespace MSMS.Api.Migrations
                     b.HasIndex("CreatedByPersonId");
 
                     b.HasIndex("PeriodSlotId");
-
-                    b.HasIndex("ProposedTeacherId");
 
                     b.HasIndex("SubjectId");
 
@@ -2016,6 +2336,94 @@ namespace MSMS.Api.Migrations
                     b.ToTable("TimetableVersionClass");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.YearResult", b =>
+                {
+                    b.Property<int>("YearResultId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("YearResultId"));
+
+                    b.Property<int>("AbsentSessions")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AcademicLevel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("AcademicYearId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Conduct")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<bool>("NeedsRetest")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("NeedsSummerTraining")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("RetestAcademicLevel")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("PupilId");
+
+                    b.Property<bool?>("SummerPassed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.HasKey("YearResultId");
+
+                    b.HasIndex("AcademicYearId");
+
+                    b.HasIndex(new[] { "ClassId" }, "IX_YearResult_Class");
+
+                    b.HasIndex(new[] { "StudentId", "AcademicYearId" }, "UQ_YearResult")
+                        .IsUnique();
+
+                    b.ToTable("YearResult", t =>
+                        {
+                            t.HasCheckConstraint("CK_YearResult_Levels", "[AcademicLevel] IN (N'Good', N'Fair', N'Pass', N'Fail') AND [Conduct] IN (N'Good', N'Fair', N'Pass', N'Fail')");
+
+                            t.HasCheckConstraint("CK_YearResult_Outcome", "[Outcome] IS NULL OR [Outcome] IN (N'Promoted', N'Retained', N'Graduated')");
+
+                            t.HasCheckConstraint("CK_YearResult_Title", "[Title] IS NULL OR [Title] IN (N'Outstanding', N'Excellent')");
+                        });
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.AcademicYear", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("ResultsApprovedByPersonId")
+                        .HasConstraintName("FK_AcademicYear_ResultsApprovedBy");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("SummerApprovedByPersonId")
+                        .HasConstraintName("FK_AcademicYear_SummerApprovedBy");
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.Account", b =>
                 {
                     b.HasOne("MSMS.Api.Data.Entities.Person", "Person")
@@ -2204,6 +2612,56 @@ namespace MSMS.Api.Migrations
                     b.Navigation("CopiedFromClass");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.ClassReview", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.Class", "Class")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ClassReview_Class");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByPersonId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ClassReview_By");
+
+                    b.Navigation("Class");
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.ConductResult", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConductResult_Year");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Class", "Class")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConductResult_Class");
+
+                    b.HasOne("MSMS.Api.Data.Entities.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConductResult_Pupil");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByPersonId")
+                        .IsRequired()
+                        .HasConstraintName("FK_ConductResult_By");
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("Class");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.Conversation", b =>
                 {
                     b.HasOne("MSMS.Api.Data.Entities.Person", "Parent")
@@ -2274,6 +2732,39 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.GradeUnlock", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.Class", "Class")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .IsRequired()
+                        .HasConstraintName("FK_GradeUnlock_Class");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .IsRequired()
+                        .HasConstraintName("FK_GradeUnlock_Semester");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .IsRequired()
+                        .HasConstraintName("FK_GradeUnlock_Subject");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("UnlockedByPersonId")
+                        .IsRequired()
+                        .HasConstraintName("FK_GradeUnlock_By");
+
+                    b.Navigation("Class");
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("Subject");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.Holiday", b =>
@@ -2487,6 +2978,37 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.RetestScore", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .IsRequired()
+                        .HasConstraintName("FK_RetestScore_Year");
+
+                    b.HasOne("MSMS.Api.Data.Entities.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .IsRequired()
+                        .HasConstraintName("FK_RetestScore_Pupil");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .IsRequired()
+                        .HasConstraintName("FK_RetestScore_Subject");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByPersonId")
+                        .IsRequired()
+                        .HasConstraintName("FK_RetestScore_By");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.SchoolProfile", b =>
                 {
                     b.HasOne("MSMS.Api.Data.Entities.Person", "UpdatedByPerson")
@@ -2495,6 +3017,39 @@ namespace MSMS.Api.Migrations
                         .HasConstraintName("FK_SchoolProfile_UpdatedBy");
 
                     b.Navigation("UpdatedByPerson");
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.Score", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Score_Semester");
+
+                    b.HasOne("MSMS.Api.Data.Entities.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Score_Pupil");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Score_Subject");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByPersonId")
+                        .IsRequired()
+                        .HasConstraintName("FK_Score_UpdatedBy");
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Subject");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.Semester", b =>
@@ -2536,11 +3091,18 @@ namespace MSMS.Api.Migrations
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.StudentProfile", b =>
                 {
+                    b.HasOne("MSMS.Api.Data.Entities.Campus", "PendingCampus")
+                        .WithMany()
+                        .HasForeignKey("PendingCampusId")
+                        .HasConstraintName("FK_PupilProfile_PendingCampus");
+
                     b.HasOne("MSMS.Api.Data.Entities.Person", "Student")
                         .WithOne("StudentProfile")
                         .HasForeignKey("MSMS.Api.Data.Entities.StudentProfile", "StudentId")
                         .IsRequired()
                         .HasConstraintName("FK__StudentPr__Stude__797309D9");
+
+                    b.Navigation("PendingCampus");
 
                     b.Navigation("Student");
                 });
@@ -2613,6 +3175,11 @@ namespace MSMS.Api.Migrations
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.TeacherAbsence", b =>
                 {
+                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByPersonId")
+                        .HasConstraintName("FK_TeacherAbsence_DecidedBy");
+
                     b.HasOne("MSMS.Api.Data.Entities.Person", "DeclaredByPerson")
                         .WithMany("TeacherAbsence")
                         .HasForeignKey("DeclaredByPersonId")
@@ -2648,11 +3215,6 @@ namespace MSMS.Api.Migrations
                         .IsRequired()
                         .HasConstraintName("FK__TeachingS__Perio__43D61337");
 
-                    b.HasOne("MSMS.Api.Data.Entities.StaffProfile", "ProposedTeacher")
-                        .WithMany()
-                        .HasForeignKey("ProposedTeacherId")
-                        .HasConstraintName("FK_Session_ProposedTeacher");
-
                     b.HasOne("MSMS.Api.Data.Entities.Subject", "Subject")
                         .WithMany("TeachingSession")
                         .HasForeignKey("SubjectId")
@@ -2684,8 +3246,6 @@ namespace MSMS.Api.Migrations
                     b.Navigation("CreatedByPerson");
 
                     b.Navigation("PeriodSlot");
-
-                    b.Navigation("ProposedTeacher");
 
                     b.Navigation("Subject");
 
@@ -2813,6 +3373,33 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Version");
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.YearResult", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.AcademicYear", "AcademicYear")
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .IsRequired()
+                        .HasConstraintName("FK_YearResult_Year");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Class", "Class")
+                        .WithMany()
+                        .HasForeignKey("ClassId")
+                        .IsRequired()
+                        .HasConstraintName("FK_YearResult_Class");
+
+                    b.HasOne("MSMS.Api.Data.Entities.StudentProfile", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .IsRequired()
+                        .HasConstraintName("FK_YearResult_Pupil");
+
+                    b.Navigation("AcademicYear");
+
+                    b.Navigation("Class");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.AcademicYear", b =>

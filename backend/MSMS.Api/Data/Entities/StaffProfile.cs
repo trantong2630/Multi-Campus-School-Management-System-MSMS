@@ -19,6 +19,12 @@ public partial class StaffProfile
 
     public DateOnly? HireDate { get; set; }
 
+    /// <summary>Trình độ đào tạo: College / Bachelor / Master / Doctor (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ).</summary>
+    public string? Qualification { get; set; }
+
+    /// <summary>Chuyên ngành đào tạo, ví dụ "Sư phạm Toán".</summary>
+    public string? Specialization { get; set; }
+
     public virtual ICollection<CampusLeadership> CampusLeadership { get; set; } = new List<CampusLeadership>();
 
     public virtual ICollection<Conversation> Conversation { get; set; } = new List<Conversation>();

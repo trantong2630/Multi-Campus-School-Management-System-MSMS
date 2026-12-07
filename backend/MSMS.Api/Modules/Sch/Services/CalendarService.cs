@@ -355,6 +355,31 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
     private static AcademicYearDto ToDto(AcademicYear y) => new(
         y.AcademicYearId, y.Name, y.StartDate, y.EndDate, y.IsCurrent,
         y.Semester.OrderBy(s => s.SemesterNo)
-            .Select(s => new SemesterDto(s.SemesterId, s.SemesterNo, s.Name, s.StartDate, s.EndDate)).ToList(),
-        SemesterRules.LatestEnd(1, y.EndDate), SemesterRules.LatestEnd(2, y.EndDate));
+            .Select(s => new SemesterDto(s.SemesterId, s.SemesterNo, s.Name, s.StartDate, s.EndDate, s.GradeEntryFrom, s.GradeEntryUntil)).ToList(),
+        SemesterRules.LatestEnd(1, y.EndDate), SemesterRules.LatestEnd(2, y.EndDate), y.ResultsApprovedAt);
+
+    /// <summary>
+    /// Thời hạn nhập điểm của một học kỳ (BR-31), do School Admin hoặc nhân viên hành chính đặt. Ngoài thời hạn thì sổ điểm khóa, Hiệu trưởng
+    /// mở lại từng sổ khi cần. Để trống cả hai ngày là theo đúng ngày đầu, ngày cuối học kỳ.
+    /// </summary>
+    public async Task<AcademicYearDto> SetGradeWindowAsync(int yearId, int semesterId, GradeWindowRequest r)
+    {
+        var semester = await db.Semester.Include(s => s.AcademicYear).FirstOrDefaultAsync(s => s.SemesterId == semesterId && s.AcademicYearId == yearId)
+            ?? throw ApiException.NotFound("Không tìm thấy học kỳ.");
+        if (semester.AcademicYear.ResultsApprovedAt is not null)
+            throw ApiException.BadRequest($"Năm học {semester.AcademicYear.Name} đã duyệt kết quả nên không đổi thời hạn nhập điểm được.");
+        if ((r.From is null) != (r.Until is null)) throw ApiException.BadRequest("Nhập đủ ngày bắt đầu và ngày kết thúc, hoặc để trống cả hai.");
+        if (r.From is { } from && r.Until is { } until)
+        {
+            if (until < from) throw ApiException.BadRequest("Ngày kết thúc nhập điểm phải từ ngày bắt đầu trở đi.");
+            if (from < semester.StartDate) throw ApiException.BadRequest($"Thời hạn nhập điểm bắt đầu từ ngày đầu {semester.Name} ({semester.StartDate:dd/MM/yyyy}) trở đi.");
+            var latest = semester.EndDate.AddDays(30);
+            if (until > latest) throw ApiException.BadRequest($"Thời hạn nhập điểm kết thúc muộn nhất 30 ngày sau ngày cuối {semester.Name} ({latest:dd/MM/yyyy}).");
+        }
+        semester.GradeEntryFrom = r.From;
+        semester.GradeEntryUntil = r.Until;
+        await db.SaveChangesAsync();
+        var year = await db.AcademicYear.AsNoTracking().Include(y => y.Semester).FirstAsync(y => y.AcademicYearId == yearId);
+        return ToDto(year);
+    }
 }

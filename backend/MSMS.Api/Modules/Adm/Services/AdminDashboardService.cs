@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
@@ -84,5 +84,5 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
     }
 
     private static readonly string[] AccountOrder =
-        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.Teacher, AccountTypes.Student, AccountTypes.Parent];
+        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.OfficeStaff, AccountTypes.Teacher, AccountTypes.Student, AccountTypes.Parent];
 }

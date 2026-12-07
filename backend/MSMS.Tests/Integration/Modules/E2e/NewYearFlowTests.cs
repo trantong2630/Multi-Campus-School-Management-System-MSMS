@@ -50,10 +50,17 @@ public class NewYearFlowTests(ApiFactory f)
         var oldClass = await f.WithDbAsync(async db => { var c = new Class { CampusId = campus, AcademicYearId = oldYear, Name = "6A1", GradeLevel = 6, IsActive = true, CreatedAt = f.Clock.Now }; db.Class.Add(c); await db.SaveChangesAsync(); return c.ClassId; });
         var kids = new List<Who>();
         for (var i = 0; i < 3; i++) kids.Add((await w.NewStudentAsync(oldClass, $"HS năm mới {i} {U()}", oldStart)).Who);
-        var create = await admin.PostAsync("/api/sch/rollover/classes", new { fromYearId = oldYear, toYearId = yearId, items = new[] { new { sourceClassId = oldClass, name = "7A1", gradeLevel = 7 } } });
+        var office = await f.LoginAsync(w.Office.Username);   // kết chuyển do nhân viên hành chính làm, sau khi Hiệu trưởng duyệt kết quả năm
+        await f.WithDbAsync(async db =>
+        {
+            foreach (var k in kids) db.YearResult.Add(new YearResult { StudentId = k.PersonId, AcademicYearId = oldYear, ClassId = oldClass, AcademicLevel = "Pass", Conduct = "Good", Outcome = "Promoted", CreatedAt = f.Clock.Now });
+            (await db.AcademicYear.SingleAsync(y => y.AcademicYearId == oldYear)).ResultsApprovedAt = f.Clock.Now;
+            await db.SaveChangesAsync();
+        });
+        var create = await office.PostAsync("/api/sch/rollover/classes", new { fromYearId = oldYear, toYearId = yearId, items = new[] { new { sourceClassId = oldClass, name = "7A1", gradeLevel = 7 } } });
         Assert.Equal(200, create.Status);
         var newClass = create.Body!["classes"]![0]!["classId"]!.GetValue<int>();
-        Assert.Equal(3, (await admin.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = oldClass, targetClassId = newClass } } })).Body!["moved"]!.GetValue<int>());
+        Assert.Equal(3, (await office.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = oldClass, targetClassId = newClass } } })).Body!["promoted"]!.GetValue<int>());
         // 3. Hiệu trưởng gán chủ nhiệm (PPL): lớp thuộc năm học tương lai nên bản hẹn bắt đầu từ ngày bắt đầu năm không cho phép (ngày hiệu lực không được quá khứ, nhưng được ở tương lai)
         var firstDay = new DateOnly(oldStart.Year + 1, 9, 5);
         Assert.Equal(204, (await principal.PostAsync("/api/ppl/responsibilities/assign", new { kind = "homeroom", targetId = newClass, staffId = teacher.PersonId, startDate = World.Iso(firstDay) })).Status);

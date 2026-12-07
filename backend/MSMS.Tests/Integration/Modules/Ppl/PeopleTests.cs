@@ -13,6 +13,7 @@ public class PeopleTests(ApiFactory f)
     private static string NatId() => "07" + (10000000000L + long.Parse(U()) * 7919 + Random.Shared.NextInt64(1, 1000000)).ToString()[..10];
     private static string Phone() => "09" + Random.Shared.NextInt64(10000000, 99999999);
     private async Task<ApiClient> AdminAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.SchoolAdmin.Username); }
+    private async Task<ApiClient> OfficeAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.Office.Username); }   // hồ sơ học sinh, phụ huynh do nhân viên hành chính quản lý
     private DateOnly Today => f.Clock.Today;
 
     private object StaffBody(string? abbr = null, string? nid = null, string? phone = null, string? email = null, DateOnly? dob = null, int? campus = null, int? dept = null) => new
@@ -118,18 +119,19 @@ public class PeopleTests(ApiFactory f)
     private object StudentBody(DateOnly? dob = null, string? nid = null, string gender = "Nam", string? note = null) => new
     {
         fullName = "Học sinh PPLP " + U(), dateOfBirth = World.Iso(dob ?? Today.AddYears(-12)), nationalId = nid ?? NatId(), gender, phoneNumber = (string?)null, address = "Hà Nội", note,
+        pendingGradeLevel = 6, pendingCampusId = w.CampusAId, entranceScore = 8.5,   // chưa có lớp thì chờ xếp lớp vào khối, phân hiệu này
     };
 
     [Fact]
     public async Task PPLP_10_And_11_Create_update_a_student_with_validation_boundaries()
     {
-        var a = await AdminAsync();
+        var a = await OfficeAsync();
         var ok = await a.PostAsync("/api/ppl/students", StudentBody());
         Assert.Equal(200, ok.Status);
         Assert.Equal("Studying", ok.Body!["status"]!.GetValue<string>());
         var id = ok.Body["studentId"]!.GetValue<int>();
         var code = ok.Body["personCode"]!.GetValue<string>();
-        var upd = await a.PutAsync($"/api/ppl/students/{id}", new { fullName = ok.Body["fullName"]!.GetValue<string>(), dateOfBirth = World.Iso(Today.AddYears(-12)), nationalId = ok.Body["nationalId"]!.GetValue<string>(), gender = "Nam", address = "Hải Phòng" });
+        var upd = await a.PutAsync($"/api/ppl/students/{id}", new { fullName = ok.Body["fullName"]!.GetValue<string>(), dateOfBirth = World.Iso(Today.AddYears(-12)), nationalId = ok.Body["nationalId"]!.GetValue<string>(), gender = "Nam", address = "Hải Phòng", pendingGradeLevel = 6, pendingCampusId = w.CampusAId });
         Assert.Equal(200, upd.Status);
         Assert.Equal(code, upd.Body!["personCode"]!.GetValue<string>());
         // PPLP-11: tuổi 4 / 5 / 25 / 26
@@ -150,7 +152,7 @@ public class PeopleTests(ApiFactory f)
     [Fact]
     public async Task PPLP_10b_Create_a_student_straight_into_a_class_in_one_transaction()
     {
-        var a = await AdminAsync();
+        var a = await OfficeAsync();
         var cls = await w.NewClassAsync(w.CampusAId, "TM" + U(), 6);
         var yearStart = await f.WithDbAsync(db => db.AcademicYear.Where(y => y.AcademicYearId == w.YearId).Select(y => y.StartDate).FirstAsync());
         var expectedStart = Today > yearStart ? Today : yearStart;
@@ -178,7 +180,7 @@ public class PeopleTests(ApiFactory f)
     [Fact]
     public async Task PPLP_12_Student_list_filters()
     {
-        var a = await AdminAsync();
+        var a = await OfficeAsync();
         var r = await a.GetAsync($"/api/ppl/students?yearId={w.YearId}&campusId={w.CampusAId}&status=Studying");
         Assert.Equal(200, r.Status);
         var bad = await a.GetAsync("/api/ppl/students?status=Unknown");
@@ -189,7 +191,7 @@ public class PeopleTests(ApiFactory f)
     [Fact]
     public async Task PPLP_13_To_16_Student_leaves_the_school()
     {
-        var a = await AdminAsync();
+        var a = await OfficeAsync();
         var c6 = await w.NewClassAsync(w.CampusAId, "PL6" + U(), 6);
         var c9 = await w.NewClassAsync(w.CampusAId, "PL9" + U(), 9);
         var (s1, e1) = await w.NewStudentAsync(c6, "HS rời trường " + U());
@@ -223,7 +225,7 @@ public class PeopleTests(ApiFactory f)
     [Fact]
     public async Task PPLP_19_To_21_Guardian_creation_phone_rules_and_representative_change()
     {
-        var a = await AdminAsync();
+        var a = await OfficeAsync();
         var phone = Phone();
         var g = await a.PostAsync("/api/ppl/guardians", new { fullName = "Phụ huynh PPLP " + U(), phoneNumber = phone, email = $"ph{U()}@example.com", address = "Hà Nội" });
         Assert.Equal(200, g.Status);
@@ -271,14 +273,21 @@ public class PeopleTests(ApiFactory f)
     // ------------------------------------------------------------------ Phân quyền
 
     [Fact]
-    public async Task PPLP_25_Write_endpoints_are_for_the_school_admin_only_and_reads_follow_the_policies()
+    public async Task PPLP_25_Staff_writes_are_for_the_school_admin_pupil_record_writes_for_office_staff_principal_and_vice()
     {
         var roles = await f.LoginAllAsync();
         foreach (var role in new[] { Principal, Vice, Teacher, Student, Parent })
-        {
             Assert.Equal(403, (await roles[role].PostAsync("/api/ppl/staff", new { })).Status);
+        // hồ sơ học sinh, phụ huynh: quản trị, giáo viên, học sinh, phụ huynh bị từ chối; hiệu trưởng, hiệu phó qua chính sách rồi bị chặn ở bước kiểm tra dữ liệu
+        foreach (var role in new[] { Admin, Teacher, Student, Parent })
+        {
             Assert.Equal(403, (await roles[role].PostAsync("/api/ppl/students", new { })).Status);
             Assert.Equal(403, (await roles[role].PostAsync("/api/ppl/guardians", new { })).Status);
+        }
+        foreach (var role in new[] { Principal, Vice })
+        {
+            Assert.Equal(400, (await roles[role].PostAsync("/api/ppl/students", new { })).Status);
+            Assert.Equal(400, (await roles[role].PostAsync("/api/ppl/guardians", new { })).Status);
         }
         await f.AssertGetByRoleAsync("/api/ppl/staff", Admin, Principal, Vice);
         await f.AssertGetByRoleAsync("/api/ppl/students", Admin, Principal, Vice);

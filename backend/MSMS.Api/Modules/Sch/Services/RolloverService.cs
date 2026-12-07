@@ -9,17 +9,18 @@ using MSMS.Api.Modules.Sch.Dtos;
 namespace MSMS.Api.Modules.Sch.Services;
 
 /// <summary>
-/// SCH-06: kết chuyển năm học (BR-09). Gợi ý và tạo lớp năm mới từ lớp năm cũ, rồi chuyển nguyên học sinh của lớp.
-/// Không tự xét lên lớp hay lưu ban; không sao chép thời khóa biểu, phân công hay trách nhiệm; không sửa dữ liệu năm cũ.
-/// Kết chuyển không vào Audit (người thực hiện và thời điểm đã nằm trên bản ghi nghiệp vụ).
+/// SCH-06: kết chuyển năm học (BR-09, BR-33) do nhân viên hành chính làm. Bước 1 tạo lớp năm mới theo cơ cấu năm cũ (giữ tên, khối).
+/// Bước 2 kết chuyển cả lớp theo kết quả năm học Hiệu trưởng đã duyệt: lên lớp thì ghi danh vào lớp khối kế tiếp đã chọn, ở lại lớp thì vào
+/// danh sách chờ xếp lớp của khối cũ tại phân hiệu (hiệu phó xếp), lớp cuối cấp hoàn thành chương trình thì tốt nghiệp.
+/// Không sao chép thời khóa biểu, phân công hay trách nhiệm; không sửa dữ liệu năm cũ.
 /// </summary>
-public sealed class RolloverService(MsmsDbContext db, IClock clock)
+public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentService enrollments)
 {
     private const string Studying = "Studying";
 
     /// <summary>
-    /// 4.2.35: mỗi lớp đang hoạt động của năm cũ kèm lớp tương ứng ở năm mới (nếu có), tên và khối gợi ý, sĩ số cuối năm,
-    /// và số học sinh đã có ghi danh năm mới. Lớp tương ứng là lớp được tạo từ nó, hoặc lớp cùng phân hiệu có đúng tên gợi ý và khối mới.
+    /// 4.2.35: mỗi lớp đang hoạt động của năm cũ kèm lớp năm mới tạo từ nó, lớp đề xuất cho học sinh lên lớp, sĩ số cuối năm
+    /// và số học sinh theo kết quả năm học.
     /// </summary>
     public async Task<List<RolloverRowDto>> OverviewAsync(int fromYearId, int toYearId, int? campusId)
     {
@@ -32,29 +33,36 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock)
             .Where(c => c.AcademicYearId == to.AcademicYearId && (campusId == null || c.CampusId == campusId))
             .ToListAsync();
 
-        // Học sinh còn học ở ngày cuối năm cũ: ghi danh còn hiệu lực ngày đó (BR-09) và hồ sơ đang ở trạng thái Đang học.
-        var onLastDay = db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(from.EndDate))
-            .Where(e => e.Class.AcademicYearId == from.AcademicYearId && e.Student.Status == Studying);
-        var eligible = await onLastDay.GroupBy(e => e.ClassId).Select(g => new { ClassId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.ClassId, x => x.Count);
-        var already = await onLastDay
-            .Where(e => db.Enrollment.Any(n => n.StudentId == e.StudentId && n.Class.AcademicYearId == to.AcademicYearId))
-            .GroupBy(e => e.ClassId).Select(g => new { ClassId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.ClassId, x => x.Count);
+        // Học sinh của lớp ở ngày cuối năm cũ (BR-09), kèm kết quả năm học và việc đã kết chuyển chưa.
+        var pupils = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(from.EndDate))
+            .Where(e => e.Class.AcademicYearId == from.AcademicYearId && (e.Student.Status == Studying || e.Reason == EnrollmentCloseReasons.Graduated))
+            .Select(e => new
+            {
+                e.ClassId, e.StudentId, e.Student.Status,
+                Outcome = db.YearResult.Where(r => r.StudentId == e.StudentId && r.AcademicYearId == from.AcademicYearId).Select(r => r.Outcome).FirstOrDefault(),
+                Moved = db.Enrollment.Any(n => n.StudentId == e.StudentId && n.Class.AcademicYearId == to.AcademicYearId),
+                e.Student.PendingGradeLevel,
+            })
+            .ToListAsync();
 
         return sources.Select(s =>
         {
-            // Lớp giữ nguyên tên và khối sang năm mới (6A1 năm cũ → 6A1 năm mới), không tự nâng khối, kể cả khối 9.
-            byte? nextGrade = s.GradeLevel;
-            var suggestedName = s.Name;
+            var list = pupils.Where(p => p.ClassId == s.ClassId).ToList();
+            // Lớp năm mới nhận học sinh lên lớp: khối kế tiếp (6A1 → 7A1); khối 9 không có lớp kế tiếp vì hoàn thành chương trình là tốt nghiệp.
+            var nextGrade = RolloverRules.NextGrade(s.GradeLevel);
+            var suggestedName = nextGrade is byte ng ? RolloverRules.SuggestName(s.Name, s.GradeLevel, ng) : s.Name;
             var target = targets.FirstOrDefault(t => t.CopiedFromClassId == s.ClassId)
-                         ?? (nextGrade is byte ng
-                             ? targets.FirstOrDefault(t => t.CampusId == s.CampusId && t.GradeLevel == ng
+                         ?? (nextGrade is byte g
+                             ? targets.FirstOrDefault(t => t.CampusId == s.CampusId && t.GradeLevel == g
                                                            && string.Equals(t.Name, suggestedName, StringComparison.OrdinalIgnoreCase))
                              : null);
+            var handled = list.Count(p => p.Moved || p.Status == "Graduated" || (p.Outcome == Grading.Retained && p.PendingGradeLevel != null));
             return new RolloverRowDto(s.ClassId, s.Name, s.CampusId, s.Campus.Name, s.GradeLevel,
-                eligible.GetValueOrDefault(s.ClassId), already.GetValueOrDefault(s.ClassId), suggestedName, nextGrade,
-                target is null ? null : new RolloverTargetDto(target.ClassId, target.Name, target.GradeLevel, target.IsActive));
+                list.Count, list.Count(p => p.Moved), suggestedName, nextGrade,
+                target is null ? null : new RolloverTargetDto(target.ClassId, target.Name, target.GradeLevel, target.IsActive),
+                list.Count(p => p.Outcome == Grading.Promoted), list.Count(p => p.Outcome == Grading.Retained),
+                list.Count(p => p.Outcome == Grading.Graduated), list.Count(p => p.Outcome == null),
+                list.Count > 0 && handled == list.Count);
         }).ToList();
     }
 
@@ -107,68 +115,91 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock)
     }
 
     /// <summary>
-    /// 4.2.37: chuyển nguyên học sinh của lớp năm cũ sang lớp năm mới, tất cả các lớp trong một transaction. Chỉ chuyển học sinh còn học ở ngày
-    /// cuối năm cũ; ghi danh mới có hiệu lực từ ngày bắt đầu năm mới. Học sinh đã có ghi danh ở năm mới thì bỏ qua nên chạy lại không tạo trùng.
-    /// Ghi danh năm cũ không bị đụng tới (đã tự hết hiệu lực ở cuối năm học). Hệ thống không tự xét lên lớp hay lưu ban.
+    /// 4.2.37: kết chuyển cả lớp theo kết quả năm học đã duyệt (BR-33), các lớp trong một transaction. Lên lớp: ghi danh vào lớp đích (khối kế tiếp,
+    /// năm sau) từ ngày đầu năm mới; ở lại lớp: vào danh sách chờ xếp lớp của khối cũ tại phân hiệu cũ; hoàn thành chương trình lớp cuối cấp:
+    /// tốt nghiệp (khóa tài khoản, BR-05). Em đã kết chuyển thì bỏ qua nên chạy lại không tạo trùng. Còn em chưa có kết quả thì không lớp nào được kết chuyển.
     /// </summary>
     public async Task<RolloverMoveResult> MoveStudentsAsync(RolloverMoveRequest r)
     {
-        if (r.Pairs is not { Count: > 0 }) throw ApiException.BadRequest("Chọn ít nhất một lớp để chuyển học sinh.");
+        if (r.Pairs is not { Count: > 0 }) throw ApiException.BadRequest("Chọn ít nhất một lớp để kết chuyển.");
         if (r.Pairs.Select(p => p.SourceClassId).Distinct().Count() != r.Pairs.Count)
-            throw ApiException.BadRequest("Một lớp năm cũ xuất hiện hai lần trong danh sách chuyển.");
+            throw ApiException.BadRequest("Một lớp năm cũ xuất hiện hai lần trong danh sách kết chuyển.");
 
-        var ids = r.Pairs.SelectMany(p => new[] { p.SourceClassId, p.TargetClassId }).Distinct().ToList();
+        var ids = r.Pairs.SelectMany(p => new[] { p.SourceClassId, p.TargetClassId ?? 0 }).Where(i => i != 0).Distinct().ToList();
         var classes = await db.Class.Include(c => c.AcademicYear).Where(c => ids.Contains(c.ClassId)).ToDictionaryAsync(c => c.ClassId);
-        foreach (var p in r.Pairs)
-        {
-            if (!classes.TryGetValue(p.SourceClassId, out var s) || !classes.TryGetValue(p.TargetClassId, out var t))
-                throw ApiException.BadRequest("Có lớp không tồn tại. Tải lại danh sách rồi chọn lại.");
-            if (s.ClassId == t.ClassId) throw ApiException.BadRequest($"Lớp {s.Name}: lớp chuyển đến trùng lớp nguồn.");
-            if (!t.IsActive) throw ApiException.BadRequest($"Lớp {t.Name} đã ngừng hoạt động nên không chuyển học sinh vào được.");
-            if (t.AcademicYear.StartDate <= s.AcademicYear.StartDate)
-                throw ApiException.BadRequest($"Lớp {t.Name} (năm học {t.AcademicYear.Name}) không thuộc năm học sau năm học {s.AcademicYear.Name} của lớp {s.Name}.");
-        }
-
         var results = new List<RolloverMoveItemResult>();
         await using var tx = await db.Database.BeginTransactionAsync();
         foreach (var p in r.Pairs)
         {
-            var source = classes[p.SourceClassId];
-            var target = classes[p.TargetClassId];
-            var toYear = target.AcademicYear;
+            if (!classes.TryGetValue(p.SourceClassId, out var source)) throw ApiException.BadRequest("Có lớp không tồn tại. Tải lại danh sách rồi chọn lại.");
+            var year = source.AcademicYear;
+            if (year.ResultsApprovedAt is null)
+                throw ApiException.BadRequest($"Năm học {year.Name} chưa được Hiệu trưởng duyệt kết quả nên chưa kết chuyển được.");
 
-            var students = await db.Enrollment.Where(EnrollmentRules.ActiveAt(source.AcademicYear.EndDate))
+            var pupils = await db.Enrollment.Where(EnrollmentRules.ActiveAt(year.EndDate))
                 .Where(e => e.ClassId == source.ClassId && e.Student.Status == Studying)
-                .Select(e => e.StudentId).Distinct().ToListAsync();
-            var alreadyEnrolled = await db.Enrollment
-                .Where(e => students.Contains(e.StudentId) && e.Class.AcademicYearId == toYear.AcademicYearId)
-                .Select(e => e.StudentId).Distinct().ToListAsync();
-            var toMove = students.Except(alreadyEnrolled).ToList();
+                .Select(e => new
+                {
+                    e.StudentId, e.Student.Student.FullName,
+                    Outcome = db.YearResult.Where(x => x.StudentId == e.StudentId && x.AcademicYearId == year.AcademicYearId).Select(x => x.Outcome).FirstOrDefault(),
+                })
+                .Distinct().ToListAsync();
+            var undecided = pupils.FirstOrDefault(x => x.Outcome == null);
+            if (undecided is not null)
+                throw ApiException.BadRequest($"Lớp {source.Name}: {undecided.FullName} chưa có kết quả cuối năm (chưa duyệt kết quả hoặc còn chờ xét hè).");
 
-            db.Enrollment.AddRange(toMove.Select(id => new Enrollment
+            var promoted = pupils.Where(x => x.Outcome == Grading.Promoted).Select(x => x.StudentId).ToList();
+            var retained = pupils.Where(x => x.Outcome == Grading.Retained).Select(x => x.StudentId).ToList();
+            var graduated = pupils.Where(x => x.Outcome == Grading.Graduated).Select(x => x.StudentId).ToList();
+
+            var moved = 0;
+            if (promoted.Count > 0)
             {
-                StudentId = id, ClassId = target.ClassId, StartDate = toYear.StartDate, CreatedAt = clock.Now,
-            }));
+                if (p.TargetClassId is not int targetId || !classes.TryGetValue(targetId, out var target))
+                    throw ApiException.BadRequest($"Lớp {source.Name}: chọn lớp năm mới cho học sinh lên lớp.");
+                if (!target.IsActive) throw ApiException.BadRequest($"Lớp {target.Name} đã ngừng hoạt động nên không chuyển học sinh vào được.");
+                if (target.AcademicYear.StartDate <= year.StartDate)
+                    throw ApiException.BadRequest($"Lớp {target.Name} (năm học {target.AcademicYear.Name}) không thuộc năm học sau năm học {year.Name}.");
+                if (RolloverRules.NextGrade(source.GradeLevel) != target.GradeLevel)
+                    throw ApiException.BadRequest($"Học sinh lớp {source.Name} lên lớp thì vào lớp khối {source.GradeLevel + 1}; lớp {target.Name} thuộc khối {target.GradeLevel}.");
+
+                var already = await db.Enrollment.Where(e => promoted.Contains(e.StudentId) && e.Class.AcademicYearId == target.AcademicYearId)
+                    .Select(e => e.StudentId).Distinct().ToListAsync();
+                var toMove = promoted.Except(already).ToList();
+                db.Enrollment.AddRange(toMove.Select(id => new Enrollment
+                {
+                    StudentId = id, ClassId = target.ClassId, StartDate = target.AcademicYear.StartDate, CreatedAt = clock.Now,
+                }));
+                moved = toMove.Count;
+            }
+
+            // Ở lại lớp: chờ xếp lớp khối cũ tại phân hiệu cũ; hiệu phó phân hiệu xếp vào lớp năm mới.
+            var stay = await db.StudentProfile.Where(s => retained.Contains(s.StudentId)).ToListAsync();
+            foreach (var s in stay) { s.PendingGradeLevel = source.GradeLevel; s.PendingCampusId = source.CampusId; }
             await db.SaveChangesAsync();   // lưu từng lớp để lớp sau thấy ghi danh vừa tạo
-            results.Add(new RolloverMoveItemResult(source.ClassId, target.ClassId, toMove.Count, alreadyEnrolled.Count));
+
+            if (graduated.Count > 0) await enrollments.GraduateAsync(source.ClassId, new GraduateRequest(graduated));
+            results.Add(new RolloverMoveItemResult(source.ClassId, p.TargetClassId, moved, stay.Count, graduated.Count));
         }
         await tx.CommitAsync();
-        return new RolloverMoveResult(results.Sum(x => x.Moved), results.Sum(x => x.Skipped), results);
+        return new RolloverMoveResult(results.Sum(x => x.Promoted), results.Sum(x => x.Retained), results.Sum(x => x.Graduated), results);
     }
 
-    /// <summary>
-    /// Học sinh còn học của một lớp năm cũ tại ngày cuối năm cũ, kèm lớp năm mới em đã được xếp (để hiện ở cột giữa
-    /// và biết em nào chưa xếp lớp).
-    /// </summary>
+    /// <summary>Học sinh của một lớp năm cũ ở ngày cuối năm, kèm kết quả năm học và lớp năm mới em đã được xếp (để xem trước khi kết chuyển).</summary>
     public async Task<List<RolloverStudentDto>> StudentsAsync(int fromClassId, int toYearId)
     {
         var source = await db.Class.AsNoTracking().Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == fromClassId)
                      ?? throw ApiException.NotFound("Không tìm thấy lớp.");
-        var (_, to) = await LoadYearsAsync(source.AcademicYearId, toYearId);
+        var (from, to) = await LoadYearsAsync(source.AcademicYearId, toYearId);
 
-        var students = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(source.AcademicYear.EndDate))
+        var students = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(from.EndDate))
             .Where(e => e.ClassId == fromClassId && (e.Student.Status == Studying || (e.Student.Status == "Graduated" && e.Reason == EnrollmentCloseReasons.Graduated)))
-            .Select(e => new { e.StudentId, e.Student.Student.PersonCode, e.Student.Student.FullName, Graduated = e.Student.Status == "Graduated", e.Student.Student.DateOfBirth, e.Student.Student.Gender })
+            .Select(e => new
+            {
+                e.StudentId, e.Student.Student.PersonCode, e.Student.Student.FullName, Graduated = e.Student.Status == "Graduated",
+                e.Student.Student.DateOfBirth, e.Student.Student.Gender, Waiting = e.Student.PendingGradeLevel != null,
+                Outcome = db.YearResult.Where(r => r.StudentId == e.StudentId && r.AcademicYearId == from.AcademicYearId).Select(r => r.Outcome).FirstOrDefault(),
+            })
             .Distinct().ToListAsync();
         var ids = students.Select(s => s.StudentId).ToList();
         var placed = await db.Enrollment.AsNoTracking()
@@ -177,72 +208,36 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock)
             .ToListAsync();
         var byStudent = placed.GroupBy(p => p.StudentId).ToDictionary(g => g.Key, g => g.First());
 
-        return students.OrderBy(s => s.FullName).Select(s => byStudent.TryGetValue(s.StudentId, out var p)
-            ? new RolloverStudentDto(s.StudentId, s.PersonCode, s.FullName, p.ClassId, p.ClassName, s.Graduated, s.DateOfBirth, s.Gender)
-            : new RolloverStudentDto(s.StudentId, s.PersonCode, s.FullName, null, null, s.Graduated, s.DateOfBirth, s.Gender)).ToList();
-    }
-
-    /// <summary>
-    /// Chuyển các học sinh được chọn của một lớp năm cũ sang một lớp năm mới (lên lớp hoặc lưu ban do người dùng tự chọn lớp đích).
-    /// Chỉ nhận học sinh còn học ở ngày cuối năm cũ trong lớp nguồn; em đã có ghi danh năm mới thì bỏ qua nên chạy lại không tạo trùng.
-    /// </summary>
-    public async Task<RolloverMoveResult> MoveSelectedAsync(RolloverStudentsMoveRequest r)
-    {
-        if (r.StudentIds is not { Count: > 0 }) throw ApiException.BadRequest("Chọn ít nhất một học sinh để chuyển.");
-        var classes = await db.Class.Include(c => c.AcademicYear).Where(c => c.ClassId == r.FromClassId || c.ClassId == r.ToClassId)
-            .ToDictionaryAsync(c => c.ClassId);
-        if (!classes.TryGetValue(r.FromClassId, out var source) || !classes.TryGetValue(r.ToClassId, out var target))
-            throw ApiException.BadRequest("Có lớp không tồn tại. Tải lại danh sách rồi chọn lại.");
-        if (source.ClassId == target.ClassId) throw ApiException.BadRequest("Lớp chuyển đến trùng lớp nguồn.");
-        if (!target.IsActive) throw ApiException.BadRequest($"Lớp {target.Name} đã ngừng hoạt động nên không chuyển học sinh vào được.");
-        if (target.AcademicYear.StartDate <= source.AcademicYear.StartDate)
-            throw ApiException.BadRequest($"Lớp {target.Name} (năm học {target.AcademicYear.Name}) không thuộc năm học sau năm học {source.AcademicYear.Name}.");
-
-        var wanted = r.StudentIds.Distinct().ToList();
-        var eligible = await db.Enrollment.Where(EnrollmentRules.ActiveAt(source.AcademicYear.EndDate))
-            .Where(e => e.ClassId == source.ClassId && e.Student.Status == Studying && wanted.Contains(e.StudentId))
-            .Select(e => e.StudentId).Distinct().ToListAsync();
-        if (eligible.Count != wanted.Count)
-            throw ApiException.BadRequest("Có học sinh không còn học ở lớp nguồn. Tải lại danh sách rồi chọn lại.");
-
-        var alreadyEnrolled = await db.Enrollment
-            .Where(e => eligible.Contains(e.StudentId) && e.Class.AcademicYearId == target.AcademicYearId)
-            .Select(e => e.StudentId).Distinct().ToListAsync();
-        var toMove = eligible.Except(alreadyEnrolled).ToList();
-
-        db.Enrollment.AddRange(toMove.Select(id => new Enrollment
+        return students.OrderBy(s => s.FullName).Select(s =>
         {
-            StudentId = id, ClassId = target.ClassId, StartDate = target.AcademicYear.StartDate, CreatedAt = clock.Now,
-        }));
-        await db.SaveChangesAsync();
-        var item = new RolloverMoveItemResult(source.ClassId, target.ClassId, toMove.Count, alreadyEnrolled.Count);
-        return new RolloverMoveResult(item.Moved, item.Skipped, [item]);
+            var p = byStudent.GetValueOrDefault(s.StudentId);
+            return new RolloverStudentDto(s.StudentId, s.PersonCode, s.FullName, p?.ClassId, p?.ClassName, s.Graduated, s.DateOfBirth, s.Gender,
+                s.Outcome, s.Waiting && p is null);
+        }).ToList();
     }
 
     /// <summary>
-    /// Bỏ ghi danh năm mới đã tạo khi kết chuyển (gỡ học sinh khỏi cột lên lớp / lưu ban). Chỉ gỡ được ghi danh mở từ ngày đầu năm mới
-    /// khi năm mới chưa bắt đầu; sau đó dùng Chuyển lớp hoặc Kết thúc ghi danh để dữ liệu điểm danh không bị mồ côi.
+    /// Hoàn tác kết chuyển một lớp khi năm mới chưa bắt đầu: bỏ ghi danh năm mới mở từ ngày đầu năm của học sinh lên lớp, đưa học sinh ở lại
+    /// chưa được xếp ra khỏi danh sách chờ. Học sinh đã tốt nghiệp không hoàn tác.
     /// </summary>
     public async Task<int> UndoAsync(RolloverUndoRequest r)
     {
-        if (r.EnrollmentIds is not { Count: > 0 }) throw ApiException.BadRequest("Chọn ít nhất một học sinh để gỡ.");
-        var ids = r.EnrollmentIds.Distinct().ToList();
-        var items = await db.Enrollment.Include(e => e.Class).ThenInclude(c => c.AcademicYear)
-            .Where(e => ids.Contains(e.EnrollmentId)).ToListAsync();
-        if (items.Count != ids.Count) throw ApiException.NotFound("Không tìm thấy học sinh trong lớp. Tải lại danh sách rồi chọn lại.");
+        var source = await db.Class.AsNoTracking().Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == r.SourceClassId)
+                     ?? throw ApiException.NotFound("Không tìm thấy lớp.");
+        var (from, to) = await LoadYearsAsync(source.AcademicYearId, r.ToYearId);
+        if (to.StartDate <= clock.Today)
+            throw ApiException.BadRequest($"Năm học {to.Name} đã bắt đầu nên không hoàn tác được. Dùng Chuyển lớp hoặc Rời lớp ở màn Xếp lớp.");
 
-        var today = clock.Today;
-        foreach (var e in items)
-        {
-            var year = e.Class.AcademicYear;
-            if (e.EndDate != null || e.StartDate != year.StartDate)
-                throw ApiException.BadRequest("Chỉ gỡ được việc xếp lớp do kết chuyển tạo ra (từ ngày đầu năm học).");
-            if (year.StartDate <= today)
-                throw ApiException.BadRequest($"Năm học {year.Name} đã bắt đầu nên không gỡ được. Dùng Chuyển lớp hoặc Rời lớp ở màn Xếp lớp.");
-        }
-        db.Enrollment.RemoveRange(items);
+        var ids = await db.Enrollment.Where(EnrollmentRules.ActiveAt(from.EndDate)).Where(e => e.ClassId == source.ClassId)
+            .Select(e => e.StudentId).Distinct().ToListAsync();
+        var created = await db.Enrollment.Where(e => ids.Contains(e.StudentId) && e.Class.AcademicYearId == to.AcademicYearId
+                                                    && e.StartDate == to.StartDate && e.EndDate == null).ToListAsync();
+        var waiting = await db.StudentProfile.Where(s => ids.Contains(s.StudentId) && s.PendingGradeLevel != null
+                                                        && !s.Enrollment.Any(e => e.Class.AcademicYearId == to.AcademicYearId)).ToListAsync();
+        db.Enrollment.RemoveRange(created);
+        foreach (var s in waiting) { s.PendingGradeLevel = null; s.PendingCampusId = null; }
         await db.SaveChangesAsync();
-        return items.Count;
+        return created.Count + waiting.Count;
     }
 
     private async Task<(AcademicYear From, AcademicYear To)> LoadYearsAsync(int fromYearId, int toYearId)

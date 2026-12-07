@@ -89,44 +89,35 @@ public record AdjustResultDto(long SessionId, int NotifiedCount);
 /// <summary>Busy: đã có tiết Đã xếp lịch cùng khung giờ (BR-13). Absent: có khai báo vắng phủ ngày và tiết đó (BR-16). DaySessionCount: số tiết Đã xếp lịch của giáo viên trong ngày đó, để tránh dồn tiết cho một người.</summary>
 public record TeacherAvailabilityDto(int TeacherId, string Name, string? Abbr, string CampusName, bool Busy, string? BusyNote, bool Absent, int DaySessionCount);
 
-// ---- SCD-03: Giáo viên vắng (BR-16) ----
+// ---- SCD-03: Đơn nghỉ của giáo viên (BR-16) ----
 /// <summary>
-/// SlotIds trống nghĩa là vắng cả ngày; có thì chỉ vắng các tiết đó và FromDate = ToDate. PendingCount chỉ tính tiết Chờ xử lý chưa kết thúc; MissedCount là tiết Chờ xử lý đã kết thúc mà không ai xử lý. IsPast: mọi tiết của khai báo đã kết thúc, chỉ để tra cứu.
-/// Status: Draft (tổ trưởng đang quyết định), Returned (hiệu phó trả về, kèm ReturnReason) hoặc Submitted (đã gửi, chờ hiệu phó duyệt). AwaitingCount là mọi tiết còn chờ;
-/// DecidableCount là các tiết tổ trưởng quyết định được (môn thuộc tổ) và DecidedCount là số tiết trong đó đã có đề xuất. CanSubmit: tổ trưởng gửi được; CanApprove, CanReturn: hiệu phó duyệt hoặc trả lại được.
+/// Một đơn nghỉ của giáo viên. SlotIds trống nghĩa là nghỉ cả ngày; có thì chỉ nghỉ các tiết đó và FromDate = ToDate.
+/// Status: Requested (chờ Hiệu trưởng duyệt) / Approved / Rejected (kèm RejectReason) / Withdrawn. PendingCount chỉ tính tiết Chờ xử lý chưa kết thúc;
+/// MissedCount là tiết Chờ xử lý đã kết thúc mà không ai xử lý. IsPast: các ngày nghỉ đã qua, chỉ để tra cứu.
+/// CanDecide: Hiệu trưởng duyệt hoặc từ chối được. CanWithdraw: giáo viên rút được.
 /// </summary>
 public record AbsenceDto(
-    int AbsenceId, int TeacherId, string TeacherName, string? TeacherAbbr, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int> SlotIds,
-    string? Reason, string? DeclaredByName, DateTime CreatedAt, int PendingCount, int HandledCount, bool CanDelete, int MissedCount, bool IsPast,
-    int AwaitingCount, int DecidedCount, bool CanApprove, string Status, DateTime? SubmittedAt, string? ReturnReason, int DecidableCount, bool CanSubmit, bool CanReturn);
+    int AbsenceId, int TeacherId, string TeacherName, string? TeacherAbbr, string? DepartmentName, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int> SlotIds,
+    string? Reason, DateTime CreatedAt, string Status, string? DecidedByName, DateTime? DecidedAt, string? RejectReason,
+    int PendingCount, int HandledCount, int MissedCount, bool IsPast, bool CanDecide, bool CanWithdraw);
 /// <summary>
-/// Một tiết của khai báo vắng, theo tình trạng HIỆN TẠI (kể cả khi hiệu phó sửa tay sau khi duyệt). Status: Pending (còn chờ, kèm đề xuất của tổ trưởng nếu có),
-/// Scheduled (có người dạy, TeacherName) hoặc Cancelled (đã hủy). Ended: tiết đã kết thúc; Pending mà Ended là tiết bỏ lỡ.
+/// Một tiết của đơn nghỉ, theo tình trạng HIỆN TẠI. Status: Pending (còn chờ), Scheduled (có người dạy, TeacherName) hoặc Cancelled (đã hủy).
+/// Ended: tiết đã kết thúc; Pending mà Ended là tiết bỏ lỡ.
 /// </summary>
 public record AbsenceSessionDto(
     long SessionId, DateOnly Date, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
-    string ClassName, string SubjectName, string CampusName, string Status, string? TeacherName,
-    string? ProposedAction, string? ProposedTeacherName, bool Ended);
-public record DeclareAbsenceRequest(int TeacherId, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int>? SlotIds, string? Reason);
-public record DeclareAbsenceResultDto(int AbsenceId, int PendingCount);
-public record DeleteAbsenceResultDto(int RestoredCount);
+    string ClassName, string SubjectName, string CampusName, string Status, string? TeacherName, bool Ended);
+/// <summary>Giáo viên gửi đơn nghỉ: theo ngày (SlotIds trống) hoặc theo tiết của một ngày. Lý do bắt buộc.</summary>
+public record SubmitLeaveRequest(DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int>? SlotIds, string? Reason);
+/// <summary>Lý do Hiệu trưởng từ chối đơn (bắt buộc, tối đa 300 ký tự).</summary>
+public record RejectLeaveRequest(string Reason);
+/// <summary>Trạng thái đơn sau thao tác; PendingCount là số tiết chuyển Chờ xử lý khi duyệt.</summary>
+public record AbsenceStateDto(int AbsenceId, string Status, int PendingCount);
 
 public record PendingSessionDto(
     long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     int ClassId, string ClassName, int SubjectId, string SubjectName, string SubjectAbbr,
-    int? AbsenceId, string? AbsentTeacherName, string? Note,
-    string CampusName, string? ProposedAction, int? ProposedTeacherId, string? ProposedTeacherName,
+    int? AbsenceId, string? AbsentTeacherName, string? Note, string CampusName,
     string? AbsenceReason, DateOnly? AbsenceFrom, DateOnly? AbsenceTo);
-/// <summary>Tổ trưởng quyết định một tiết Chờ xử lý bằng đề xuất. Action: Substitute (cần TeacherId), Cancel hoặc Clear (bỏ đề xuất). Hiệu phó duyệt.</summary>
-public record ProposeSessionRequest(string Action, int? TeacherId);
-/// <summary>
-/// Kết quả hiệu phó duyệt một khai báo: số tiết dạy thay và hủy đã áp ở phân hiệu mình; OtherCampusPendingCount là tiết còn chờ hiệu phó phân hiệu khác duyệt;
-/// LeftPendingCount là tiết ở phân hiệu mình chưa có đề xuất (môn của tổ khác), hiệu phó xử lý riêng trên lưới Điều chỉnh.
-/// </summary>
-public record ApproveAbsenceResultDto(int AbsenceId, int SubstitutedCount, int CancelledCount, int OtherCampusPendingCount, int LeftPendingCount);
-/// <summary>Lý do hiệu phó trả khai báo về cho tổ trưởng (bắt buộc, tối đa 300 ký tự).</summary>
-public record ReturnAbsenceRequest(string Reason);
-/// <summary>Trạng thái khai báo sau khi tổ trưởng gửi duyệt hoặc hiệu phó trả lại.</summary>
-public record AbsenceStateDto(int AbsenceId, string Status);
 /// <summary>Action: Substitute (chọn giáo viên dạy thay) hoặc Cancel (hủy).</summary>
 public record ResolvePendingRequest(string Action, int? TeacherId);

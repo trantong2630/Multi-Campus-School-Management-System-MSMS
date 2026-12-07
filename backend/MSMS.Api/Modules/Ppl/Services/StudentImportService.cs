@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Excel;
 using MSMS.Api.Common.Text;
@@ -14,10 +15,11 @@ namespace MSMS.Api.Modules.Ppl.Services;
 /// <summary>
 /// BR-11 — import học sinh một bước: validate TOÀN BỘ file rồi ghi trong một transaction; có một lỗi là không ghi gì.
 /// Một dòng = một học sinh kèm phụ huynh đại diện, tạo tối đa bốn thứ: hồ sơ học sinh, ghi danh (chỉ khi cột Tên lớp có giá trị,
-/// hiệu lực từ ngày bắt đầu năm học), hồ sơ phụ huynh và liên kết. Học sinh nhận diện theo Số định danh, phụ huynh theo số điện thoại.
+/// hiệu lực từ ngày bắt đầu năm học), hồ sơ phụ huynh và liên kết. Không có Tên lớp thì bắt buộc cột Khối: học sinh vào danh sách
+/// chờ xếp lớp của khối đó tại phân hiệu trong ô meta, hiệu phó phân hiệu xếp sau (SCH-05). Học sinh nhận diện theo Số định danh, phụ huynh theo số điện thoại.
 /// Người đã có bị bỏ qua cả dòng, import không bao giờ cập nhật hồ sơ cũ và không tự tạo lớp.
 /// </summary>
-public sealed class StudentImportService(MsmsDbContext db, IClock clock)
+public sealed class StudentImportService(MsmsDbContext db, IClock clock, ScopeResolver scope)
 {
     private const string SheetName = "03_Hoc_sinh";
     private const int YearRow = 3, CampusRow = 4, HeaderRow = 6, InputRows = 200;
@@ -25,12 +27,13 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
     [
         "Họ và tên", "Ngày sinh", "Giới tính", "Địa chỉ", "Tên lớp",
         "Phụ huynh — Họ và tên", "Phụ huynh — Quan hệ", "Phụ huynh — Số điện thoại", "Phụ huynh — Email", "Số định danh",
+        "Khối", "Điểm khảo sát",
     ];
     private static readonly int[] RequiredColumns = [1, 2, 6, 7, 8, 10];
-    private static readonly double[] ColumnWidths = [26, 13, 10, 34, 12, 26, 14, 18, 26, 16];
+    private static readonly double[] ColumnWidths = [26, 13, 10, 34, 12, 26, 14, 18, 26, 16, 8, 14];
 
     private const int ColName = 1, ColDob = 2, ColGender = 3, ColAddress = 4, ColClass = 5,
-        ColParentName = 6, ColRelation = 7, ColPhone = 8, ColParentEmail = 9, ColNationalId = 10;
+        ColParentName = 6, ColRelation = 7, ColPhone = 8, ColParentEmail = 9, ColNationalId = 10, ColGrade = 11, ColEntrance = 12;
 
     /// <summary>Mẫu cố định, bố cục và kiểu dáng khớp sheet 03_Hoc_sinh của MSMS_Excel_Import_Templates.xlsx. Có thể điền sẵn hai ô meta.</summary>
     public async Task<FileContentResult> BuildTemplateAsync(int? yearId, int? campusId)
@@ -47,7 +50,8 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
         ws.WriteNote(2,
             "Mỗi dòng là một học sinh MỚI kèm phụ huynh đại diện. Khai Năm học và Phân hiệu ở hai ô meta bên dưới — mỗi file một phân hiệu. "
             + "KHÔNG có cột mã: hệ thống tự sinh mã HS, mã PH và tên đăng nhập. Cột Tên lớp có giá trị thì xếp lớp luôn, hiệu lực từ ngày bắt đầu năm học; "
-            + "lớp phải được tạo trước. Phụ huynh nhận diện theo số điện thoại — cùng số thì dùng chung một hồ sơ và liên kết nhiều con. "
+            + "lớp phải được tạo trước. Để trống Tên lớp thì điền Khối (6–9): học sinh vào danh sách chờ xếp lớp, hiệu phó phân hiệu chia lớp sau; "
+            + "Điểm khảo sát (tổng điểm đầu vào, 0–100) giúp chia lớp đều trình độ. Phụ huynh nhận diện theo số điện thoại — cùng số thì dùng chung một hồ sơ và liên kết nhiều con. "
             + "Học sinh nhận diện theo Số định danh (12 chữ số, duy nhất toàn trường, cột định dạng Text để giữ số 0 đầu); đã có thì bỏ qua cả dòng. Ô tô cam là cột bắt buộc.",
             last, 40);
 
@@ -91,7 +95,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
     }
 
     private sealed record ValidRow(int Row, string Name, DateOnly Dob, string NationalId, string? Gender, string? Address, int? ClassId,
-        string ParentName, string Relationship, string Phone, string? ParentEmail, int? ExistingParentId);
+        string ParentName, string Relationship, string Phone, string? ParentEmail, int? ExistingParentId, byte? PendingGrade, decimal? EntranceScore);
 
     public async Task<StudentImportResult> ImportAsync(Stream stream)
     {
@@ -117,6 +121,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
             // Hai ô meta bắt buộc, áp dụng cho mọi dòng.
             var year = await ReadYearAsync(ws, errors);
             var campus = await ReadCampusAsync(ws, errors);
+            if (campus is not null) await scope.EnsureCanManagePupilsAsync(campus.CampusId);
             var classes = year is not null && campus is not null
                 ? (await db.Class.AsNoTracking().Where(c => c.CampusId == campus.CampusId && c.AcademicYearId == year.AcademicYearId).ToListAsync())
                     .ToDictionary(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase)
@@ -188,6 +193,29 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
                     else classId = cls.ClassId;
                 }
 
+                // Khối: bắt buộc khi để trống Tên lớp; có lớp thì khối (nếu điền) phải khớp khối của lớp.
+                byte? pendingGrade = null;
+                var gradeText = ws.Cell(row, ColGrade).Text();
+                byte grade = 0;
+                if (gradeText.Length > 0 && !(byte.TryParse(gradeText, out grade) && grade is >= 6 and <= 9))
+                    Err(ColGrade, "Khối chỉ gồm 6, 7, 8 hoặc 9.");
+                else if (className.Length == 0)
+                {
+                    if (gradeText.Length == 0) Err(ColGrade, "Chưa có Tên lớp thì phải điền Khối (6–9) để học sinh vào danh sách chờ xếp lớp.");
+                    else pendingGrade = grade;
+                }
+                else if (gradeText.Length > 0 && classId is not null && classes[className].GradeLevel != grade)
+                    Err(ColGrade, $"Lớp \"{className}\" thuộc khối {classes[className].GradeLevel}, không khớp khối {grade}. Sửa lại cho khớp hoặc để trống Khối.");
+
+                decimal? entrance = null;
+                var entranceText = ws.Cell(row, ColEntrance).Text().Replace(',', '.');
+                if (entranceText.Length > 0)
+                {
+                    if (decimal.TryParse(entranceText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var e) && e is >= 0 and <= 100)
+                        entrance = Math.Round(e, 2);
+                    else Err(ColEntrance, "Điểm khảo sát phải là số từ 0 đến 100.");
+                }
+
                 var parentName = ws.Cell(row, ColParentName).Text();
                 if (parentName.Length == 0) Err(ColParentName, "Thiếu họ và tên phụ huynh. Mỗi học sinh có đúng một phụ huynh đại diện.");
                 else if (parentName.Length > 150) Err(ColParentName, "Họ và tên phụ huynh tối đa 150 ký tự.");
@@ -226,7 +254,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
 
                 if (errors.Count == rowErrors)
                     valid.Add(new ValidRow(row, name, dob, nationalId, gender, address.Length > 0 ? address : null, classId,
-                        parentName, relationship, phone, parentEmail.Length > 0 ? parentEmail : null, existingParentId));
+                        parentName, relationship, phone, parentEmail.Length > 0 ? parentEmail : null, existingParentId, pendingGrade, entrance));
             }
 
             if (errors.Count > 0) return Rejected(errors, skipped, warnings);
@@ -243,7 +271,11 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock)
                     PersonType = "Student", PersonCode = await PersonCodes.NextAsync(db, PersonCodes.Student),
                     FullName = v.Name, DateOfBirth = v.Dob, NationalId = v.NationalId, Gender = v.Gender, Address = v.Address, CreatedAt = clock.Now,
                 };
-                var profile = new StudentProfile { Student = student, Status = "Studying", AdmissionDate = year!.StartDate };
+                var profile = new StudentProfile
+                {
+                    Student = student, Status = "Studying", AdmissionDate = year!.StartDate, EntranceScore = v.EntranceScore,
+                    PendingGradeLevel = v.ClassId is null ? v.PendingGrade : null, PendingCampusId = v.ClassId is null ? campus!.CampusId : null,
+                };
                 db.Person.Add(student);
                 db.StudentProfile.Add(profile);
                 students++;

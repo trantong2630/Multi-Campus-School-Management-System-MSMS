@@ -8,7 +8,8 @@ public record StaffDto(
     int StaffId, string PersonCode, string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Email,
     int PrimaryCampusId, string PrimaryCampusName, int? DepartmentId, string? DepartmentName,
     string? TeacherAbbr, string? Position, bool IsActive,
-    int? AccountId, string? AccountType, string? AccountStatus);
+    int? AccountId, string? AccountType, string? AccountStatus,
+    string? Qualification = null, string? Specialization = null);
 
 // PPL-01 Hồ sơ cán bộ (4.3.2), chỉ xem.
 public record StaffDetailDto(
@@ -22,9 +23,11 @@ public record StaffResponsibilityDto(string Kind, string TargetName, string? Tar
 /// <summary>Một cặp lớp – môn cán bộ đang dạy theo thời khóa biểu đã phát hành của học kỳ hiện hành, kèm số tiết mỗi tuần.</summary>
 public record StaffTeachingDto(int ClassId, string ClassName, string CampusName, int SubjectId, string SubjectName, int PeriodsPerWeek);
 
+/// <summary>Qualification: trình độ đào tạo cao nhất (College, Bachelor, Master, Doctor); Specialization: chuyên ngành đào tạo.</summary>
 public record StaffRequest(
     string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Email,
-    int PrimaryCampusId, int? DepartmentId, string? TeacherAbbr, string? Position);
+    int PrimaryCampusId, int? DepartmentId, string? TeacherAbbr, string? Position,
+    string? Qualification = null, string? Specialization = null);
 
 public record StaffImportSkipped(int Row, string FullName, string Reason, string? PersonCode = null);
 
@@ -55,11 +58,15 @@ public record StudentImportResult(bool Accepted, int Students, int Enrollments, 
 // PPL-02 Danh bạ học sinh (4.3.12–4.3.15)
 public record StudentDto(
     int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth, string NationalId, string? Gender, string? PhoneNumber, string? Address,
-    string Status, string? Note, int? CampusId, string? CampusName, int? ClassId, string? ClassName, string? GuardianName, string? GuardianPhone);
+    string Status, string? Note, int? CampusId, string? CampusName, int? ClassId, string? ClassName, string? GuardianName, string? GuardianPhone,
+    byte? PendingGradeLevel = null, int? PendingCampusId = null, string? PendingCampusName = null, decimal? EntranceScore = null);
 
-/// <summary>ClassId chỉ dùng khi tạo mới: có thì ghi danh luôn vào lớp đó (cùng transaction); khi sửa hồ sơ thì bỏ qua.</summary>
+/// <summary>
+/// ClassId chỉ dùng khi tạo mới: có thì ghi danh luôn vào lớp đó (cùng transaction); khi sửa hồ sơ thì bỏ qua.
+/// Không chọn lớp thì bắt buộc khai khối và phân hiệu chờ xếp lớp (SCH-05); điểm khảo sát đầu vào không bắt buộc.
+/// </summary>
 public record StudentRequest(string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Address, string? Note,
-    int? ClassId = null);
+    int? ClassId = null, byte? PendingGradeLevel = null, int? PendingCampusId = null, decimal? EntranceScore = null);
 
 // PPL-03 Danh bạ phụ huynh (4.3.22–4.3.26)
 public record GuardianDto(
@@ -79,7 +86,8 @@ public record StudentDetailDto(
     string Status, string? Note, DateOnly? AdmissionDate, DateOnly? LeftDate,
     int? ClassId, string? ClassName, string? CampusName,
     StudentGuardianDto? Guardian,
-    IReadOnlyList<StudentEnrollmentDto> Enrollments);
+    IReadOnlyList<StudentEnrollmentDto> Enrollments,
+    byte? PendingGradeLevel = null, string? PendingCampusName = null, decimal? EntranceScore = null);
 
 public record StudentGuardianDto(int ParentId, string PersonCode, string FullName, string? Relationship, string? PhoneNumber, string? Email);
 

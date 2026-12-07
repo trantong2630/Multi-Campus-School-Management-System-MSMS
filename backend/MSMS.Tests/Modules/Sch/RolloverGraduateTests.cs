@@ -23,7 +23,7 @@ public class RolloverGraduateTests
     {
         var db = NewDb();
         var clock = ClockAt(new DateOnly(2027, 6, 10));
-        var user = UserOf(AccountTypes.SchoolAdmin);
+        var user = UserOf(AccountTypes.OfficeStaff);
         AddCampus(db, Campus1, "Phân hiệu 1");
         AddYear(db, Year1, "2026-2027", new DateOnly(2026, 9, 5), Year1End, current: true);
         AddYear(db, Year2, "2027-2028", new DateOnly(2027, 9, 5), new DateOnly(2028, 5, 31));
@@ -41,7 +41,7 @@ public class RolloverGraduateTests
         db.SaveChanges();
         var svc = new EnrollmentService(db, clock, user, new ScopeResolver(db, user, clock), new AuditWriter(db, user, clock),
             new SessionService(db, clock, Options.Create(new JwtOptions())));
-        return (db, svc, new RolloverService(db, clock));
+        return (db, svc, new RolloverService(db, clock, svc));
     }
 
     [Fact]

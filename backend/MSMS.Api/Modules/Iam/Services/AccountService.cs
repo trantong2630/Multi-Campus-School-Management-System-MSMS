@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,7 @@ namespace MSMS.Api.Modules.Iam.Services;
 public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock clock, AuditWriter audit, SessionService sessions, NotificationSender notifier)
 {
     private static readonly string[] StaffTypes =
-        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.Teacher];
+        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.OfficeStaff, AccountTypes.Teacher];
 
     public Task<PagedResult<AccountDto>> ListAsync(string? search, string? accountType, string? status, int? campusId, int page, int pageSize)
     {
@@ -427,7 +427,7 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
             ("Loại tài khoản", i => i.AccountType switch
             {
                 AccountTypes.SchoolAdmin => "Quản trị hệ thống", AccountTypes.Principal => "Hiệu trưởng",
-                AccountTypes.VicePrincipal => "Hiệu phó", AccountTypes.Teacher => "Giáo viên",
+                AccountTypes.VicePrincipal => "Hiệu phó", AccountTypes.OfficeStaff => "Nhân viên hành chính", AccountTypes.Teacher => "Giáo viên",
                 AccountTypes.Student => "Học sinh", AccountTypes.Parent => "Phụ huynh", _ => i.AccountType,
             }),
         };

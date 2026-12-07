@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
@@ -27,15 +27,14 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
     public Expression<Func<TeachingSession, bool>> NotEnded() => SessionLockRules.NotEnded(clock);
 
     /// <summary>
-    /// Điều kiện truy vấn: tiết Chờ xử lý đang chờ tổ trưởng (BR-16) — thuộc khai báo vắng chưa gửi duyệt, môn thuộc tổ của giáo viên vắng, và tổ đang có tổ trưởng.
-    /// Hiệu phó chưa xử lý được tiết này cho tới khi tổ trưởng gửi duyệt. Tổ không có tổ trưởng đương nhiệm thì không ai gửi được nên hiệu phó xử lý như thường.
+    /// Điều kiện truy vấn: tiết Chờ xử lý do tổ trưởng lo (BR-16) — thuộc đơn nghỉ đã duyệt của giáo viên mà tổ của giáo viên đang có tổ trưởng.
+    /// Hiệu phó không xử lý các tiết này; tổ không có tổ trưởng đương nhiệm thì hiệu phó xử lý như thường.
     /// </summary>
     public Expression<Func<TeachingSession, bool>> AwaitingHead()
     {
         var heads = db.DepartmentHead.Where(EffectivePeriod.CurrentResponsibility<DepartmentHead>(clock.Today));
-        return s => s.Status == "Pending" && s.TeacherAbsence != null && s.TeacherAbsence.SubmittedAt == null
-                    && s.TeacherAbsence.Teacher.DepartmentId == s.Subject.DepartmentId
-                    && heads.Any(h => h.DepartmentId == s.Subject.DepartmentId);
+        return s => s.Status == "Pending" && s.TeacherAbsence != null
+                    && heads.Any(h => h.DepartmentId == s.TeacherAbsence.Teacher.DepartmentId);
     }
 
     /// <summary>Tổ trưởng đương nhiệm của một tổ (BR-09).</summary>
@@ -98,11 +97,11 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
             throw ApiException.BadRequest($"{teacherName} đã có tiết ở lớp {busy.Class} ({busy.Campus}) cùng ngày {date:dd/MM/yyyy} và cùng khung giờ. Chọn giáo viên khác.");
     }
 
-    /// <summary>BR-16: giáo viên đang có khai báo vắng phủ ngày và tiết của tiết học thì không được xếp dạy.</summary>
+    /// <summary>BR-16: giáo viên có đơn nghỉ đã duyệt phủ ngày và tiết của tiết học thì không được xếp dạy.</summary>
     public async Task EnsureTeacherNotAbsentAsync(int teacherId, string teacherName, DateOnly date, PeriodSlot slot)
     {
         if (await db.TeacherAbsence.Where(a => a.TeacherId == teacherId).Covering(date, slot.PeriodSlotId).AnyAsync())
-            throw ApiException.BadRequest($"{teacherName} có khai báo vắng phủ ngày {date:dd/MM/yyyy}, {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} tiết {slot.PeriodNo}. Chọn giáo viên khác.");
+            throw ApiException.BadRequest($"{teacherName} có đơn nghỉ đã duyệt phủ ngày {date:dd/MM/yyyy}, {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} tiết {slot.PeriodNo}. Chọn giáo viên khác.");
     }
 
     /// <summary>BR-13: mỗi lớp tối đa một tiết Đã xếp lịch hoặc Chờ xử lý tại một (ngày, khung giờ).</summary>
@@ -150,10 +149,6 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
         notifier.Add(await ViceIdsAsync(campusId), NotificationTypes.SessionPending, title, body,
             absenceId is null ? null : "TeacherAbsence", absenceId);
 
-    /// <summary>Báo tổ trưởng khi hiệu phó trả khai báo vắng về (loại SessionPending, BR-26); mở thông báo dẫn tới danh sách khai báo của tổ.</summary>
-    public void NotifyAbsenceReturned(IReadOnlyCollection<int> personIds, int absenceId, string title, string body) =>
-        notifier.Add(personIds, NotificationTypes.SessionPending, title, body, "TeacherAbsence", absenceId);
-
     public Task<List<int>> ViceIdsAsync(int campusId)
     {
         var today = clock.Today;
@@ -191,11 +186,11 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
         $"{subjectName} lớp {className}, {WeekdayLabel(date)} {date:dd/MM/yyyy}, {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} tiết {slot.PeriodNo}";
 }
 
-/// <summary>Khai báo vắng phủ một (ngày, tiết): ngày nằm trong khoảng, và danh sách tiết trống (cả ngày) hoặc có chứa tiết đó.</summary>
+/// <summary>Đơn nghỉ đã duyệt phủ một (ngày, tiết): ngày nằm trong khoảng, và danh sách tiết trống (cả ngày) hoặc có chứa tiết đó.</summary>
 public static class AbsenceQueries
 {
     public static IQueryable<TeacherAbsence> Covering(this IQueryable<TeacherAbsence> q, DateOnly date, int slotId) =>
-        q.Where(a => a.FromDate <= date && a.ToDate >= date && (a.SlotIds == null || ("," + a.SlotIds + ",").Contains("," + slotId + ",")));
+        q.Where(a => a.Status == "Approved" && a.FromDate <= date && a.ToDate >= date && (a.SlotIds == null || ("," + a.SlotIds + ",").Contains("," + slotId + ",")));
 
     public static List<int> ParseSlots(string? slotIds) =>
         string.IsNullOrEmpty(slotIds) ? [] : slotIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();

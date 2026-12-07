@@ -9,13 +9,18 @@ public record CampusRequest(string Code, string Name, string? Address, string? P
 // SCH-02 Tổ chuyên môn & Môn học
 public record DepartmentDto(int DepartmentId, string Name, string? Description, bool IsActive, int SubjectCount);
 public record DepartmentRequest(string Name, string? Description);
-public record SubjectDto(int SubjectId, int DepartmentId, string DepartmentName, string Name, string Abbreviation, bool IsActive);
-public record SubjectRequest(int DepartmentId, string Name, string Abbreviation);
+/// <summary>AssessmentType: Score (chấm điểm kết hợp nhận xét) hoặc Comment (chỉ nhận xét); RegularScoreCount: số cột thường xuyên mỗi học kỳ (2–4, BR-30).</summary>
+public record SubjectDto(int SubjectId, int DepartmentId, string DepartmentName, string Name, string Abbreviation, bool IsActive,
+    string AssessmentType = "Score", byte RegularScoreCount = 4);
+public record SubjectRequest(int DepartmentId, string Name, string Abbreviation, string? AssessmentType = null, byte? RegularScoreCount = null);
 
 // SCH-03 Năm học, Học kỳ, Ngày nghỉ
-public record SemesterDto(int SemesterId, byte SemesterNo, string Name, DateOnly StartDate, DateOnly EndDate);
+/// <summary>GradeEntryFrom/Until: thời hạn nhập điểm của học kỳ (BR-31); để trống là theo đúng ngày đầu, ngày cuối học kỳ.</summary>
+public record SemesterDto(int SemesterId, byte SemesterNo, string Name, DateOnly StartDate, DateOnly EndDate,
+    DateOnly? GradeEntryFrom = null, DateOnly? GradeEntryUntil = null);
 public record AcademicYearDto(int AcademicYearId, string Name, DateOnly StartDate, DateOnly EndDate, bool IsCurrent, IReadOnlyList<SemesterDto> Semesters,
-    DateOnly Semester1LatestEnd, DateOnly Semester2LatestEnd);
+    DateOnly Semester1LatestEnd, DateOnly Semester2LatestEnd, DateTime? ResultsApprovedAt = null);
+public record GradeWindowRequest(DateOnly? From, DateOnly? Until);
 public record AcademicYearRequest(string Name, DateOnly StartDate, DateOnly EndDate);
 public record SemesterRange(DateOnly StartDate, DateOnly EndDate);
 public record SemestersRequest(SemesterRange Semester1, SemesterRange Semester2);
@@ -54,7 +59,14 @@ public record SchoolPrincipalDto(string? FullName);
 public record RosterItemDto(int EnrollmentId, int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth,
     string? Gender, DateOnly StartDate, DateOnly? EndDate, string? Reason);
 public record RosterDto(int ClassId, string ClassName, DateOnly Date, IReadOnlyList<RosterItemDto> Students);
-public record StudentCandidateDto(int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth, string? Gender = null);
+public record StudentCandidateDto(int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth, string? Gender = null,
+    byte? PendingGradeLevel = null, decimal? EntranceScore = null);
+/// <summary>Chia tự động danh sách chờ xếp lớp của một khối, một phân hiệu vào các lớp được chọn (SCH-05).</summary>
+public record AutoPlacementRequest(int YearId, int CampusId, byte GradeLevel, List<int> ClassIds);
+public record PlacementPupilDto(int StudentId, string PersonCode, string FullName, string? Gender, decimal? EntranceScore);
+public record PlacementClassDto(int ClassId, string ClassName, int Existing, int Male, int Female, IReadOnlyList<PlacementPupilDto> Added);
+public record PlacementItem(int StudentId, int ClassId);
+public record PlacementApplyRequest(List<PlacementItem> Items, DateOnly StartDate);
 public record EnrollRequest(int StudentId, DateOnly StartDate);
 public record TransferRequest(int ToClassId, DateOnly EffectiveDate);
 public record CloseEnrollmentRequest(string Reason);
@@ -71,23 +83,30 @@ public record DepartmentStatDto(int DepartmentId, string? HeadName, int TeacherC
 public record SubjectStatDto(int SubjectId, int TeacherCount, int ClassCount);
 public record CatalogStatsDto(string? SemesterName, IReadOnlyList<DepartmentStatDto> Departments, IReadOnlyList<SubjectStatDto> Subjects,
     int? TeachersWithoutDepartment);
-/// <summary>Số học sinh đang học mà chưa có ghi danh hiệu lực. Chỉ School Admin nhận (người ghi danh); vai trò khác nhận null.</summary>
+/// <summary>Số học sinh đang chờ xếp lớp ở phân hiệu mình phụ trách. Chỉ hiệu phó nhận (người xếp lớp); vai trò khác nhận null.</summary>
 public record ClassStatsDto(int? StudentsWithoutClass);
 
 // SCH-06 Kết chuyển năm học
 public record RolloverTargetDto(int ClassId, string Name, byte GradeLevel, bool IsActive);
+/// <summary>
+/// Một lớp năm cũ: Target là lớp năm mới nhận học sinh lên lớp (tạo từ lớp này hoặc trùng tên đề xuất: khối kế tiếp, cùng phân hiệu; khối 9 không có).
+/// SuggestedName/SuggestedGrade là gợi ý khi tạo lớp đó. Promoted/Retained/Graduated/Undecided đếm theo kết quả năm học đã duyệt (BR-33);
+/// Done là lớp đã kết chuyển xong.
+/// </summary>
 public record RolloverRowDto(int SourceClassId, string SourceName, int CampusId, string CampusName, byte GradeLevel,
-    int StudentCount, int AlreadyEnrolled, string SuggestedName, byte? SuggestedGrade, RolloverTargetDto? Target);
+    int StudentCount, int AlreadyEnrolled, string SuggestedName, byte? SuggestedGrade, RolloverTargetDto? Target,
+    int Promoted = 0, int Retained = 0, int Graduated = 0, int Undecided = 0, bool Done = false);
 public record RolloverClassItem(int SourceClassId, string Name, byte GradeLevel);
 public record RolloverCreateRequest(int FromYearId, int ToYearId, List<RolloverClassItem> Items);
 public record RolloverCreateResult(int Created, IReadOnlyList<ClassDto> Classes);
-public record RolloverMovePair(int SourceClassId, int TargetClassId);
+/// <summary>TargetClassId: lớp năm mới nhận học sinh lên lớp; lớp cuối cấp (chỉ có tốt nghiệp và ở lại) để trống.</summary>
+public record RolloverMovePair(int SourceClassId, int? TargetClassId);
 public record RolloverMoveRequest(List<RolloverMovePair> Pairs);
-public record RolloverMoveItemResult(int SourceClassId, int TargetClassId, int Moved, int Skipped);
-public record RolloverMoveResult(int Moved, int Skipped, IReadOnlyList<RolloverMoveItemResult> Items);
-/// <summary>Học sinh còn học ở cuối năm cũ của một lớp, kèm lớp năm mới em đã được xếp (nếu có).</summary>
+public record RolloverMoveItemResult(int SourceClassId, int? TargetClassId, int Promoted, int Retained, int Graduated);
+public record RolloverMoveResult(int Promoted, int Retained, int Graduated, IReadOnlyList<RolloverMoveItemResult> Items);
+/// <summary>Học sinh còn học ở cuối năm cũ của một lớp, kèm kết quả năm học và lớp năm mới em đã được xếp (nếu có).</summary>
 public record RolloverStudentDto(int StudentId, string PersonCode, string FullName, int? NewClassId, string? NewClassName, bool Graduated = false,
-    DateOnly? DateOfBirth = null, string? Gender = null);
+    DateOnly? DateOfBirth = null, string? Gender = null, string? Outcome = null, bool Waiting = false);
 public record GraduateRequest(List<int> StudentIds);
-public record RolloverStudentsMoveRequest(int FromClassId, int ToClassId, List<int> StudentIds);
-public record RolloverUndoRequest(List<int> EnrollmentIds);
+/// <summary>Hoàn tác kết chuyển một lớp năm cũ (trước khi năm mới bắt đầu).</summary>
+public record RolloverUndoRequest(int SourceClassId, int ToYearId);

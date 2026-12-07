@@ -30,6 +30,7 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
         {
             x.StudentId, x.Student.PersonCode, x.Student.FullName, x.Student.DateOfBirth, x.Student.NationalId, x.Student.Gender,
             x.Student.PhoneNumber, x.Student.Address, x.Status, x.Note, x.AdmissionDate, x.LeftDate,
+            x.PendingGradeLevel, PendingCampusName = x.PendingCampus == null ? null : x.PendingCampus.Name, x.EntranceScore,
         }).FirstOrDefaultAsync() ?? throw ApiException.NotFound("Không tìm thấy hồ sơ học sinh.");
 
         var today = clock.Today;
@@ -51,7 +52,7 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
 
         return new StudentDetailDto(s.StudentId, s.PersonCode, s.FullName, s.DateOfBirth, s.NationalId, s.Gender, s.PhoneNumber, s.Address,
             s.Status, s.Note, s.AdmissionDate, s.LeftDate, current?.ClassId, current?.ClassName, current?.CampusName,
-            guardian, enrollmentRows);
+            guardian, enrollmentRows, s.PendingGradeLevel, s.PendingCampusName, s.EntranceScore);
     }
 
     public async Task<PagedResult<StudentDto>> ListAsync(int? yearId, int? campusId, int? classId, string? status, string? search, int page, int pageSize, int? gradeLevel = null)
@@ -88,13 +89,25 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
                 x.s.Student.Gender, x.s.Student.PhoneNumber, x.s.Student.Address, x.s.Status, x.s.Note,
                 x.Cur == null ? null : x.Cur.CampusId, x.Cur == null ? null : x.Cur.CampusName,
                 x.Cur == null ? null : x.Cur.ClassId, x.Cur == null ? null : x.Cur.ClassName,
-                x.Guardian == null ? null : x.Guardian.FullName, x.Guardian == null ? null : x.Guardian.PhoneNumber))
+                x.Guardian == null ? null : x.Guardian.FullName, x.Guardian == null ? null : x.Guardian.PhoneNumber,
+                x.s.PendingGradeLevel, x.s.PendingCampusId, x.s.PendingCampus == null ? null : x.s.PendingCampus.Name, x.s.EntranceScore))
             .ToPagedAsync(page, pageSize);
     }
 
+    /// <summary>
+    /// Tiếp nhận hồ sơ (nhân viên hành chính, hiệu trưởng, hiệu phó trong phân hiệu mình). Chọn lớp thì ghi danh luôn;
+    /// không chọn lớp thì học sinh vào danh sách chờ xếp lớp của khối và phân hiệu đã khai (SCH-05).
+    /// </summary>
     public async Task<StudentDto> CreateAsync(StudentRequest r)
     {
         var v = await ValidateAsync(null, r);
+        int? classCampus = null;
+        if (r.ClassId is { } cid)
+            classCampus = await db.Class.AsNoTracking().Where(c => c.ClassId == cid).Select(c => (int?)c.CampusId).FirstOrDefaultAsync()
+                ?? throw ApiException.BadRequest("Không tìm thấy lớp. Chọn lại lớp từ danh sách.");
+        (byte Grade, int CampusId)? pending = r.ClassId is null ? await ValidatePendingAsync(r.PendingGradeLevel, r.PendingCampusId) : null;
+        await scope.EnsureCanManagePupilsAsync(classCampus ?? pending!.Value.CampusId);
+
         await using var tx = await db.Database.BeginTransactionAsync();
         var person = new Person
         {
@@ -103,7 +116,11 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             CreatedAt = clock.Now,
         };
         db.Person.Add(person);
-        db.StudentProfile.Add(new StudentProfile { Student = person, Status = "Studying", AdmissionDate = clock.Today, Note = v.Note });
+        db.StudentProfile.Add(new StudentProfile
+        {
+            Student = person, Status = "Studying", AdmissionDate = clock.Today, Note = v.Note, EntranceScore = v.EntranceScore,
+            PendingGradeLevel = pending?.Grade, PendingCampusId = pending?.CampusId,
+        });
         await db.SaveChangesAsync();
 
         // Chọn lớp ngay khi tạo: ghi danh từ hôm nay, hoặc từ ngày đầu năm học nếu năm học chưa bắt đầu.
@@ -121,9 +138,27 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
 
     public async Task<StudentDto> UpdateAsync(int id, StudentRequest r)
     {
-        var student = await db.StudentProfile.Include(s => s.Student).FirstOrDefaultAsync(s => s.StudentId == id)
+        var visible = await scope.FilterStudentsAsync(db.StudentProfile.Where(s => s.StudentId == id));
+        var student = await visible.Include(s => s.Student).FirstOrDefaultAsync()
             ?? throw ApiException.NotFound("Không tìm thấy hồ sơ học sinh.");
         var v = await ValidateAsync(id, r);
+
+        // Học sinh đang chờ xếp lớp thì sửa được khối và phân hiệu chờ; đã có lớp thì giữ nguyên (đổi lớp làm ở Xếp lớp).
+        if (student.PendingGradeLevel is not null)
+        {
+            var pending = await ValidatePendingAsync(r.PendingGradeLevel, r.PendingCampusId);
+            await scope.EnsureCanManagePupilsAsync(student.PendingCampusId ?? pending.CampusId);
+            await scope.EnsureCanManagePupilsAsync(pending.CampusId);
+            student.PendingGradeLevel = pending.Grade;
+            student.PendingCampusId = pending.CampusId;
+        }
+        else
+        {
+            var campus = await db.Enrollment.AsNoTracking().Where(e => e.StudentId == id).OrderByDescending(e => e.StartDate)
+                .Select(e => (int?)e.Class.CampusId).FirstOrDefaultAsync();
+            if (campus is { } c) await scope.EnsureCanManagePupilsAsync(c);
+            else await scope.EnsureCanManagePupilsAsync(0);
+        }
 
         student.Student.FullName = v.FullName;
         student.Student.DateOfBirth = r.DateOfBirth;
@@ -132,6 +167,7 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
         student.Student.Address = v.Address;
         student.Student.UpdatedAt = clock.Now;
         student.Note = v.Note;
+        student.EntranceScore = v.EntranceScore;
         await db.SaveChangesAsync();
         return await GetAsync(id);
     }
@@ -150,8 +186,9 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
         var today = clock.Today;
         var open = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(today))
             .Where(e => ids.Contains(e.StudentId) && e.Student.Status == "Studying")
-            .Select(e => new { e.EnrollmentId, e.StudentId, StudentName = e.Student.Student.FullName, ClassName = e.Class.Name, e.Class.GradeLevel })
+            .Select(e => new { e.EnrollmentId, e.StudentId, StudentName = e.Student.Student.FullName, ClassName = e.Class.Name, e.Class.GradeLevel, e.Class.CampusId })
             .ToListAsync();
+        foreach (var campusId in open.Select(o => o.CampusId).Distinct()) await scope.EnsureCanManagePupilsAsync(campusId);
 
         var missing = ids.Except(open.Select(o => o.StudentId)).ToList();
         if (missing.Count > 0)
@@ -181,11 +218,22 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             .Select(e => new { e.ClassId, ClassName = e.Class.Name, e.Class.CampusId, CampusName = e.Class.Campus.Name }).FirstOrDefaultAsync();
         var g = await db.ParentStudentLink.AsNoTracking().Where(l => l.StudentId == id && l.IsPrimary)
             .Select(l => new { l.Parent.FullName, l.Parent.PhoneNumber }).FirstOrDefaultAsync();
+        var pendingCampus = s.PendingCampusId is { } pc ? await db.Campus.AsNoTracking().Where(c => c.CampusId == pc).Select(c => c.Name).FirstOrDefaultAsync() : null;
         return new StudentDto(s.StudentId, s.Student.PersonCode, s.Student.FullName, s.Student.DateOfBirth, s.Student.NationalId!, s.Student.Gender,
-            s.Student.PhoneNumber, s.Student.Address, s.Status, s.Note, cur?.CampusId, cur?.CampusName, cur?.ClassId, cur?.ClassName, g?.FullName, g?.PhoneNumber);
+            s.Student.PhoneNumber, s.Student.Address, s.Status, s.Note, cur?.CampusId, cur?.CampusName, cur?.ClassId, cur?.ClassName, g?.FullName, g?.PhoneNumber,
+            s.PendingGradeLevel, s.PendingCampusId, pendingCampus, s.EntranceScore);
     }
 
-    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Address, string? Note);
+    /// <summary>Khối 6–9 và phân hiệu còn hoạt động, dùng khi học sinh vào danh sách chờ xếp lớp.</summary>
+    private async Task<(byte Grade, int CampusId)> ValidatePendingAsync(byte? grade, int? campusId)
+    {
+        if (grade is not (>= 6 and <= 9)) throw ApiException.BadRequest("Chưa chọn lớp thì phải chọn khối (6–9) để vào danh sách chờ xếp lớp.");
+        if (campusId is not { } cid) throw ApiException.BadRequest("Chưa chọn lớp thì phải chọn phân hiệu sẽ xếp lớp.");
+        if (!await db.Campus.AnyAsync(c => c.CampusId == cid && c.IsActive)) throw ApiException.BadRequest("Phân hiệu không tồn tại hoặc đã ngừng hoạt động.");
+        return (grade.Value, cid);
+    }
+
+    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Address, string? Note, decimal? EntranceScore);
 
     private async Task<Validated> ValidateAsync(int? selfId, StudentRequest r)
     {
@@ -207,7 +255,9 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
                 throw ApiException.BadRequest($"Số định danh {nationalId} đã thuộc hồ sơ {owner.PersonCode} ({owner.FullName}). Mở hồ sơ đó để sửa thay vì tạo mới.");
         }
 
+        if (r.EntranceScore is < 0 or > 100) throw ApiException.BadRequest("Điểm khảo sát đầu vào phải từ 0 đến 100.");
+
         return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber),
-            Guard.Optional(r.Address, "Địa chỉ", 255), Guard.Optional(r.Note, "Ghi chú", 500));
+            Guard.Optional(r.Address, "Địa chỉ", 255), Guard.Optional(r.Note, "Ghi chú", 500), r.EntranceScore);
     }
 }

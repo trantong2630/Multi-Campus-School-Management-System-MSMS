@@ -102,7 +102,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Department == null ? null : s.Department.Name, s.TeacherAbbr, s.Position, s.IsActive,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
-                s.Staff.Account == null ? null : s.Staff.Account.Status))
+                s.Staff.Account == null ? null : s.Staff.Account.Status,
+                s.Qualification, s.Specialization))
             .ToPagedAsync(page, pageSize);
     }
 
@@ -124,6 +125,7 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         {
             Staff = person, PrimaryCampusId = r.PrimaryCampusId, DepartmentId = r.DepartmentId, TeacherAbbr = v.Abbr,
             Position = Guard.Optional(r.Position, "Chức danh", 100), IsActive = true,
+            Qualification = v.Qualification, Specialization = v.Specialization,
         });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -146,6 +148,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         staff.DepartmentId = r.DepartmentId;
         staff.TeacherAbbr = v.Abbr;
         staff.Position = Guard.Optional(r.Position, "Chức danh", 100);
+        staff.Qualification = v.Qualification;
+        staff.Specialization = v.Specialization;
         await db.SaveChangesAsync();
         return await GetAsync(id);
     }
@@ -184,10 +188,23 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Department == null ? null : s.Department.Name, s.TeacherAbbr, s.Position, s.IsActive,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
-                s.Staff.Account == null ? null : s.Staff.Account.Status))
+                s.Staff.Account == null ? null : s.Staff.Account.Status,
+                s.Qualification, s.Specialization))
             .FirstOrDefaultAsync();
 
-    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Email, string? Abbr);
+    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Email, string? Abbr,
+        string? Qualification = null, string? Specialization = null);
+
+    /// <summary>Trình độ đào tạo: Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ (lưu mã tiếng Anh). Nhận cả nhãn tiếng Việt trong file Excel.</summary>
+    public static string? ParseQualification(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "college" or "cao đẳng" or "cao dang" => "College",
+        "bachelor" or "đại học" or "dai hoc" or "cử nhân" or "cu nhan" => "Bachelor",
+        "master" or "thạc sĩ" or "thac si" => "Master",
+        "doctor" or "tiến sĩ" or "tien si" => "Doctor",
+        _ => "?",
+    };
 
     private async Task<Validated> ValidateAsync(int? selfId, StaffRequest r)
     {
@@ -233,6 +250,10 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 throw ApiException.BadRequest($"Số định danh {nationalId} đã thuộc hồ sơ {owner.PersonCode} ({owner.FullName}). Mở hồ sơ đó để sửa thay vì tạo mới.");
         }
 
-        return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber), email, abbr);
+        var qualification = ParseQualification(r.Qualification);
+        if (qualification == "?") throw ApiException.BadRequest("Trình độ đào tạo chỉ gồm Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ.");
+
+        return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber), email, abbr,
+            qualification, Guard.Optional(r.Specialization, "Chuyên ngành", 100));
     }
 }
