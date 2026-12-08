@@ -1,98 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, DatePicker, Form, Input, Modal, Segmented, Select } from 'antd';
+import { Button, Card, Form, Input, Modal, Select } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
-import type { Dayjs } from 'dayjs';
-import dayjs from 'dayjs';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { schApi } from '@/features/sch/api';
 import { DataTable } from '@/shared/components/DataTable';
 import { FormModal } from '@/shared/components/FormModal';
+import { emptyLeaveScope, LeaveScopeFields, leaveScopePayload, type LeaveScopeValue } from '@/shared/components/LeaveScopeFields';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { RowActions } from '@/shared/components/RowActions';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { confirmAction, showError } from '@/shared/lib/feedback';
-import { formatDate, formatDateTime, toDateString } from '@/shared/lib/format';
+import { formatDate, formatDateTime } from '@/shared/lib/format';
 import { parApi } from '../api';
-import type { LeaveDayInput, LeaveRequestItem } from '../types';
-
-type SubmitMode = 'range' | 'flexible';
-
-type DayKind = 'AllDay' | 'Morning' | 'Afternoon' | 'MorningPeriods' | 'AfternoonPeriods';
-
-interface LeaveDayFormValue {
-  date?: Dayjs;
-  kind?: DayKind;
-  slotIds?: number[];
-}
+import type { LeaveRequestItem } from '../types';
 
 interface SubmitLeaveValues {
   studentId: number;
-  range?: [Dayjs, Dayjs];
-  kind?: DayKind;
-  slotIds?: number[];
-  days: LeaveDayFormValue[];
+  scope: LeaveScopeValue;
   reason?: string;
 }
-
-const SESSION_OF_DAY_LABEL: Record<string, string> = {
-  AllDay: 'Cả ngày',
-  Morning: 'Buổi sáng',
-  Afternoon: 'Buổi chiều',
-};
-
-const DAY_KIND_OPTIONS: { label: string; value: DayKind }[] = [
-  { label: 'Cả ngày', value: 'AllDay' },
-  { label: 'Buổi sáng', value: 'Morning' },
-  { label: 'Buổi chiều', value: 'Afternoon' },
-  { label: 'Tiết lẻ - buổi sáng', value: 'MorningPeriods' },
-  { label: 'Tiết lẻ - buổi chiều', value: 'AfternoonPeriods' },
-];
-
-const PERIOD_OPTIONS = [1, 2, 3, 4, 5].map((no) => ({ label: `Tiết ${no}`, value: no }));
-
-const MODE_OPTIONS: { label: string; value: SubmitMode }[] = [
-  { label: 'Nghỉ liên tiếp (Khoảng ngày)', value: 'range' },
-  { label: 'Nghỉ linh hoạt (Theo từng ngày)', value: 'flexible' },
-];
-
-const isPeriodKind = (kind?: DayKind) => kind === 'MorningPeriods' || kind === 'AfternoonPeriods';
 
 const ellipsisStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 const PAGE_SIZE = 10;
 
-/** Tách kiểu nghỉ trên form thành (buổi, tiết) đúng với hợp đồng API. */
-const toSessionAndSlots = (kind: DayKind = 'AllDay', slotIds?: number[]) => ({
-  sessionOfDay: kind === 'AllDay' ? 'AllDay' : kind.startsWith('Morning') ? 'Morning' : 'Afternoon',
-  slotIds: isPeriodKind(kind) ? slotIds ?? [] : undefined,
-});
-
-const toLeaveDayInput = (day: LeaveDayFormValue): LeaveDayInput => ({
-  date: toDateString(day.date!),
-  ...toSessionAndSlots(day.kind, day.slotIds),
-});
-
-const formatSession = (record: LeaveRequestItem) => {
-  const session = SESSION_OF_DAY_LABEL[record.sessionOfDay] || record.sessionOfDay;
-  if (!record.slotIds) return session;
-  return `${session} - Tiết ${record.slotIds.split(',').join(', ')}`;
-};
-
 /**
- * PAR-01: Parent view leave requests for their children.
- * Features:
- * - View list of children
- * - View leave requests for selected child (kể cả tiết lẻ)
- * - Submit one continuous range (1 đơn) or flexible per-day rows (N đơn, một lần gửi)
- * - Withdraw pending leave request
+ * PAR-01: phụ huynh xem và gửi đơn xin nghỉ cho con. Phạm vi nghỉ dùng chung với đơn nghỉ của giáo viên: cả ngày trong một khoảng ngày, hoặc
+ * buổi sáng / buổi chiều / chọn tiết trong một ngày. Rút được đơn đang chờ duyệt.
  */
 export function ParentLeavePage() {
   const qc = useQueryClient();
   const [form] = Form.useForm<SubmitLeaveValues>();
   const [selectedStudentId, setSelectedStudentId] = useState<number | undefined>();
   const [modalOpen, setModalOpen] = useState(false);
-  const [mode, setMode] = useState<SubmitMode>('range');
   const [detail, setDetail] = useState<LeaveRequestItem | null>(null);
 
   // Get list of parent's children
@@ -117,28 +59,11 @@ export function ParentLeavePage() {
     placeholderData: (prev) => prev,
   });
 
-  // Chế độ range: 1 đơn duy nhất cho cả khoảng ngày; chế độ flexible: N đơn (mỗi ngày một đơn)
-  const handleSubmit = async (values: SubmitLeaveValues) => {
-    const reason = values.reason?.trim() || undefined;
+  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list, enabled: modalOpen });
 
-    if (mode === 'range') {
-      const [from, to] = values.range!;
-      const { sessionOfDay, slotIds } = toSessionAndSlots(values.kind, values.slotIds);
-      await parApi.leave.submitLeaveRequest({
-        studentId: values.studentId,
-        fromDate: toDateString(from),
-        toDate: toDateString(to),
-        sessionOfDay,
-        slotIds,
-        reason,
-      });
-    } else {
-      await parApi.leave.submitBulkLeaveRequests({
-        studentId: values.studentId,
-        reason,
-        days: values.days.map(toLeaveDayInput),
-      });
-    }
+  const handleSubmit = async (values: SubmitLeaveValues) => {
+    const scope = leaveScopePayload(values.scope, slots.data ?? [])!;
+    await parApi.leave.submitLeaveRequest({ studentId: values.studentId, ...scope, reason: values.reason?.trim() || undefined });
 
     setPage(1);
     void qc.invalidateQueries({ queryKey: ['par', 'leave', 'student', selectedStudentId] });
@@ -166,13 +91,11 @@ export function ParentLeavePage() {
 
   const openModal = () => {
     form.resetFields();
-    setMode('range');
     setModalOpen(true);
   };
 
   const closeModal = () => {
     setModalOpen(false);
-    setMode('range');
   };
 
   return (
@@ -231,10 +154,10 @@ export function ParentLeavePage() {
               render: (_: unknown, record: LeaveRequestItem) => formatDate(record.toDate),
             },
             {
-              title: 'Buổi / Tiết',
-              key: 'sessionOfDay',
+              title: 'Phạm vi',
+              key: 'scope',
               width: 180,
-              render: (_: unknown, record: LeaveRequestItem) => formatSession(record),
+              render: (_: unknown, record: LeaveRequestItem) => record.scopeLabel,
             },
             {
               title: 'Lý do',
@@ -306,21 +229,8 @@ export function ParentLeavePage() {
         onClose={closeModal}
         onSubmit={handleSubmit}
         okText="Gửi đơn"
-        initialValues={{
-          studentId: selectedStudentId,
-          kind: 'AllDay',
-          days: [{ kind: 'AllDay' }],
-        }}
+        initialValues={{ studentId: selectedStudentId, scope: emptyLeaveScope }}
       >
-        <Form.Item label="Chế độ gửi">
-          <Segmented<SubmitMode>
-            block
-            value={mode}
-            onChange={setMode}
-            options={MODE_OPTIONS}
-          />
-        </Form.Item>
-
         <Form.Item
           label="Học sinh"
           name="studentId"
@@ -335,119 +245,16 @@ export function ParentLeavePage() {
           />
         </Form.Item>
 
-        {mode === 'range' ? (
-          <>
-            <Form.Item
-              label="Khoảng ngày"
-              name="range"
-              rules={[{ required: true, message: 'Chọn ngày bắt đầu và ngày kết thúc.' }]}
-            >
-              <DatePicker.RangePicker
-                format="DD/MM/YYYY"
-                style={{ width: '100%' }}
-                disabledDate={(current) => current && current < dayjs().startOf('day')}
-              />
-            </Form.Item>
-
-            <Form.Item label="Kiểu nghỉ" name="kind" rules={[{ required: true, message: 'Chọn kiểu nghỉ.' }]}>
-              <Select options={DAY_KIND_OPTIONS} />
-            </Form.Item>
-
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, cur) => prev.kind !== cur.kind}
-            >
-              {({ getFieldValue }) =>
-                isPeriodKind(getFieldValue('kind')) ? (
-                  <Form.Item
-                    label="Các tiết nghỉ"
-                    name="slotIds"
-                    rules={[{ required: true, message: 'Chọn ít nhất một tiết.' }]}
-                  >
-                    <Select mode="multiple" options={PERIOD_OPTIONS} placeholder="Chọn tiết" />
-                  </Form.Item>
-                ) : null
-              }
-            </Form.Item>
-          </>
-        ) : (
-          <Form.Item label="Các ngày nghỉ" required>
-            <Form.List
-              name="days"
-              rules={[
-                {
-                  validator: async (_, days: LeaveDayFormValue[] | undefined) => {
-                    if (!days || days.length === 0) throw new Error('Thêm ít nhất một ngày nghỉ.');
-                  },
-                },
-              ]}
-            >
-              {(fields, { add, remove }, { errors }) => (
-                <>
-                  {fields.map((field) => (
-                    <div key={field.key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                      <Form.Item
-                        name={[field.name, 'date']}
-                        rules={[{ required: true, message: 'Chọn ngày.' }]}
-                        style={{ flex: '0 0 160px' }}
-                      >
-                        <DatePicker
-                          format="DD/MM/YYYY"
-                          style={{ width: '100%' }}
-                          placeholder="Ngày nghỉ"
-                          disabledDate={(current) => current && current < dayjs().startOf('day')}
-                        />
-                      </Form.Item>
-
-                      <Form.Item name={[field.name, 'kind']} style={{ flex: '0 0 190px' }}>
-                        <Select options={DAY_KIND_OPTIONS} />
-                      </Form.Item>
-
-                      <Form.Item
-                        noStyle
-                        shouldUpdate={(prev, cur) =>
-                          prev.days?.[field.name]?.kind !== cur.days?.[field.name]?.kind}
-                      >
-                        {({ getFieldValue }) =>
-                          isPeriodKind(getFieldValue(['days', field.name, 'kind'])) ? (
-                            <Form.Item
-                              name={[field.name, 'slotIds']}
-                              rules={[{ required: true, message: 'Chọn ít nhất một tiết.' }]}
-                              style={{ flex: 1 }}
-                            >
-                              <Select mode="multiple" options={PERIOD_OPTIONS} placeholder="Chọn tiết" />
-                            </Form.Item>
-                          ) : null
-                        }
-                      </Form.Item>
-
-                      {fields.length > 1 && (
-                        <Button
-                          type="text"
-                          danger
-                          icon={<Trash2 size={16} />}
-                          onClick={() => remove(field.name)}
-                          aria-label="Xóa ngày nghỉ"
-                        />
-                      )}
-                    </div>
-                  ))}
-
-                  <Form.ErrorList errors={errors} />
-
-                  <Button
-                    type="dashed"
-                    block
-                    icon={<Plus size={16} />}
-                    onClick={() => add({ kind: 'AllDay' })}
-                  >
-                    Thêm ngày nghỉ
-                  </Button>
-                </>
-              )}
-            </Form.List>
-          </Form.Item>
-        )}
+        <Form.Item
+          name="scope"
+          rules={[{
+            validator: (_, v: LeaveScopeValue) => (leaveScopePayload(v, slots.data ?? [])
+              ? Promise.resolve()
+              : Promise.reject(new Error(v.kind === 'AllDay' ? 'Chọn ngày bắt đầu và ngày kết thúc.' : v.kind === 'Periods' ? 'Chọn ngày và ít nhất một tiết.' : 'Chọn ngày nghỉ.'))),
+          }]}
+        >
+          <LeaveScopeFields slots={slots.data ?? []} />
+        </Form.Item>
 
         <Form.Item
           label="Lý do"
@@ -472,8 +279,8 @@ export function ParentLeavePage() {
           <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', rowGap: 8 }}>
             <span>Thời gian</span>
             <span>{formatDate(detail.fromDate)} – {formatDate(detail.toDate)}</span>
-            <span>Buổi / Tiết</span>
-            <span>{formatSession(detail)}</span>
+            <span>Phạm vi</span>
+            <span>{detail.scopeLabel}</span>
             <span>Lý do</span>
             <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{detail.reason || '—'}</span>
             <span>Trạng thái</span>

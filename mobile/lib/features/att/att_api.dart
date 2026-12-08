@@ -67,7 +67,8 @@ class SheetRow {
       fullName = j.str('fullName'),
       status = j.strOrNull('status'),
       label = j.str('label'),
-      note = j.strOrNull('note');
+      note = j.strOrNull('note'),
+      hasApprovedLeave = j.flag('hasApprovedLeave');
 
   final int studentId;
   final String studentCode;
@@ -79,6 +80,9 @@ class SheetRow {
   /// Nhãn cuối suy ra lúc đọc (BR-18), vd. ExcusedAbsent khi có đơn nghỉ đã duyệt.
   final String label;
   final String? note;
+
+  /// Có đơn nghỉ Đã duyệt phủ tiết này (BR-18): màn điểm danh chọn sẵn Vắng nếu em chưa được điểm danh.
+  final bool hasApprovedLeave;
 }
 
 class AttendanceSheet {

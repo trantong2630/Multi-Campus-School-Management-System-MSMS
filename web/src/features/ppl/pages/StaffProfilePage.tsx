@@ -13,7 +13,8 @@ import { formatDate } from '@/shared/lib/format';
 import { accountTypeLabel } from '@/shared/lib/labels';
 import type { AccountType } from '@/shared/lib/labels';
 import { pplApi } from '../api';
-import type { ResponsibilityKind, StaffResponsibility, StaffTeaching } from '../types';
+import { QUALIFICATIONS } from '../types';
+import type { ResponsibilityKind, Staff, StaffResponsibility, StaffTeaching } from '../types';
 import '../components/student-profile.css';
 
 const KIND_LABEL: Record<ResponsibilityKind, string> = { campus: 'Phụ trách phân hiệu', department: 'Tổ trưởng', homeroom: 'Chủ nhiệm lớp' };
@@ -25,6 +26,34 @@ function Fact({ label, value, numeric }: { label: string; value: ReactNode; nume
       <dt>{label}</dt>
       <dd className={numeric ? 'tabular' : undefined}>{value || dash}</dd>
     </div>
+  );
+}
+
+/** Bằng cấp cao nhất kèm nơi đào tạo, năm tốt nghiệp; chuyên môn giảng dạy tách theo dấu phẩy thành từng môn. */
+function DegreeCard({ staff }: { staff: Staff }) {
+  const degree = QUALIFICATIONS.find((q) => q.value === staff.qualification)?.label;
+  const origin = [staff.graduatedFrom, staff.graduationYear && `Tốt nghiệp ${staff.graduationYear}`].filter(Boolean).join(' · ');
+  const subjects = (staff.specialization ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return (
+    <section className="sp-card">
+      <h3 className="sp-card__title">Bằng cấp &amp; chuyên môn</h3>
+      {!degree && !origin && subjects.length === 0
+        ? <p className="sp-empty">Chưa khai bằng cấp, chuyên môn.</p>
+        : (
+          <div className="sp-degree">
+            <div className="sp-degree__main">
+              {degree ? <b>{degree}</b> : <b className="is-muted">Chưa khai bằng cấp</b>}
+              {origin && <span>{origin}</span>}
+            </div>
+            {subjects.length > 0 && (
+              <div className="sp-degree__subjects">
+                <span className="sp-degree__label">Chuyên môn</span>
+                <ul>{subjects.map((s, i) => <li key={i}>{s}</li>)}</ul>
+              </div>
+            )}
+          </div>
+        )}
+    </section>
   );
 }
 
@@ -146,6 +175,7 @@ export function StaffProfilePage() {
           </section>
         </div>
         <div className="sp-col">
+          <DegreeCard staff={p} />
           <ResponsibilityCard rows={d.responsibilities} />
           <TeachingCard rows={d.teaching} />
         </div>

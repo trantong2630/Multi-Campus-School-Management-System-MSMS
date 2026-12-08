@@ -11,8 +11,8 @@ namespace MSMS.Api.Modules.Sch.Services;
 
 /// <summary>
 /// Thống kê cấu trúc hiển thị ngay trên màn Cơ cấu nhà trường (phân hiệu, tổ và môn, lớp). Dashboard chỉ giữ số liệu vận hành.
-/// School Admin và Principal xem toàn trường (BR-01); các loại tài khoản khác không có màn này.
-/// Tổ và môn là danh mục chung toàn trường nên ai xem được màn cũng thấy đủ.
+/// School Admin và Principal xem toàn trường (BR-01). Vice Principal thấy danh sách mọi phân hiệu nhưng chỉ có số liệu
+/// của phân hiệu mình phụ trách. Tổ và môn là danh mục chung toàn trường nên ai xem được màn cũng thấy đủ.
 /// </summary>
 public sealed class StructureStatsService(MsmsDbContext db, CurrentUser user, ScopeResolver scope, IClock clock,
     SubjectResponsibilityService responsibility)
@@ -35,11 +35,14 @@ public sealed class StructureStatsService(MsmsDbContext db, CurrentUser user, Sc
                 .Select(l => new { l.CampusId, l.Staff.Staff.FullName }).ToListAsync())
             .GroupBy(l => l.CampusId).ToDictionary(g => g.Key, g => g.Select(x => x.FullName).Order().ToList());
 
+        // Phân hiệu ngoài phạm vi của Hiệu phó trả số liệu null, không trả 0 cho khỏi hiểu nhầm là phân hiệu trống.
+        var led = scope.SeesWholeSchool ? null : await scope.LedCampusIdsAsync();
         return (await campuses.Select(c => c.CampusId).ToListAsync()).Select(id =>
         {
+            var leaderNames = leaders.GetValueOrDefault(id) ?? [];
+            if (led is not null && !led.Contains(id)) return new CampusStatDto(id, null, null, null, leaderNames);
             var own = classes.Where(c => c.CampusId == id).ToList();
-            return new CampusStatDto(id, own.Count, own.Sum(c => c.Students), staff.GetValueOrDefault(id),
-                leaders.GetValueOrDefault(id) ?? []);
+            return new CampusStatDto(id, own.Count, own.Sum(c => c.Students), staff.GetValueOrDefault(id), leaderNames);
         }).ToList();
     }
 
@@ -73,9 +76,12 @@ public sealed class StructureStatsService(MsmsDbContext db, CurrentUser user, Sc
 
     public async Task<ClassStatsDto> ClassesAsync()
     {
-        if (user.AccountType != AccountTypes.SchoolAdmin) return new ClassStatsDto(null);
+        // Hiệu phó (người xếp lớp) thấy số học sinh chờ xếp lớp ở phân hiệu mình phụ trách.
+        if (user.AccountType != AccountTypes.VicePrincipal) return new ClassStatsDto(null);
+        var campuses = await scope.LedCampusIdsAsync();
         var today = clock.Today;
         var count = await db.StudentProfile.AsNoTracking()
+            .Where(s => s.PendingCampusId != null && campuses.Contains(s.PendingCampusId.Value))
             .CountAsync(s => s.Status == "Studying" && !s.Enrollment.AsQueryable().Any(EnrollmentRules.ActiveAsOf(today)));
         return new ClassStatsDto(count);
     }

@@ -15,7 +15,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
     {
         await w.EnsureAsync();
         f.Clock.Reset();
-        var admin = await f.LoginAsync(w.SchoolAdmin.Username);
+        var admin = await f.LoginAsync(w.ViceA.Username);   // xếp lớp do hiệu phó phân hiệu làm
         var s = await w.NewScenarioAsync();
         var d = w.NextMonday();
         var (s1, enr) = await w.NewStudentAsync(s.ClassAId, "HS chuyển điểm danh " + U());
@@ -49,7 +49,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
     {
         await w.EnsureAsync();
         f.Clock.Reset();
-        var admin = await f.LoginAsync(w.SchoolAdmin.Username);
+        var admin = await f.LoginAsync(w.ViceA.Username);   // xếp lớp do hiệu phó phân hiệu làm
         var clsA = await w.NewClassAsync(w.CampusAId, "H1" + U(), 6);
         var clsB = await w.NewClassAsync(w.CampusAId, "H2" + U(), 6);
         var hrA = await w.NewStaffAsync("GVCN A " + U(), "Teacher", w.CampusAId, null);
@@ -64,7 +64,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
             await db.SaveChangesAsync();
         });
         var day = f.Clock.Today.AddDays(2);
-        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests/bulk", new { studentId = s1.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(day), sessionOfDay = "AllDay", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests", new { studentId = s1.PersonId, reason = "Ốm", fromDate = World.Iso(day), toDate = World.Iso(day), slotIds = (int[]?)null })).Status);
         var id = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == s1.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         // S_1 chuyển sang lớp B từ hôm nay
         await f.WithDbAsync(async db =>

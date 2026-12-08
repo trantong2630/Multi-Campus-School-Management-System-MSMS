@@ -55,7 +55,7 @@ public class TimetableDraftTests
         Seed(db, clock.Today);
         var publish = new TimetablePublishService(db, user, scope, clock, new AuditWriter(db, user, clock), new NotificationSender(db, clock));
         var query = new ScheduleQueryService(db, user, scope, publish);
-        return new Fixture { Db = db, Draft = new TimetableDraftService(db, scope, query) };
+        return new Fixture { Db = db, Draft = new TimetableDraftService(db, scope, query, user, clock) };
     }
 
     private static void Seed(MsmsDbContext db, DateOnly today)

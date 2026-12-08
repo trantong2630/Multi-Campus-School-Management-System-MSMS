@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
-import { Button, Card, Form, Input, Select, Tabs } from 'antd';
+import { Button, Card, Form, Input, InputNumber, Select, Tabs } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
 import { Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
@@ -20,7 +20,7 @@ import '../components/school.css';
 import type { Department, Subject } from '../types';
 
 interface DeptValues { name: string; description?: string }
-interface SubjectValues { departmentId: number; name: string; abbreviation: string }
+interface SubjectValues { departmentId: number; name: string; abbreviation: string; assessmentType: 'Score' | 'Comment'; regularScoreCount?: number }
 
 export function SubjectsPage() {
   const { user } = useAuth();
@@ -45,6 +45,7 @@ export function SubjectsPage() {
   const [subjectForm] = Form.useForm<SubjectValues>();
   const [editingDept, setEditingDept] = useState<Department | 'new' | null>(null);
   const [editingSubject, setEditingSubject] = useState<Subject | 'new' | null>(null);
+  const assessmentType = Form.useWatch('assessmentType', subjectForm);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['sch'] });
   const toggleDept = useMutation({
@@ -161,6 +162,10 @@ export function SubjectsPage() {
                       { title: 'Môn học', dataIndex: 'name' },
                       { title: 'Tổ chuyên môn', dataIndex: 'departmentName' },
                       {
+                        title: 'Cách đánh giá', key: 'assessment', width: 190,
+                        render: (_: unknown, s: Subject) => s.assessmentType === 'Comment' ? 'Nhận xét (Đạt / Chưa đạt)' : `Tính điểm, ${s.regularScoreCount} cột thường xuyên`,
+                      },
+                      {
                         title: 'Giáo viên dạy', key: 'teachers', width: 130, align: 'right', className: 'tabular',
                         render: (_: unknown, s: Subject) => fmt(subjectStat.get(s.subjectId)?.teacherCount ?? (stats.data ? 0 : undefined)),
                       },
@@ -210,7 +215,7 @@ export function SubjectsPage() {
         variant="drawer" width={640}
         open={editingSubject !== null} title={editingSubject === 'new' ? 'Thêm môn học' : 'Sửa môn học'}
         form={subjectForm} onClose={() => setEditingSubject(null)} onSubmit={saveSubject}
-        initialValues={editingSubject && editingSubject !== 'new' ? editingSubject : undefined}
+        initialValues={editingSubject && editingSubject !== 'new' ? editingSubject : { assessmentType: 'Score', regularScoreCount: 4 }}
       >
         <div className="form-grid">
           <Form.Item label="Tổ chuyên môn" name="departmentId" rules={[{ required: true, message: 'Chọn tổ chuyên môn của môn học.' }]}>
@@ -228,6 +233,14 @@ export function SubjectsPage() {
           >
             <Input maxLength={10} />
           </Form.Item>
+          <Form.Item label="Cách đánh giá" name="assessmentType" rules={[{ required: true }]}>
+            <Select options={[{ value: 'Score', label: 'Tính điểm' }, { value: 'Comment', label: 'Nhận xét (Đạt / Chưa đạt)' }]} />
+          </Form.Item>
+          {assessmentType !== 'Comment' && (
+            <Form.Item label="Số cột điểm thường xuyên mỗi học kỳ" name="regularScoreCount" rules={[{ required: true, message: 'Nhập số cột từ 2 đến 4.' }]}>
+              <InputNumber min={2} max={4} precision={0} style={{ width: '100%' }} />
+            </Form.Item>
+          )}
         </div>
       </FormModal>
     </>

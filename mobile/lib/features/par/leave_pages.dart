@@ -206,7 +206,7 @@ class _LeaveCard extends StatelessWidget {
                   leaveDates(l),
                   style: TextStyle(fontWeight: showStudent ? FontWeight.w400 : FontWeight.w600, fontSize: showStudent ? 13.5 : 15),
                 ),
-                Text(leaveScopeLabel(l.sessionOfDay, l.slotIds), style: const TextStyle(fontSize: 12.5, color: AppColor.text2)),
+                Text(l.scopeLabel, style: const TextStyle(fontSize: 12.5, color: AppColor.text2)),
                 if ((l.reason ?? '').isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -323,7 +323,7 @@ class _LeaveDetailPageState extends ConsumerState<LeaveDetailPage> {
                 ),
                 const Divider(height: 28),
                 _Line('Ngày nghỉ', leaveDates(l)),
-                _Line('Phạm vi', leaveScopeLabel(l.sessionOfDay, l.slotIds)),
+                _Line('Phạm vi', l.scopeLabel),
                 _Line('Lý do', (l.reason ?? '').isEmpty ? 'Không ghi lý do' : l.reason!),
                 if (l.parentName != null) _Line('Người gửi', l.parentName!),
                 _Line('Gửi lúc', Fmt.dateTime(l.createdAt)),
@@ -425,7 +425,8 @@ class LeaveFormPage extends ConsumerStatefulWidget {
 class _LeaveFormPageState extends ConsumerState<LeaveFormPage> {
   late DateTime _from = dateOnly(DateTime.now());
   late DateTime _to = _from;
-  String _session = 'AllDay';
+  /// null: cả ngày (từ ngày – đến ngày); 'Morning' / 'Afternoon': một buổi của một ngày.
+  String? _session;
   final _reason = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -455,7 +456,7 @@ class _LeaveFormPageState extends ConsumerState<LeaveFormPage> {
     try {
       await ref
           .read(parApiProvider)
-          .submitLeave(studentId: child.studentId, from: _from, to: _to, sessionOfDay: _session, reason: _reason.text);
+          .submitLeave(studentId: child.studentId, from: _from, to: _to, session: _session, reason: _reason.text);
       if (!mounted) return;
       toast(context, 'Đã gửi đơn. Giáo viên chủ nhiệm sẽ xem và duyệt.');
       context.pop(true);
@@ -484,46 +485,12 @@ class _LeaveFormPageState extends ConsumerState<LeaveFormPage> {
                 'Con',
                 child: Align(alignment: Alignment.centerLeft, child: ChildChip()),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: FieldLabel(
-                      'Từ ngày',
-                      child: _DateBox(_from, () async {
-                        final d = await _pick(_from, today);
-                        if (d == null) return;
-                        setState(() {
-                          _from = d;
-                          if (_to.isBefore(d)) _to = d;
-                        });
-                      }),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FieldLabel(
-                      'Đến ngày',
-                      child: _DateBox(_to, () async {
-                        final d = await _pick(_to, _from);
-                        if (d != null) setState(() => _to = d);
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.lg),
-                child: Text(
-                  'Chỉ xin nghỉ được từ hôm nay trở đi; ngày đã qua không chọn được.',
-                  style: TextStyle(fontSize: 12.5, color: AppColor.text3),
-                ),
-              ),
               FieldLabel(
-                'Buổi',
+                'Kiểu nghỉ',
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    for (final (v, l) in const [('AllDay', 'Cả ngày'), ('Morning', 'Sáng'), ('Afternoon', 'Chiều')])
+                    for (final (v, l) in const [(null, 'Cả ngày'), ('Morning', 'Buổi sáng'), ('Afternoon', 'Buổi chiều')])
                       ChoiceChip(
                         label: Text(l),
                         selected: _session == v,
@@ -531,9 +498,55 @@ class _LeaveFormPageState extends ConsumerState<LeaveFormPage> {
                         selectedColor: AppColor.green100,
                         labelStyle: TextStyle(color: _session == v ? AppColor.green800 : AppColor.text2, fontWeight: FontWeight.w600),
                         side: const BorderSide(color: AppColor.border),
-                        onSelected: (_) => setState(() => _session = v),
+                        onSelected: (_) => setState(() {
+                          _session = v;
+                          if (v != null) _to = _from;
+                        }),
                       ),
                   ],
+                ),
+              ),
+              if (_session == null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: FieldLabel(
+                        'Từ ngày',
+                        child: _DateBox(_from, () async {
+                          final d = await _pick(_from, today);
+                          if (d == null) return;
+                          setState(() {
+                            _from = d;
+                            if (_to.isBefore(d)) _to = d;
+                          });
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FieldLabel(
+                        'Đến ngày',
+                        child: _DateBox(_to, () async {
+                          final d = await _pick(_to, _from);
+                          if (d != null) setState(() => _to = d);
+                        }),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                FieldLabel(
+                  'Ngày',
+                  child: _DateBox(_from, () async {
+                    final d = await _pick(_from, today);
+                    if (d != null) setState(() => _from = _to = d);
+                  }),
+                ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.lg),
+                child: Text(
+                  'Chỉ xin nghỉ được từ hôm nay trở đi; ngày đã qua không chọn được.',
+                  style: TextStyle(fontSize: 12.5, color: AppColor.text3),
                 ),
               ),
               FieldLabel(

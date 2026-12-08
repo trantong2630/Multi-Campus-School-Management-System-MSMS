@@ -20,50 +20,15 @@ public class AdjustmentTests(ApiFactory f)
         return (s, await f.LoginAsync(s.Head.Username), await f.LoginAsync(w.ViceA.Username), w.NextMonday());
     }
 
-    private static object Decl(Scenario s, DateOnly from, DateOnly to, int[]? slots = null) => new { teacherId = s.Absent.PersonId, fromDate = World.Iso(from), toDate = World.Iso(to), slotIds = slots, reason = "Ốm" };
-
-    [Fact]
-    public async Task ADJ_02_And_03_Declare_by_period_and_validations()
+    /// <summary>Giáo viên vắng gửi đơn nghỉ một ngày, Hiệu trưởng duyệt: các tiết của ngày đó chuyển sang Chờ xử lý cho tổ trưởng (BR-16).</summary>
+    private async Task<int> LeaveAsync(Scenario s, DateOnly day)
     {
-        var (s, head, _, day) = await NewAsync();
-        var s1 = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
-        var s2 = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 2);
-        var p1 = await Slot(1);
-        var ok = await head.PostAsync("/api/scd/absences/department", Decl(s, day, day, [p1]));
-        Assert.Equal(200, ok.Status);
-        Assert.Equal("Pending", (await w.SessionAsync(s1)).Status);
-        Assert.Equal("Scheduled", (await w.SessionAsync(s2)).Status);   // chỉ tiết đã chọn
-        Assert.Equal("Khai theo tiết chỉ chọn một ngày. Vắng nhiều ngày thì khai theo ngày.", (await head.PostAsync("/api/scd/absences/department", Decl(s, day, day.AddDays(1), [p1]))).Message);
-        Assert.Equal("Có tiết không tồn tại hoặc đã ngừng dùng.", (await head.PostAsync("/api/scd/absences/department", Decl(s, day, day, [987654]))).Message);
-        // ADJ-03
-        Assert.Equal("Chọn một giáo viên.", (await head.PostAsync("/api/scd/absences/department", new { teacherId = 0, fromDate = World.Iso(day), toDate = World.Iso(day) })).Message);
-        Assert.Equal("Ngày kết thúc phải từ ngày bắt đầu trở đi.", (await head.PostAsync("/api/scd/absences/department", Decl(s, day, day.AddDays(-1)))).Message);
-        Assert.StartsWith("Chỉ khai vắng từ hôm nay trở đi", (await head.PostAsync("/api/scd/absences/department", Decl(s, f.Clock.Today.AddDays(-3), f.Clock.Today.AddDays(-2)))).Message);
-        Assert.StartsWith("Một khai báo tối đa", (await head.PostAsync("/api/scd/absences/department", Decl(s, day, day.AddDays(400)))).Message);
-        var none = await head.PostAsync("/api/scd/absences/department", Decl(s, day.AddDays(21), day.AddDays(21)));
-        Assert.Equal(400, none.Status);
-        Assert.Contains("không có tiết nào trong phạm vi này", none.Message);
-        var twice = await head.PostAsync("/api/scd/absences/department", Decl(s, day, day, [p1]));
-        Assert.Equal(400, twice.Status);
-        Assert.Contains("đã được khai vắng và đang Chờ xử lý", twice.Message);
-    }
-
-    [Fact]
-    public async Task ADJ_04_Ended_or_attended_sessions_are_not_affected()
-    {
-        var (s, head, _, _) = await NewAsync();
-        var today = f.Clock.Today;
-        if (today.DayOfWeek == DayOfWeek.Sunday) return;
-        f.Clock.Set(At(today, 12, 0));
-        try
-        {
-            var ended = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, today, 1);      // 07:00-07:45 đã kết thúc
-            var all = await head.PostAsync("/api/scd/absences/department", Decl(s, today, today));
-            Assert.Equal(400, all.Status);
-            Assert.Contains("đã kết thúc hoặc đã có điểm danh nên bị khóa", all.Message);
-            Assert.Equal("Scheduled", (await w.SessionAsync(ended)).Status);
-        }
-        finally { f.Clock.Reset(); }
+        var teacher = await f.LoginAsync(s.Absent.Username);
+        var r = await teacher.PostAsync("/api/scd/absences/mine", new { fromDate = World.Iso(day), toDate = World.Iso(day), reason = "Ốm" });
+        Assert.Equal(200, r.Status);
+        var id = r.Body!["absenceId"]!.GetValue<int>();
+        Assert.Equal(200, (await (await f.LoginAsync(w.Principal.Username)).PostAsync($"/api/scd/absences/requests/{id}/approve")).Status);
+        return id;
     }
 
     [Fact]
@@ -71,29 +36,34 @@ public class AdjustmentTests(ApiFactory f)
     {
         var (s, head, vice, day) = await NewAsync();
         var sid = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
-        var foreignSubject = await f.WithDbAsync(db => db.Subject.Where(x => x.Abbreviation == "TOAN").Select(x => x.SubjectId).SingleAsync());
-        var foreign = await w.NewSessionAsync(s.ClassAId, foreignSubject, s.Absent.PersonId, day, 2);
         var free = await w.NewStaffAsync("GV rảnh " + U(), "Teacher", w.CampusAId, s.DepartmentId);
         var busy = await w.NewStaffAsync("GV bận " + U(), "Teacher", w.CampusAId, s.DepartmentId);
         await w.NewSessionAsync(await w.NewClassAsync(w.CampusAId, "AJ" + U(), 6), s.SubjectId, busy.PersonId, day, 1);
-        await head.PostAsync("/api/scd/absences/department", Decl(s, day, day));
+        await LeaveAsync(s, day);
         var r = await head.GetAsync($"/api/scd/absences/department/pending/{sid}/suggestions");
         Assert.Equal(200, r.Status);
         Assert.Contains(free.FullName, r.Raw);
         Assert.DoesNotContain(s.Absent.FullName + "\"", r.Raw);
         var busyRow = r.Body!.AsArray().FirstOrDefault(x => x!["name"]?.GetValue<string>() == busy.FullName || x["teacherName"]?.GetValue<string>() == busy.FullName);
         Assert.True(busyRow is null || busyRow["busy"]?.GetValue<bool>() == true || busyRow["isBusy"]?.GetValue<bool>() == true);
+        // tiết của giáo viên tổ khác thì tổ trưởng này không xử lý được
+        var s2 = await w.NewScenarioAsync();
+        var foreign = await w.NewSessionAsync(s2.ClassAId, s2.SubjectId, s2.Absent.PersonId, day, 1);
+        await LeaveAsync(s2, day);
         var other = await head.GetAsync($"/api/scd/absences/department/pending/{foreign}/suggestions");
         Assert.Equal(403, other.Status);
-        Assert.Equal("Chỉ xử lý tiết của môn thuộc tổ mình làm tổ trưởng.", other.Message);
-        Assert.Equal(200, (await vice.GetAsync($"/api/scd/absences/pending/{sid}/suggestions")).Status);
+        Assert.Equal("Chỉ xử lý tiết của giáo viên thuộc tổ mình làm tổ trưởng.", other.Message);
+        // khi tổ có tổ trưởng thì hiệu phó không xử lý thay
+        var viceTry = await vice.GetAsync($"/api/scd/absences/pending/{sid}/suggestions");
+        Assert.Equal(400, viceTry.Status);
+        Assert.StartsWith("Tiết này thuộc đơn nghỉ đã duyệt của giáo viên có tổ trưởng", viceTry.Message);
     }
 
     private async Task<(Scenario S, ApiClient Vice, long Pending, DateOnly Day)> PendingWithoutHeadAsync()
     {
         var (s, head, vice, day) = await NewAsync();
         var sid = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
-        await head.PostAsync("/api/scd/absences/department", Decl(s, day, day));
+        await LeaveAsync(s, day);
         await f.WithDbAsync(async db => { (await db.DepartmentHead.SingleAsync(h => h.StaffId == s.Head.PersonId)).EndDate = f.Clock.Today.AddDays(-1); await db.SaveChangesAsync(); });
         return (s, vice, sid, day);
     }
@@ -149,47 +119,6 @@ public class AdjustmentTests(ApiFactory f)
     }
 
     private int CountNotes(int person, string type) => f.WithDbAsync(db => db.Notification.CountAsync(n => n.RecipientPersonId == person && n.NotificationType == type)).GetAwaiter().GetResult();
-
-    [Fact]
-    public async Task ADJ_11_To_13_Delete_an_absence_restores_sessions_and_is_refused_in_the_past_or_when_handled()
-    {
-        var (s, head, vice, day) = await NewAsync();
-        var sessions = new List<long>();
-        for (var slot = 1; slot <= 4; slot++) sessions.Add(await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, slot));
-        var id = (await head.PostAsync("/api/scd/absences/department", Decl(s, day, day))).Body!["absenceId"]!.GetValue<int>();
-        // ADJ-12: đã xử lý 2 tiết (Hiệu phó hủy sau khi tổ trưởng hết nhiệm kỳ)
-        await f.WithDbAsync(async db => { (await db.DepartmentHead.SingleAsync(h => h.StaffId == s.Head.PersonId)).EndDate = f.Clock.Today.AddDays(-1); await db.SaveChangesAsync(); });
-        await vice.PostAsync($"/api/scd/absences/pending/{sessions[0]}/resolve", new { action = "Cancel" });
-        await vice.PostAsync($"/api/scd/absences/pending/{sessions[1]}/resolve", new { action = "Cancel" });
-        var newHead = await w.NewStaffAsync("Tổ trưởng mới ADJ " + U(), "Teacher", w.CampusAId, s.DepartmentId);
-        await f.WithDbAsync(async db => { db.DepartmentHead.Add(new DepartmentHead { DepartmentId = s.DepartmentId, StaffId = newHead.PersonId, StartDate = f.Clock.Today, CreatedAt = f.Clock.Now }); await db.SaveChangesAsync(); });
-        var nh = await f.LoginAsync(newHead.Username);
-        var handled = await nh.DeleteAsync($"/api/scd/absences/department/{id}");
-        Assert.Equal(400, handled.Status);
-        Assert.Equal("Đã xử lý 2 tiết của khai báo này (dạy thay hoặc hủy) nên không xóa được. Quyết định các tiết còn lại và gửi duyệt như thường.", handled.Message);
-        // ADJ-11: khai báo chưa xử lý, xóa trả tiết về giáo viên
-        var s2 = await w.NewScenarioAsync();
-        var h2 = await f.LoginAsync(s2.Head.Username);
-        var ss = await w.NewSessionAsync(s2.ClassAId, s2.SubjectId, s2.Absent.PersonId, day, 1);
-        var id2 = (await h2.PostAsync("/api/scd/absences/department", Decl(s2, day, day))).Body!["absenceId"]!.GetValue<int>();
-        var del = await h2.DeleteAsync($"/api/scd/absences/department/{id2}");
-        Assert.Equal(200, del.Status);
-        Assert.Equal("Scheduled", (await w.SessionAsync(ss)).Status);
-        Assert.Equal(s2.Absent.PersonId, (await w.SessionAsync(ss)).TeacherId);
-        Assert.True(await f.WithDbAsync(db => db.AuditLog.CountAsync(a => a.Action == "Xóa khai báo giáo viên vắng")) >= 1);
-        // ADJ-13: trùng lịch khi khôi phục
-        var s3 = await w.NewScenarioAsync();
-        var h3 = await f.LoginAsync(s3.Head.Username);
-        var s3s = await w.NewSessionAsync(s3.ClassAId, s3.SubjectId, s3.Absent.PersonId, day, 1);
-        var id3 = (await h3.PostAsync("/api/scd/absences/department", Decl(s3, day, day))).Body!["absenceId"]!.GetValue<int>();
-        await w.NewSessionAsync(await w.NewClassAsync(w.CampusAId, "AC" + U(), 6), s3.SubjectId, s3.Absent.PersonId, day, 1);   // giáo viên có tiết khác cùng giờ
-        var clash = await h3.DeleteAsync($"/api/scd/absences/department/{id3}");
-        Assert.Equal(400, clash.Status);
-        Assert.StartsWith("Không xóa được vì", clash.Message);
-        Assert.Equal("Pending", (await w.SessionAsync(s3s)).Status);
-    }
-
-    // ------------------------------------------------------------------ Đổi giáo viên, hủy, tiết bù
 
     [Fact]
     public async Task ADJ_15_To_17_Change_teacher_cancel_and_validations()

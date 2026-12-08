@@ -146,7 +146,7 @@ public class StructureTests(ApiFactory f)
         var cls = await w.NewClassAsync(w.CampusAId, "S14" + U(), 6);
         Assert.True((await a.PutAsync($"/api/sch/classes/{cls}/active", new { isActive = false })).Ok);
         var s = await w.NewAccountAsync("HS STR14 " + U(), "Student", "Student", "Active");
-        Assert.Equal("Lớp đã ngừng hoạt động. Kích hoạt lại lớp trước khi xếp lớp.", (await a.PostAsync($"/api/sch/classes/{cls}/enrollments", new { studentId = s.PersonId, startDate = World.Iso(f.Clock.Today) })).Message);
+        Assert.Equal("Lớp đã ngừng hoạt động. Kích hoạt lại lớp trước khi xếp lớp.", (await (await f.LoginAsync(w.ViceA.Username)).PostAsync($"/api/sch/classes/{cls}/enrollments", new { studentId = s.PersonId, startDate = World.Iso(f.Clock.Today) })).Message);
         var vice = await f.LoginAsync(w.ViceA.Username);
         var makeup = await vice.PostAsync("/api/scd/adjust/makeup", new { classId = cls, date = World.Iso(f.Clock.Today.AddDays(3)), periodSlotId = 1, subjectId = 1, teacherId = w.ViceA.PersonId });
         Assert.Equal(400, makeup.Status);
@@ -327,7 +327,7 @@ public class StructureTests(ApiFactory f)
     [Fact]
     public async Task STR_30_Structure_statistics_by_role()
     {
-        await f.AssertGetByRoleAsync("/api/sch/stats/campuses", Admin, Principal);
+        await f.AssertGetByRoleAsync("/api/sch/stats/campuses", Admin, Principal, Vice);
         await f.AssertGetByRoleAsync("/api/sch/stats/classes", Admin, Principal);
         await f.AssertGetByRoleAsync("/api/sch/stats/catalog", Admin, Principal, Vice);
     }

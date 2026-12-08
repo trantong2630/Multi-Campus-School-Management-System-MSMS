@@ -13,12 +13,6 @@ import { formatDate, formatDateTime } from '@/shared/lib/format';
 import { parApi } from '../api';
 import type { HomeroomLeaveItem } from '../types';
 
-const SESSION_OF_DAY_LABEL: Record<string, string> = {
-  AllDay: 'Cả ngày',
-  Morning: 'Buổi sáng',
-  Afternoon: 'Buổi chiều',
-};
-
 const ellipsisStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 const PAGE_SIZE = 10;
@@ -162,11 +156,10 @@ export function HomeroomLeavePage() {
                 `${formatDate(record.fromDate)} – ${formatDate(record.toDate)}`,
             },
             {
-              title: 'Buổi',
-              key: 'sessionOfDay',
-              width: 110,
-              render: (_: unknown, record: HomeroomLeaveItem) =>
-                SESSION_OF_DAY_LABEL[record.sessionOfDay] || record.sessionOfDay,
+              title: 'Phạm vi',
+              key: 'scope',
+              width: 150,
+              render: (_: unknown, record: HomeroomLeaveItem) => record.scopeLabel,
             },
             {
               title: 'Lý do',
@@ -223,8 +216,8 @@ export function HomeroomLeavePage() {
             <span>{detail.parentName}</span>
             <span>Thời gian</span>
             <span>{formatDate(detail.fromDate)} – {formatDate(detail.toDate)}</span>
-            <span>Buổi</span>
-            <span>{SESSION_OF_DAY_LABEL[detail.sessionOfDay] || detail.sessionOfDay}</span>
+            <span>Phạm vi</span>
+            <span>{detail.scopeLabel}</span>
             <span>Lý do</span>
             <span style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{detail.reason || '—'}</span>
             <span>Trạng thái</span>

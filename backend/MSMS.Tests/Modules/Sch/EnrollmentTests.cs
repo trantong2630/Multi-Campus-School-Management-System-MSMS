@@ -43,7 +43,7 @@ public class EnrollmentTests
         return new CurrentUser(new FakeAccessor(new DefaultHttpContext { User = new ClaimsPrincipal(identity) }));
     }
 
-    private static (MsmsDbContext Db, EnrollmentService Service) Create(string accountType = AccountTypes.SchoolAdmin, int personId = Admin)
+    private static (MsmsDbContext Db, EnrollmentService Service) Create(string accountType = AccountTypes.OfficeStaff, int personId = Admin)
     {
         var db = new MsmsDbContext(new DbContextOptionsBuilder<MsmsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())

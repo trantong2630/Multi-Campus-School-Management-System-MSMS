@@ -92,13 +92,17 @@ public class SchAuthorizationTests
     }
 
     [Fact]
-    public void EveryWriteEndpoint_IsSchoolAdminOnly()
+    public void EveryWriteEndpoint_IsSchoolAdminOnly_ExceptPlacementRolloverAndGradeWindow()
     {
         var wrong = new List<string>();
         foreach (var m in Endpoints().Where(m => !IsRead(m)))
         {
             var policy = m.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
-            if (policy != Policies.SchoolAdmin) wrong.Add($"{m.DeclaringType.Name}.{m.Name} = {policy ?? "(none)"}");
+            var allowed = m.DeclaringType!.Name == "EnrollmentsController" ? Policies.ClassPlacementManager   // xếp lớp: hiệu phó phân hiệu
+                : m.DeclaringType!.Name == "RolloverController" ? Policies.OfficeStaff                          // kết chuyển: nhân viên hành chính
+                : m.Name == "SetGradeWindow" ? Policies.GradeWindowManager                                     // hạn nhập điểm: Hiệu trưởng
+                : Policies.SchoolAdmin;
+            if (policy != allowed) wrong.Add($"{m.DeclaringType.Name}.{m.Name} = {policy ?? "(none)"}");
         }
 
         Assert.Empty(wrong);
@@ -111,11 +115,15 @@ public class SchAuthorizationTests
         foreach (var m in Endpoints().Where(IsRead).Where(m => m.GetCustomAttribute<AllowAnonymousAttribute>() is null))
         {
             var policy = m.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
-            var allowed = m.Name is "Candidates" or "Overview" or "Students" or "HolidayImpact" ? Policies.SchoolAdmin   // danh sách học sinh để ghi danh, tổng quan kết chuyển và số tiết bị hủy khi khai ngày nghỉ chỉ School Admin dùng
+            var allowed = m.Name is "Candidates" or "Board" or "WaitingCounts" ? Policies.ClassPlacementManager   // danh sách chờ xếp lớp, bảng chia lớp: hiệu phó
+                : m.DeclaringType!.Name == "RolloverController" ? Policies.OfficeStaff   // tổng quan kết chuyển: nhân viên hành chính
+                : m.Name is "HolidayImpact" ? Policies.SchoolAdmin   // số tiết bị hủy khi khai ngày nghỉ chỉ School Admin dùng
+                : m.DeclaringType!.Name == "SchoolController" && m.Name == "Principal" ? Policies.Management   // tên hiệu trưởng: SA, HT, HP trên trang Thông tin trường
                 : m.DeclaringType!.Name == "CampusesController" ? Policies.CampusReader   // phân hiệu: School Admin, Hiệu trưởng, Hiệu phó (SCH-01)
                 : m.DeclaringType!.Name == "PeriodSlotsController" || m.Name is "ListYears" or "ListHolidays" ? Policies.StaffOrFamily   // khung giờ tiết, năm học, ngày nghỉ: học sinh/phụ huynh cần cho Trang chủ và TKB
                 : m.DeclaringType!.Name == "StructureStatsController" && m.Name == "Catalog" ? Policies.Management   // thống kê tổ, môn: SA sửa, HT và HP chỉ xem
-                : m.DeclaringType!.Name == "StructureStatsController" ? Policies.SchoolStructureReader   // thống kê phân hiệu, lớp: SA sửa, HT chỉ xem
+                : m.DeclaringType!.Name == "StructureStatsController" && m.Name == "Campuses" ? Policies.CampusReader   // thống kê phân hiệu: HP chỉ có số liệu phân hiệu mình phụ trách
+                : m.DeclaringType!.Name == "StructureStatsController" ? Policies.SchoolStructureReader   // thống kê lớp: SA sửa, HT chỉ xem
                 : Policies.Staff;
             if (policy != allowed) wrong.Add($"{m.DeclaringType!.Name}.{m.Name} = {policy ?? "(none)"}");
         }

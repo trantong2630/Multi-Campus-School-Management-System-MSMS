@@ -41,7 +41,7 @@ public class AdmAiTests(ApiFactory f)
         while (f.Ai.ChatLog.TryDequeue(out _)) { }
         f.Ai.ChatScript = (round, _) => round switch
         {
-            0 => new AiChatReply(null, [new AiToolCall("absent_students", Args($"{{\"class_ids\":[{cls}]}}"))], null),
+            0 => new AiChatReply(null, [new AiToolCall("attendance", Args($"{{\"mode\":\"students\",\"class_ids\":[{cls}]}}"))], null),
             _ => new AiChatReply($"Em HS#{pupil.PersonId} vắng 1 tiết.", [], null),
         };
         try
@@ -68,7 +68,7 @@ public class AdmAiTests(ApiFactory f)
             Assert.Contains(first.OfType<AiUserText>(), t => t.Text == "Câu mới");
             // tối đa 4 vòng tool mỗi câu hỏi
             while (f.Ai.ChatLog.TryDequeue(out _)) { }
-            f.Ai.ChatScript = (_, _) => new AiChatReply(null, [new AiToolCall("absent_students", Args("{}"))], null);
+            f.Ai.ChatScript = (_, _) => new AiChatReply(null, [new AiToolCall("attendance", Args("{\"mode\":\"students\"}"))], null);
             var capped = await principal.PostAsync("/api/adm/ai/chat", Ask("Hỏi mãi không dừng?"));
             Assert.Equal(200, capped.Status);
             Assert.Equal(5, f.Ai.ChatLog.Count);   // 4 vòng tool + 1 lượt buộc trả lời
@@ -91,7 +91,7 @@ public class AdmAiTests(ApiFactory f)
         while (f.Ai.ChatLog.TryDequeue(out _)) { }
         f.Ai.ChatScript = (round, _) => round switch
         {
-            0 => new AiChatReply(null, [new AiToolCall("attendance_summary", Args($"{{\"campus_ids\":[{w.CampusBId}],\"group_by\":\"class\"}}")), new AiToolCall("delete_all_accounts", Args("{}"))], null),
+            0 => new AiChatReply(null, [new AiToolCall("attendance", Args($"{{\"campus_ids\":[{w.CampusBId}],\"group_by\":\"class\"}}")), new AiToolCall("delete_all_accounts", Args("{}"))], null),
             _ => new AiChatReply("Đã xử lý.", [], null),
         };
         try
@@ -101,7 +101,7 @@ public class AdmAiTests(ApiFactory f)
             var results = f.Ai.ChatLog.SelectMany(l => l).OfType<AiToolResults>().SelectMany(t => t.Results).ToList();
             string Err(string tool) => results.First(t => t.Name == tool).Result["error"]?.GetValue<string>() ?? "";
             Assert.Contains("Không có tool", Err("delete_all_accounts"));   // tool lạ (xóa dữ liệu) không tồn tại, chỉ có công cụ đọc
-            Assert.Contains("Không có quyền", Err("attendance_summary"));   // phân hiệu ngoài phạm vi bị từ chối ngay ở tool
+            Assert.Contains("Không có quyền", Err("attendance"));   // phân hiệu ngoài phạm vi bị từ chối ngay ở tool
             Assert.NotNull(s);
         }
         finally { f.Ai.ChatScript = null; }
@@ -119,7 +119,7 @@ public class AdmAiTests(ApiFactory f)
         while (f.Ai.ChatLog.TryDequeue(out _)) { }
         f.Ai.ChatScript = (round, _) => round switch
         {
-            0 => new AiChatReply(null, [new AiToolCall("absent_students", Args($"{{\"class_ids\":[{cls}]}}")), new AiToolCall("teacher_absence_summary", Args($"{{\"teacher\":\"GV#{teacher.PersonId}\"}}"))], null),
+            0 => new AiChatReply(null, [new AiToolCall("attendance", Args($"{{\"mode\":\"students\",\"class_ids\":[{cls}]}}")), new AiToolCall("teaching", Args($"{{\"teacher\":\"GV#{teacher.PersonId}\"}}"))], null),
             _ => new AiChatReply("Em HS#" + pupil.PersonId + " vắng 3 tiết trong 1 ngày.", [], null),
         };
         try
@@ -127,7 +127,7 @@ public class AdmAiTests(ApiFactory f)
             var r = await principal.PostAsync("/api/adm/ai/chat", Ask("Học sinh nào vắng nhiều nhất tháng này?"));
             Assert.Equal(200, r.Status);
             var results = f.Ai.ChatLog.SelectMany(l => l).OfType<AiToolResults>().SelectMany(t => t.Results).DistinctBy(t => t.Name).ToDictionary(t => t.Name, t => t.Result);
-            var students = results["absent_students"];
+            var students = results["attendance"];
             var json = students.ToJsonString();
             Assert.Contains("days_with_absence", json);
             Assert.Contains("absent_sessions", json);
@@ -137,7 +137,7 @@ public class AdmAiTests(ApiFactory f)
             Assert.Equal(3, row["absent_sessions"]!.GetValue<int>());
             Assert.Equal(1, row["days_with_absence"]!.GetValue<int>());
             // số liệu giáo viên giữ tên riêng absent_days
-            Assert.Contains("absent_days", results["teacher_absence_summary"].ToJsonString());
+            Assert.Contains("absent_days", results["teaching"].ToJsonString());
         }
         finally { f.Ai.ChatScript = null; }
     }

@@ -15,6 +15,12 @@ public partial class Subject
 
     public bool IsActive { get; set; }
 
+    /// <summary>Cách đánh giá (BR-30): Score = chấm điểm kết hợp nhận xét, Comment = chỉ nhận xét (Đạt / Chưa đạt).</summary>
+    public string AssessmentType { get; set; } = "Score";
+
+    /// <summary>Số lần đánh giá thường xuyên mỗi học kỳ (2–4, theo số tiết/năm của môn).</summary>
+    public byte RegularScoreCount { get; set; } = 4;
+
     public virtual SubjectDepartment Department { get; set; } = null!;
 
     public virtual ICollection<Assignment> Assignment { get; set; } = new List<Assignment>();

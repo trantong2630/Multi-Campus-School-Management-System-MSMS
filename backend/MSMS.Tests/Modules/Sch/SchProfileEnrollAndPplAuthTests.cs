@@ -202,14 +202,14 @@ public class PplAuthorizationTests
     public void Staff_ActionPolicy(string action, string policy) => Assert.Equal(policy, PolicyOf(typeof(StaffController), action));
 
     [Theory(DisplayName = "PPL | Phân quyền | Học sinh | mỗi API gắn đúng policy")]
-    [InlineData("List", Policies.CampusReader)] [InlineData("Create", Policies.SchoolAdmin)] [InlineData("Update", Policies.SchoolAdmin)]
-    [InlineData("Leave", Policies.SchoolAdmin)] [InlineData("Template", Policies.SchoolAdmin)] [InlineData("Import", Policies.SchoolAdmin)]
+    [InlineData("List", Policies.PupilRecordReader)] [InlineData("Create", Policies.PupilRecordManager)] [InlineData("Update", Policies.PupilRecordManager)]
+    [InlineData("Leave", Policies.PupilRecordManager)] [InlineData("Template", Policies.PupilRecordManager)] [InlineData("Import", Policies.PupilRecordManager)]
     [InlineData("Detail", Policies.Staff)]
     public void Students_ActionPolicy(string action, string policy) => Assert.Equal(policy, PolicyOf(typeof(StudentsController), action));
 
     [Theory(DisplayName = "PPL | Phân quyền | Phụ huynh | mỗi API gắn đúng policy")]
-    [InlineData("List", Policies.CampusReader)] [InlineData("Children", Policies.CampusReader)] [InlineData("Create", Policies.SchoolAdmin)]
-    [InlineData("Update", Policies.SchoolAdmin)] [InlineData("ChangeRepresentative", Policies.SchoolAdmin)]
+    [InlineData("List", Policies.PupilRecordReader)] [InlineData("Children", Policies.PupilRecordReader)] [InlineData("Create", Policies.PupilRecordManager)]
+    [InlineData("Update", Policies.PupilRecordManager)] [InlineData("ChangeRepresentative", Policies.PupilRecordManager)]
     public void Guardians_ActionPolicy(string action, string policy) => Assert.Equal(policy, PolicyOf(typeof(GuardiansController), action));
 
     [Theory(DisplayName = "PPL | Phân quyền | Trách nhiệm | mỗi API gắn đúng policy")]
@@ -237,6 +237,11 @@ public class PplAuthorizationTests
     [InlineData(AccountTypes.SchoolAdmin, true)] [InlineData(AccountTypes.Principal, true)] [InlineData(AccountTypes.VicePrincipal, true)]
     [InlineData(AccountTypes.Teacher, false)] [InlineData(AccountTypes.Student, false)] [InlineData(AccountTypes.Parent, false)]
     public async Task CampusReader_Matrix(string type, bool expected) => Assert.Equal(expected, await CanAsync(type, Policies.CampusReader));
+
+    [Theory(DisplayName = "PPL | Phân quyền | Policy PupilRecordManager | nhân viên hành chính, Hiệu trưởng, Hiệu phó ghi hồ sơ học sinh; School Admin không")]
+    [InlineData(AccountTypes.OfficeStaff, true)] [InlineData(AccountTypes.Principal, true)] [InlineData(AccountTypes.VicePrincipal, true)]
+    [InlineData(AccountTypes.SchoolAdmin, false)] [InlineData(AccountTypes.Teacher, false)] [InlineData(AccountTypes.Parent, false)]
+    public async Task PupilRecordManager_Matrix(string type, bool expected) => Assert.Equal(expected, await CanAsync(type, Policies.PupilRecordManager));
 
     [Theory(DisplayName = "PPL | Phân quyền | Policy ResponsibilityManager | chỉ Hiệu trưởng gán trách nhiệm")]
     [InlineData(AccountTypes.SchoolAdmin, false)] [InlineData(AccountTypes.Principal, true)] [InlineData(AccountTypes.VicePrincipal, false)]

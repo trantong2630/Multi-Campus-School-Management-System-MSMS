@@ -1,13 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MSMS.Api.Common.Ai;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
+using MSMS.Api.Common.Time;
+using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Ai;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Modules.Adm.Services;
+using MSMS.Api.Modules.Grd.Services;
 using MSMS.Api.Modules.Scd.Services;
 using MSMS.Tests.Modules.Iam;
 
@@ -41,12 +46,18 @@ public class AiChatTests
 
     private static Func<AiChatReply> Say(string text) => () => new AiChatReply(text, [], null);
 
-    private static AdmAiChatService Chat(AccountTestFixture f, string role, int personId, IAiClient ai, int rounds = 4)
+    private static AdmAiChatService Chat(AccountTestFixture f, string role, int personId, IAiClient ai, int rounds = 4) =>
+        Chat(f.Db, f.Clock, role, personId, ai, rounds);
+
+    private static AdmAiChatService Chat(MsmsDbContext db, IClock clock, string role, int personId, IAiClient ai, int rounds = 4)
     {
         var user = AccountTestFixture.User(role, personId);
-        return new AdmAiChatService(f.Db, user, new ScopeResolver(f.Db, user, f.Clock), f.Clock, ai,
+        var data = new GradeData(db);
+        var summaries = new ClassSummaryService(db, clock, null!, data);
+        return new AdmAiChatService(db, user, new ScopeResolver(db, user, clock), clock, ai,
             Options.Create(new AiOptions { ChatMaxToolRounds = rounds, ChatHistoryTurns = 20 }),
-            new SubjectResponsibilityService(f.Db, f.Clock), NullLogger<AdmAiChatService>.Instance);
+            new SubjectResponsibilityService(db, clock), new LeadershipGradeBoard(db, clock, summaries, data), summaries, data,
+            NullLogger<AdmAiChatService>.Instance);
     }
 
     /// <summary>Hiệu phó 1 phụ trách phân hiệu 1, Hiệu trưởng 2; Trần Thị Lan (100) lớp 6A phân hiệu 1, Lê Văn Minh (101) lớp 6B phân hiệu 2, cả hai vắng hôm qua.</summary>
@@ -77,7 +88,7 @@ public class AiChatTests
     public async Task VicePrincipal_AskingAnotherCampus_ToolRefuses()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Tool("attendance_summary", """{"campus_ids":[2]}"""), Say("Không xem được."));
+        var ai = new ScriptedAi(Tool("attendance", """{"campus_ids":[2]}"""), Say("Không xem được."));
         await Chat(f, AccountTypes.VicePrincipal, 1, ai).AskAsync(new AiChatRequest("Chuyên cần phân hiệu 2?", null));
 
         var result = Assert.Single(ai.ToolResults(1));
@@ -89,7 +100,7 @@ public class AiChatTests
     public async Task Tools_SendCodesNotNames_AndOnlyInScopeCodesBecomeNames()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Tool("absent_students", """{"period":"this_week"}"""), Say("HS#100 và HS#101 vắng nhiều nhất."));
+        var ai = new ScriptedAi(Tool("attendance", """{"mode":"students","period":"this_week"}"""), Say("HS#100 và HS#101 vắng nhiều nhất."));
         var answer = await Chat(f, AccountTypes.VicePrincipal, 1, ai).AskAsync(new AiChatRequest("Em nào vắng nhiều nhất tuần này?", null));
 
         var sent = ai.ToolResults(1)[0].ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -103,7 +114,7 @@ public class AiChatTests
         Assert.DoesNotContain("Lê Văn Minh", answer.Text);
         Assert.StartsWith("Phạm vi:", answer.HistoryText);
         Assert.EndsWith("HS#100 và HS#101 vắng nhiều nhất.", answer.HistoryText);
-        Assert.Contains("Học sinh vắng", answer.Steps);
+        Assert.Contains("Chuyên cần", answer.Steps);
     }
 
     [Fact]
@@ -124,7 +135,7 @@ public class AiChatTests
     public async Task ToolLoop_StopsAtLimit_LastRoundForbidsTools()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Tool("attendance_summary"));
+        var ai = new ScriptedAi(Tool("attendance"));
         var ex = await Assert.ThrowsAsync<ApiException>(() => Chat(f, AccountTypes.Principal, 2, ai, rounds: 2).AskAsync(new AiChatRequest("Chuyên cần?", null)));
 
         Assert.Equal(400, ex.StatusCode);
@@ -151,13 +162,13 @@ public class AiChatTests
         }
         f.Db.SaveChanges();
 
-        var ai = new ScriptedAi(Tool("student_ranking", """{"metric":"avg_score"}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("students", """{"mode":"ranking","metric":"homework_score"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Em nào điểm cao nhất?", null));
 
         var result = ai.ToolResults(1)[0];
         var row = Assert.Single(result["rows"]!.AsArray());
         Assert.Equal("HS#100", (string?)row!["code"]);
-        Assert.Equal(8.0, (double?)row["avg_score"]);
+        Assert.Equal(8.0, (double?)row["homework_score"]);
         Assert.Equal(1, (int?)result["eligible_students"]);
     }
 
@@ -165,16 +176,34 @@ public class AiChatTests
     public async Task Chart_IsBuiltFromToolRows_NotFromAiText()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Tool("attendance_summary", """{"group_by":"class","period":"this_week"}"""),
-            Tool("show_chart", """{"result_id":1,"metric":"rate","title":"Chuyên cần theo lớp"}"""), Say("Hai lớp đều vắng."));
+        f.AddPerson(106, "Student", "Hồ Văn Tâm", campusId: 2);
+        f.Db.Enrollment.Add(new Enrollment { StudentId = 106, ClassId = 2, StartDate = f.Clock.Today.AddDays(-30) });
+        f.Db.SaveChanges();
+        f.Db.TeachingSession.Single(s => s.ClassId == 2).AttendanceRecord
+            .Add(new AttendanceRecord { StudentId = 106, Status = "Present", RecordedByPersonId = 5, RecordedAt = f.Clock.Now });
+        f.Db.SaveChanges();
+        var ai = new ScriptedAi(Tool("attendance", """{"group_by":"class","period":"this_week"}"""),
+            Tool("show_chart", """{"result_id":1,"metric":"rate","title":"Chuyên cần theo lớp"}"""), Say("6A thấp hơn."));
         var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("So sánh chuyên cần các lớp tuần này", null));
 
         var chart = Assert.Single(answer.Charts);
         Assert.Equal("bar", chart.Kind);
         Assert.Equal("%", chart.Unit);
         Assert.Equal(90, chart.Threshold);
-        Assert.Equal(["6A", "6B"], chart.Rows.Select(r => r.Label).Order());
-        Assert.All(chart.Rows, r => Assert.Equal(0, r.Value));
+        Assert.Equal(0, chart.Rows.Single(r => r.Label == "6A").Value);
+        Assert.Equal(50, chart.Rows.Single(r => r.Label == "6B").Value);
+    }
+
+    [Fact]
+    public async Task Chart_AllSameValues_IsRefused()
+    {
+        using var f = Seed();
+        var ai = new ScriptedAi(Tool("attendance", """{"group_by":"class","period":"this_week"}"""),
+            Tool("show_chart", """{"result_id":1,"metric":"rate","title":"Chuyên cần theo lớp"}"""), Say("Hai lớp đều vắng."));
+        var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("So sánh chuyên cần các lớp tuần này", null));
+
+        Assert.Empty(answer.Charts);
+        Assert.Contains("không vẽ", (string?)ai.ToolResults(2)[0]["error"]);
     }
 
     [Fact]
@@ -182,13 +211,18 @@ public class AiChatTests
     {
         using var f = Seed();
         f.AddAccount(5, AccountTypes.Teacher);
+        f.AddAccount(6, AccountTypes.Teacher);
         f.Publish(1, 1, 5);
-        var ai = new ScriptedAi(Tool("teaching_load"), Tool("show_chart", """{"result_id":1,"metric":"periods_per_week","title":"Tải dạy"}"""), Say("Xong."));
+        f.Publish(2, 2, 5);
+        f.Db.TimetableVersion.Single(v => v.VersionId == 2).TimetableEntry
+            .Add(new TimetableEntry { ClassId = 2, TeacherId = 6, SubjectId = 1, PeriodSlotId = 1, DayOfWeek = 3 });
+        f.Db.SaveChanges();
+        var ai = new ScriptedAi(Tool("teaching", """{"mode":"load"}"""), Tool("show_chart", """{"result_id":1,"metric":"periods_per_week","title":"Tải dạy"}"""), Say("Xong."));
         var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tải dạy của giáo viên", null));
 
-        var row = Assert.Single(Assert.Single(answer.Charts).Rows);
-        Assert.Equal(1, row.Value);
-        Assert.Equal("Nguyễn An 5", row.Label);
+        var rows = Assert.Single(answer.Charts).Rows;
+        Assert.Equal(2, rows.Single(r => r.Label == "Nguyễn An 5").Value);
+        Assert.Equal(1, rows.Single(r => r.Label == "Nguyễn An 6").Value);
     }
 
     [Fact]
@@ -197,14 +231,14 @@ public class AiChatTests
         using var f = Seed();
         f.AddAccount(5, AccountTypes.Teacher);
         f.Publish(1, 1, 5);
-        var ai = new ScriptedAi(Tool("teaching_load"), Say("Xong."));
+        var ai = new ScriptedAi(Tool("teaching", """{"mode":"load"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tải dạy của giáo viên", null));
 
         var result = ai.ToolResults(1)[0];
         var row = Assert.Single(result["rows"]!.AsArray())!;
         Assert.Equal(1, (int?)row["department_teachers"]);
-        Assert.Null(row["department_average"]);
-        Assert.Null(row["above_department_average"]);
+        Assert.Null(row["department_average_periods"]);
+        Assert.Null(row["difference_from_department_average"]);
         Assert.Equal(1, (int?)result["summary"]!["teachers_with_load"]);
         Assert.Equal(1, (int?)result["summary"]!["max_periods"]);
     }
@@ -229,7 +263,7 @@ public class AiChatTests
     public async Task StudentProfile_CountsOldClass_AfterMovingClass()
     {
         using var f = SeedMoves();
-        var ai = new ScriptedAi(Tool("student_profile", """{"student":"HS#103"}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("students", """{"mode":"profile","student":"HS#103"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tình hình em HS#103", null));
 
         var result = ai.ToolResults(1)[0];
@@ -242,7 +276,7 @@ public class AiChatTests
     public async Task AbsentStudents_ListsOnlyCurrentStudents_InTheirCurrentClass()
     {
         using var f = SeedMoves();
-        var ai = new ScriptedAi(Tool("absent_students"), Say("Xong."));
+        var ai = new ScriptedAi(Tool("attendance", """{"mode":"students"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Em nào vắng nhiều nhất?", null));
 
         var rows = ai.ToolResults(1)[0]["rows"]!.AsArray();
@@ -263,9 +297,10 @@ public class AiChatTests
         f.AddLesson(5, 1, days: -2);
         f.AddLesson(5, 1, days: -3, status: "Cancelled");   // tiết hủy không tính vào tổng lượt
         f.AddLesson(5, 1, days: 2);                          // tiết chưa diễn ra không tính vào tổng lượt
+        f.AddLesson(5, 1, days: 0);                          // tiết hôm nay chưa điểm danh không tính vào tổng lượt
         f.Db.SaveChanges();
 
-        var ai = new ScriptedAi(Tool("attendance_summary", """{"campus_ids":[1]}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("attendance", """{"campus_ids":[1]}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Chuyên cần phân hiệu 1?", null));
 
         var row = Assert.Single(ai.ToolResults(1)[0]["rows"]!.AsArray())!;
@@ -290,7 +325,7 @@ public class AiChatTests
         f.AddLesson(5, 1, days: -2);
         f.Db.SaveChanges();
 
-        var ai = new ScriptedAi(Tool("student_profile", """{"student":"HS#105"}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("students", """{"mode":"profile","student":"HS#105"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tình hình em HS#105", null));
 
         var attendance = ai.ToolResults(1)[0]["attendance"]!;
@@ -304,7 +339,7 @@ public class AiChatTests
     public async Task ScopeLine_IsWrittenByBackendFromTheRealQuery_NotByTheAi()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Tool("attendance_summary", """{"period":"this_week"}"""),
+        var ai = new ScriptedAi(Tool("attendance", """{"period":"this_week"}"""),
             Say("Phạm vi: Một phạm vi AI tự bịa · 1 năm\n\nChuyên cần cao."));
         var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Chuyên cần tuần này?", null));
 
@@ -319,10 +354,10 @@ public class AiChatTests
     public async Task ClarifyingQuestion_HasNoScopeLine()
     {
         using var f = Seed();
-        var ai = new ScriptedAi(Say("Thầy cô muốn xem chuyên cần hay bài tập rèn luyện?"));
+        var ai = new ScriptedAi(Say("Thầy cô muốn xem chuyên cần hay điểm?"));
         var answer = await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tình hình thế nào?", null));
 
-        Assert.Equal("Thầy cô muốn xem chuyên cần hay bài tập rèn luyện?", answer.Text);
+        Assert.Equal("Thầy cô muốn xem chuyên cần hay điểm?", answer.Text);
     }
 
     [Fact]
@@ -331,7 +366,7 @@ public class AiChatTests
         using var f = Seed();
         var from = f.Clock.Today.AddDays(5).ToString("yyyy-MM-dd");
         var to = f.Clock.Today.AddDays(9).ToString("yyyy-MM-dd");
-        var ai = new ScriptedAi(Tool("attendance_summary", $$"""{"period":"custom","from":"{{from}}","to":"{{to}}"}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("attendance", $$"""{"period":"custom","from":"{{from}}","to":"{{to}}"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Chuyên cần tuần sau?", null));
 
         Assert.Contains("chưa tới", (string?)ai.ToolResults(1)[0]["error"]);
@@ -352,7 +387,7 @@ public class AiChatTests
         }
         f.Db.SaveChanges();
 
-        var ai = new ScriptedAi(Tool("teacher_absence_summary", """{"teacher":"GV#5"}"""), Tool("teacher_absence_summary"), Say("Xong."));
+        var ai = new ScriptedAi(Tool("teaching", """{"teacher":"GV#5"}"""), Tool("teaching"), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tiết chờ người dạy", null));
 
         Assert.Equal(1, (int?)ai.ToolResults(1)[0]["pending_now"]);
@@ -372,7 +407,7 @@ public class AiChatTests
         Give(22, 6, -5, -1);  // GV 6: một bài đã hết hạn
         f.Db.SaveChanges();
 
-        var ai = new ScriptedAi(Tool("practice_summary", """{"group_by":"teacher"}"""), Tool("practice_summary", """{"teacher":"GV#5"}"""), Say("Xong."));
+        var ai = new ScriptedAi(Tool("homework", """{"group_by":"teacher"}"""), Tool("homework", """{"teacher":"GV#5"}"""), Say("Xong."));
         await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Tiến độ giao bài theo giáo viên", null));
 
         var rows = ai.ToolResults(1)[0]["rows"]!.AsArray();
@@ -415,5 +450,94 @@ public class AiChatTests
         f.AddAccount(5, AccountTypes.Teacher);
         var ex = await Assert.ThrowsAsync<ApiException>(() => Chat(f, AccountTypes.Teacher, 5, new ScriptedAi(Say(""))).AskAsync(new AiChatRequest("Chuyên cần?", null)));
         Assert.Equal(403, ex.StatusCode);
+    }
+
+    // ---------------------------------------------------------------- Điểm và năm học cũ, trên dữ liệu demo (giữa học kỳ I năm 2026-2027, năm 2025-2026 đã duyệt)
+
+    private static async Task<(AuthTestFixture F, int Principal)> DemoAsync()
+    {
+        var f = new AuthTestFixture();
+        var n = 0;
+        await DemoSeeder.RunAsync(f.Db, f.Clock, NullLogger.Instance, _ => Task.FromResult(++n));
+        var principal = await f.Db.Account.Where(a => a.AccountType == AccountTypes.Principal && a.Status == AccountStatuses.Active).Select(a => a.PersonId).FirstAsync();
+        return (f, principal);
+    }
+
+    private static async Task<ScriptedAi> AskDemoAsync(string tool, string args)
+    {
+        var (f, principal) = await DemoAsync();
+        using var _ = f;
+        var ai = new ScriptedAi(Tool(tool, args), Say("Xong."));
+        await Chat(f.Db, f.Clock, AccountTypes.Principal, principal, ai).AskAsync(new AiChatRequest("Câu hỏi", null));
+        return ai;
+    }
+
+    [Fact]
+    public async Task Levels_BeforeEntryDeadline_SaysNotYet()
+    {
+        var ai = await AskDemoAsync("grades", """{"view":"results","metric":"levels","semester":"1"}""");
+        Assert.NotNull((string?)ai.ToolResults(1)[0]["error"]);
+        Assert.Null(ai.ToolResults(1)[0]["rows"]);
+    }
+
+    [Fact]
+    public async Task SubjectAverage_WithoutSubject_AsksWhichSubject()
+    {
+        var ai = await AskDemoAsync("grades", """{"view":"results","metric":"subject_avg"}""");
+        Assert.Contains("môn", (string?)ai.ToolResults(1)[0]["error"]);
+    }
+
+    [Fact]
+    public async Task SubjectAverage_MidSemester_IsProvisional()
+    {
+        var ai = await AskDemoAsync("grades", """{"view":"results","metric":"subject_avg","group_by":"subject","grade_levels":[8]}""");
+        var result = ai.ToolResults(1)[0];
+        Assert.Equal("provisional", (string?)result["status"]);
+        Assert.Contains(result["rows"]!.AsArray(), r => (string?)r!["label"] == "Toán" && (double?)r["average"] > 0);
+    }
+
+    [Fact]
+    public async Task PastYear_Levels_ReadApprovedResults()
+    {
+        var ai = await AskDemoAsync("grades", """{"view":"results","metric":"levels","semester":"year","school_year":"2025-2026"}""");
+        var result = ai.ToolResults(1)[0];
+        Assert.Equal("approved", (string?)result["status"]);
+        Assert.True((int?)Assert.Single(result["rows"]!.AsArray())!["promoted"] > 0);
+    }
+
+    [Fact]
+    public async Task PastYear_Attendance_UsesThatYear()
+    {
+        var (f, principal) = await DemoAsync();
+        using var _ = f;
+        var ai = new ScriptedAi(Tool("attendance", """{"school_year":"2025-2026"}"""), Say("Xong."));
+        var answer = await Chat(f.Db, f.Clock, AccountTypes.Principal, principal, ai).AskAsync(new AiChatRequest("Chuyên cần năm học 2025-2026", null));
+
+        Assert.Contains("2025-2026", answer.Text.Split('\n')[0]);
+        var period = ai.ToolResults(1)[0]["period"]!;
+        Assert.StartsWith("2025", (string?)period["from"]);
+    }
+
+    [Fact]
+    public async Task AtRisk_ListsPupilBelowFive_WithSubjectReason()
+    {
+        var (f, principal) = await DemoAsync();
+        using var _ = f;
+        var dat = await f.Db.Person.Where(p => p.FullName == "Mai Xuân Đạt").Select(p => p.PersonId).SingleAsync();
+        var ai = new ScriptedAi(Tool("students", """{"mode":"at_risk"}"""), Say("Xong."));
+        await Chat(f.Db, f.Clock, AccountTypes.Principal, principal, ai).AskAsync(new AiChatRequest("Em nào cần chú ý?", null));
+
+        var row = ai.ToolResults(1)[0]["rows"]!.AsArray().Single(r => (string?)r!["code"] == $"HS#{dat}")!;
+        Assert.Contains(row["reasons"]!.AsArray(), r => (string?)r!["kind"] == "below5" && (string?)r["subject"] == "Toán");
+    }
+
+    [Fact]
+    public async Task Ranking_WithoutMetric_AsksWhichCriterion()
+    {
+        using var f = Seed();
+        var ai = new ScriptedAi(Tool("students", """{"mode":"ranking"}"""), Say("Thầy cô muốn xếp theo tiêu chí nào?"));
+        await Chat(f, AccountTypes.Principal, 2, ai).AskAsync(new AiChatRequest("Em nào giỏi nhất?", null));
+
+        Assert.Contains("tiêu chí", (string?)ai.ToolResults(1)[0]["error"]);
     }
 }

@@ -6,6 +6,7 @@ using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Adm.Services;
 
@@ -14,7 +15,7 @@ namespace MSMS.Api.Modules.Adm.Services;
 /// Lớp, học sinh, tiết, bài tập, điểm danh tính theo phân hiệu của lớp; thầy cô tính theo phân hiệu chính. Chỉ số liệu tổng hợp, không có tên học sinh.
 /// Mọi chỉ số so kỳ 4 tuần tính tới hôm nay với 4 tuần liền trước.
 /// </summary>
-public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeResolver scope, IClock clock)
+public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeResolver scope, IClock clock, LeadershipGradeBoard grades)
 {
     public async Task<DashboardDto> GetAsync(int? campusId, int? gradeLevel = null)
     {
@@ -27,7 +28,8 @@ public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeRe
         var currentFrom = current.ToDateTime(TimeOnly.MinValue);
 
         var campuses = await db.Campus.AsNoTracking().Where(c => campusIds.Contains(c.CampusId))
-            .OrderBy(c => c.Name).Select(c => new { c.CampusId, c.Name }).ToListAsync();
+            .Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync();
+        campuses = campuses.OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
 
         var inScope = db.Class.AsNoTracking()
             .Where(c => c.IsActive && c.AcademicYearId == term.YearId && campusIds.Contains(c.CampusId));
@@ -132,7 +134,10 @@ public sealed class DashboardService(MsmsDbContext db, CurrentUser user, ScopeRe
             AttendanceSupport.Mix(recent),
             campusRates, gradeRates, AttendanceSupport.Weekdays(recent), submissionGrades, OperationsSupport.Summary(assignments, today, now),
             affected.Where(a => a.Row.Date == today).Select(a => a.Row).ToList(),
-            classRows, departmentRows, teacherRows, gradeOptions, gradeLevel);
+            classRows, departmentRows, teacherRows, gradeOptions, gradeLevel,
+            await grades.GradesAsync(term.YearId, classes.Select(c => (c.ClassId, c.ClassName, c.GradeLevel)).ToList()),
+            await grades.StageAsync(campusIds),
+            user.AccountType == AccountTypes.VicePrincipal ? await grades.ViceAsync(term.YearId, campusIds) : null);
     }
 
     private async Task<List<int>> ResolveScopeAsync(int? campusId)

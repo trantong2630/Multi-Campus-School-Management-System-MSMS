@@ -60,17 +60,18 @@ public sealed class CatalogService(MsmsDbContext db, IClock clock)
         await db.Subject.AsNoTracking()
             .Where(s => departmentId == null || s.DepartmentId == departmentId)
             .OrderBy(s => s.Department.Name).ThenBy(s => s.Name)
-            .Select(s => new SubjectDto(s.SubjectId, s.DepartmentId, s.Department.Name, s.Name, s.Abbreviation, s.IsActive))
+            .Select(s => new SubjectDto(s.SubjectId, s.DepartmentId, s.Department.Name, s.Name, s.Abbreviation, s.IsActive, s.AssessmentType, s.RegularScoreCount))
             .ToListAsync();
 
     public async Task<SubjectDto> CreateSubjectAsync(SubjectRequest r)
     {
         var (name, abbr) = await ValidateSubjectAsync(null, r);
-        var subject = new Subject { DepartmentId = r.DepartmentId, Name = name, Abbreviation = abbr, IsActive = true };
+        var (type, count) = ValidateAssessment(r);
+        var subject = new Subject { DepartmentId = r.DepartmentId, Name = name, Abbreviation = abbr, IsActive = true, AssessmentType = type, RegularScoreCount = count };
         db.Subject.Add(subject);
         await db.SaveChangesAsync();
         var deptName = await db.SubjectDepartment.Where(d => d.DepartmentId == r.DepartmentId).Select(d => d.Name).FirstAsync();
-        return new SubjectDto(subject.SubjectId, subject.DepartmentId, deptName, subject.Name, subject.Abbreviation, true);
+        return new SubjectDto(subject.SubjectId, subject.DepartmentId, deptName, subject.Name, subject.Abbreviation, true, type, count);
     }
 
     /// <summary>Đổi viết tắt chỉ ảnh hưởng các lần import sau, không sửa dữ liệu đã có.</summary>
@@ -78,9 +79,17 @@ public sealed class CatalogService(MsmsDbContext db, IClock clock)
     {
         var subject = await db.Subject.FindAsync(id) ?? throw ApiException.NotFound("Không tìm thấy môn học.");
         var (name, abbr) = await ValidateSubjectAsync(id, r);
+        var (type, count) = ValidateAssessment(r);
+        // Cách đánh giá và số cột đã có điểm thì không đổi ngược được, tránh điểm đã nhập mất nghĩa (BR-30).
+        if (type != subject.AssessmentType && await db.Score.AnyAsync(s => s.SubjectId == id))
+            throw ApiException.BadRequest($"Môn {subject.Name} đã có điểm nên không đổi cách đánh giá được.");
+        if (count < subject.RegularScoreCount && await db.Score.AnyAsync(s => s.SubjectId == id && s.Kind == Grading.Regular && s.Seq > count))
+            throw ApiException.BadRequest($"Môn {subject.Name} đã có điểm ở cột thường xuyên thứ {count + 1} trở đi nên không giảm số cột được.");
         subject.DepartmentId = r.DepartmentId;
         subject.Name = name;
         subject.Abbreviation = abbr;
+        subject.AssessmentType = type;
+        subject.RegularScoreCount = count;
         await db.SaveChangesAsync();
     }
 
@@ -104,6 +113,16 @@ public sealed class CatalogService(MsmsDbContext db, IClock clock)
         }
         subject.IsActive = isActive;
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Cách đánh giá mặc định là chấm điểm, 4 cột thường xuyên; số cột 2–4 theo số tiết/năm của môn (BR-30).</summary>
+    private static (string Type, byte Count) ValidateAssessment(SubjectRequest r)
+    {
+        var type = r.AssessmentType ?? Grading.Score;
+        if (type is not (Grading.Score or Grading.Comment)) throw ApiException.BadRequest("Cách đánh giá chỉ gồm chấm điểm hoặc nhận xét.");
+        var count = r.RegularScoreCount ?? 4;
+        if (count is < 2 or > 4) throw ApiException.BadRequest("Số cột đánh giá thường xuyên mỗi học kỳ từ 2 đến 4.");
+        return (type, count);
     }
 
     private async Task<(string Name, string Abbr)> ValidateSubjectAsync(int? selfId, SubjectRequest r)

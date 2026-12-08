@@ -22,22 +22,23 @@ public class NewPeopleFlowTests(ApiFactory f)
         var staff = await admin.PostAsync("/api/ppl/staff", new { fullName = "GV mới E2E " + U(), dateOfBirth = "1990-04-04", nationalId = NatId(), gender = "Nam", phoneNumber = Phone(), email = $"gv{U()}@example.com", primaryCampusId = w.CampusAId, teacherAbbr = "N" + U(), position = "Giáo viên" });
         Assert.Equal(200, staff.Status);
         var staffId = staff.Body!["staffId"]!.GetValue<int>();
-        var pupil = await admin.PostAsync("/api/ppl/students", new { fullName = "HS mới E2E " + U(), dateOfBirth = World.Iso(today.AddYears(-12)), nationalId = NatId(), gender = "Nam", address = "Hà Nội" });
+        var office = await f.LoginAsync(w.Office.Username);   // hồ sơ học sinh, phụ huynh do nhân viên hành chính tiếp nhận
+        var pupil = await office.PostAsync("/api/ppl/students", new { fullName = "HS mới E2E " + U(), dateOfBirth = World.Iso(today.AddYears(-12)), nationalId = NatId(), gender = "Nam", address = "Hà Nội", pendingGradeLevel = 6, pendingCampusId = w.CampusAId, entranceScore = 8.0 });
         Assert.Equal(200, pupil.Status);
         var pupilId = pupil.Body!["studentId"]!.GetValue<int>();
-        var guardian = await admin.PostAsync("/api/ppl/guardians", new { fullName = "PH mới E2E " + U(), phoneNumber = Phone(), email = $"ph{U()}@example.com", address = "Hà Nội" });
+        var guardian = await office.PostAsync("/api/ppl/guardians", new { fullName = "PH mới E2E " + U(), phoneNumber = Phone(), email = $"ph{U()}@example.com", address = "Hà Nội" });
         Assert.Equal(200, guardian.Status);
         var guardianId = guardian.Body!["parentId"]!.GetValue<int>();
-        Assert.True((await admin.PutAsync($"/api/ppl/students/{pupilId}/guardian", new { existingParentId = guardianId, relationship = "Mẹ" })).Ok);
+        Assert.True((await office.PutAsync($"/api/ppl/students/{pupilId}/guardian", new { existingParentId = guardianId, relationship = "Mẹ" })).Ok);
         // 2. Tài khoản
         var tAcc = await admin.PostAsync("/api/iam/accounts", new { personId = staffId, accountType = "Teacher" });
         var pAcc = await admin.PostAsync("/api/iam/accounts", new { personId = guardianId, accountType = "Parent" });
         var sAcc = await admin.PostAsync("/api/iam/accounts", new { personId = pupilId, accountType = "Student" });
         Assert.All(new[] { tAcc, pAcc, sAcc }, r => Assert.Equal(200, r.Status));
         Assert.All(new[] { staffId, guardianId, pupilId }, id => Assert.Equal("PendingPasswordChange", f.WithDbAsync(db => db.Account.Where(a => a.PersonId == id).Select(a => a.Status).SingleAsync()).Result));
-        // 3. Xếp lớp
+        // 3. Hiệu phó phân hiệu xếp lớp cho học sinh đang chờ
         var cls = await w.NewClassAsync(w.CampusAId, "E2" + U(), 6);
-        Assert.Equal(204, (await admin.PostAsync($"/api/sch/classes/{cls}/enrollments", new { studentId = pupilId, startDate = World.Iso(today) })).Status);
+        Assert.Equal(204, (await (await f.LoginAsync(w.ViceA.Username)).PostAsync($"/api/sch/classes/{cls}/enrollments", new { studentId = pupilId, startDate = World.Iso(today) })).Status);
         // 4. Đăng nhập lần đầu và đổi mật khẩu
         var logins = new List<(string User, string Temp)>
         {

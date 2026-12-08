@@ -17,9 +17,7 @@ public partial class LeaveRequest
 
     public DateOnly ToDate { get; set; }
 
-    public string SessionOfDay { get; set; } = null!;
-
-    /// <summary>Các tiết nghỉ trong buổi (số tiết 1-5), cách nhau bằng dấu phẩy. Trống nghĩa là nghỉ cả buổi.</summary>
+    /// <summary>Mã khung giờ các tiết nghỉ, cách nhau bằng dấu phẩy, chỉ khi FromDate = ToDate (nghỉ buổi = mọi tiết của buổi). Trống nghĩa là nghỉ cả ngày (LeaveScope).</summary>
     public string? SlotIds { get; set; }
 
     public string? Reason { get; set; }

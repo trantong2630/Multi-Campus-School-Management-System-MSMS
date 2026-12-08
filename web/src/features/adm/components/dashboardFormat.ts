@@ -15,8 +15,6 @@ export function rateTone(rate: number | null | undefined): RateTone {
 
 /** Ngưỡng cảnh báo chuyên cần (mục 5.1): dưới 90% là lớp cần chú ý. */
 export const ATTENDANCE_ALERT = 90;
-/** Ngưỡng cảnh báo nộp bài rèn luyện: dưới 50%. */
-export const SUBMISSION_ALERT = 50;
 
 /** Nhãn tuần theo năm học: "Tuần 12"; chưa có năm học thì dùng ngày thứ Hai. */
 export function weekLabel(weekStarts: string[], index: number, weekNo: number | null) {
@@ -27,14 +25,5 @@ export function weekLabel(weekStarts: string[], index: number, weekNo: number | 
   return dayjs(weekStarts[index]).format('DD/MM');
 }
 
-
 /** Một phần của thanh cơ cấu. */
 export interface Segment { key: string; label: string; value: number; tone: 'good' | 'soft' | 'warn' | 'low' | 'ink' | 'none' }
-
-/** Nhãn và màu của kết quả xử lý tiết bị ảnh hưởng. */
-export const OUTCOME: Record<string, { label: string; tone: 'good' | 'warn' | 'low' }> = {
-  Substituted: { label: 'Đã dạy thay', tone: 'good' },
-  Cancelled: { label: 'Đã hủy', tone: 'warn' },
-  Pending: { label: 'Chưa xử lý', tone: 'low' },
-};
-

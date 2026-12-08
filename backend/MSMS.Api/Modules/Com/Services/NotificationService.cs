@@ -154,9 +154,9 @@ public sealed class NotificationService(MsmsDbContext db, CurrentUser user, IClo
             {
                 // Thông báo về khai báo vắng (tổ trưởng gửi duyệt, hiệu phó trả lại) trỏ vào khai báo; thông báo tiết Chờ xử lý do khóa tài khoản thì không.
                 var aboutAbsence = n.RefEntityType == "TeacherAbsence";
-                // Hiệu phó phụ trách phân hiệu còn hiệu lực: khai báo chờ duyệt mở màn Giáo viên vắng, tiết Chờ xử lý khác mở lịch dạy để xử lý riêng.
+                // Hiệu phó phụ trách phân hiệu còn hiệu lực: mọi tiết Chờ xử lý đều xử lý trên lưới Điều chỉnh của màn Lịch dạy (hiệu phó không có màn Giáo viên vắng).
                 if (isVice && await db.CampusLeadership.AnyAsync(l => l.StaffId == me && l.StartDate <= today && (l.EndDate == null || l.EndDate > today)))
-                    return (true, aboutAbsence ? "/scd/absences" : "/scd/schedule", null);
+                    return (true, "/scd/schedule", null);
                 // Tổ trưởng còn giữ trách nhiệm nhận thông báo khai báo vắng bị trả lại: mở danh sách khai báo của tổ.
                 if (isTeacher && aboutAbsence
                     && await db.DepartmentHead.AnyAsync(h => h.StaffId == me && h.StartDate <= today && (h.EndDate == null || h.EndDate > today)))
@@ -188,6 +188,17 @@ public sealed class NotificationService(MsmsDbContext db, CurrentUser user, IClo
                 return !user.IsSchoolAdmin && (c0.ParentId == me || c0.StaffId == me)
                     ? (true, $"/par/inbox?conversationId={c}", null) : (false, null, Denied);
             }
+
+            // Luồng điểm (BR-35): học sinh, phụ huynh mở Kết quả học tập; giáo viên mở sổ điểm, rèn luyện hoặc xét duyệt cuối năm.
+            // Quyền trên từng lớp, từng em do chính các màn đó kiểm khi tải dữ liệu.
+            case NotificationTypes.TermResultsReady or NotificationTypes.YearResultsReady or NotificationTypes.SummerResultsReady:
+                return isStudent || isParent ? (true, "/grd/my-results", null) : (false, null, Denied);
+
+            case NotificationTypes.GradeDeadlineSoon:
+                return isTeacher ? (true, n.RefEntityType == "Conduct" ? "/grd/conduct" : "/grd/gradebook", null) : (false, null, Denied);
+
+            case NotificationTypes.RetestEntryNeeded:
+                return isTeacher ? (true, "/grd/year-review", null) : (false, null, Denied);
 
             default:
                 return (false, null, Gone);

@@ -15,6 +15,16 @@ public partial class AcademicYear
 
     public bool IsCurrent { get; set; }
 
+    /// <summary>Lúc Hiệu trưởng duyệt kết quả cả năm (BR-33); từ đó điểm và rèn luyện của năm học bị khóa.</summary>
+    public DateTime? ResultsApprovedAt { get; set; }
+
+    public int? ResultsApprovedByPersonId { get; set; }
+
+    /// <summary>Lúc Hiệu trưởng duyệt kết quả xét hè (kiểm tra lại, rèn luyện hè) (BR-33).</summary>
+    public DateTime? SummerApprovedAt { get; set; }
+
+    public int? SummerApprovedByPersonId { get; set; }
+
     public virtual ICollection<Class> Class { get; set; } = new List<Class>();
 
     public virtual ICollection<Holiday> Holiday { get; set; } = new List<Holiday>();

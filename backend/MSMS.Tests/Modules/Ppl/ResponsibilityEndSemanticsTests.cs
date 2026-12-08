@@ -17,7 +17,7 @@ public class ResponsibilityEndSemanticsTests
     {
         using var e = new PplEnv(AccountTypes.Teacher, PplEnv.Teacher);
         e.Seed("homeroom", PplEnv.Class6A, PplEnv.Teacher, PplEnv.Today.AddDays(-30), PplEnv.Today.AddDays(endOffsetDays));
-        e.Db.LeaveRequest.Add(new LeaveRequest { StudentId = PplEnv.StudentA, ClassId = PplEnv.Class6A, ParentId = PplEnv.Parent1, FromDate = PplEnv.Today, ToDate = PplEnv.Today, SessionOfDay = "Morning", Status = "Pending", Reason = "Ốm", CreatedAt = e.Clock.Now });
+        e.Db.LeaveRequest.Add(new LeaveRequest { StudentId = PplEnv.StudentA, ClassId = PplEnv.Class6A, ParentId = PplEnv.Parent1, FromDate = PplEnv.Today, ToDate = PplEnv.Today, SlotIds = "1,2,3,4,5", Status = "Pending", Reason = "Ốm", CreatedAt = e.Clock.Now });
         e.Db.SaveChanges();
 
         var inbox = await new HomeroomLeaveService(e.Db, e.Clock, e.User).GetHomeroomInboxAsync(null);

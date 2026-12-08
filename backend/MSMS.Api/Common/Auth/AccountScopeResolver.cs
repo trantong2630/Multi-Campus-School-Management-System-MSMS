@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
@@ -49,7 +49,7 @@ public sealed class AccountScopeResolver(MsmsDbContext db, IClock clock)
                 break;
         }
 
-        return new AccountScope(today, accountType is AccountTypes.SchoolAdmin or AccountTypes.Principal,
+        return new AccountScope(today, accountType is AccountTypes.SchoolAdmin or AccountTypes.Principal or AccountTypes.OfficeStaff,
             ledCampuses, headDepartments, homeroomClasses, subjects, enrollments, linkedStudents);
     }
 

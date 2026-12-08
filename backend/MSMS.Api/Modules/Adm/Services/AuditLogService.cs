@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Audit;
 using MSMS.Api.Common.Errors;
@@ -16,6 +16,7 @@ public sealed class AuditLogService(MsmsDbContext db)
         public const string TimetableVersion = "TimetableVersion";
         public const string TeachingSession = "TeachingSession";
         public const string TeacherAbsence = "TeacherAbsence";
+        public const string Class = "Class";
     }
 
     private enum NameKind { Person, Class, Subject, Campus, Semester, PeriodSlot }
@@ -114,12 +115,22 @@ public sealed class AuditLogService(MsmsDbContext db)
     {
         AuditCategories.Account => TargetKinds.Account,
         AuditCategories.TimetablePublish => TargetKinds.TimetableVersion,
-        _ => Canonical(action) is AuditActions.DeclareTeacherAbsence or AuditActions.DeleteTeacherAbsence ? TargetKinds.TeacherAbsence : TargetKinds.TeachingSession,
+        AuditCategories.Grades => TargetKinds.Class,
+        _ => Canonical(action) is AuditActions.DeclareTeacherAbsence or AuditActions.DeleteTeacherAbsence or AuditActions.ApproveTeacherLeave or AuditActions.RejectTeacherLeave
+            ? TargetKinds.TeacherAbsence : TargetKinds.TeachingSession,
     };
 
     /// <summary>Chỉ tài khoản mới tra tên. Tiết và khai báo vắng có thể đã bị xóa (phát hành lại, xóa khai báo) nên hiện theo ID, kèm ngày trong nội dung bản ghi.</summary>
     private async Task<List<AuditTargetDto>> TargetsAsync(string kind, List<long> ids)
     {
+        if (kind == TargetKinds.Class && ids.Count > 0)
+        {
+            var classIds = ids.Select(id => (int)id).ToList();
+            var classNames = await db.Class.AsNoTracking().Where(c => classIds.Contains(c.ClassId))
+                .Select(c => new { c.ClassId, c.Name, Year = c.AcademicYear.Name })
+                .ToDictionaryAsync(c => (long)c.ClassId, c => $"{c.Name} ({c.Year})");
+            return ids.Select(id => new AuditTargetDto(id, classNames.GetValueOrDefault(id))).ToList();
+        }
         if (kind != TargetKinds.Account || ids.Count == 0) return ids.Select(id => new AuditTargetDto(id, null)).ToList();
 
         var accountIds = ids.Select(id => (int)id).ToList();

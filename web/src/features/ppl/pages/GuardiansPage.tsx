@@ -1,12 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, Input, Modal, Select } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
-import { Eye, KeyRound, Pencil, Plus } from 'lucide-react';
+import { Eye, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/app/AuthProvider';
-import { accountApi } from '@/features/iam/accountApi';
-import { TempPasswordModal } from '@/features/iam/components/TempPasswordModal';
-import type { BulkCreateResult } from '@/features/iam/types';
 import { DataTable } from '@/shared/components/DataTable';
 import { FilterBar } from '@/shared/components/FilterBar';
 import { FormModal } from '@/shared/components/FormModal';
@@ -14,7 +11,6 @@ import { PageHeader } from '@/shared/components/PageHeader';
 import { PersonCell } from '@/shared/components/PersonCell';
 import { RowActions } from '@/shared/components/RowActions';
 import { StatusBadge } from '@/shared/components/StatusBadge';
-import { showError } from '@/shared/lib/feedback';
 import { pplApi } from '../api';
 import type { Guardian, GuardianChild } from '../types';
 
@@ -30,10 +26,13 @@ const PAGE_SIZE = 20;
 const GENDERS = [{ value: 'Male', label: 'Nam' }, { value: 'Female', label: 'Nữ' }, { value: 'Other', label: 'Khác' }];
 const dash = <span className="muted">—</span>;
 
-/** PPL-03: danh bạ phụ huynh (4.3.22–4.3.25). Số điện thoại là khóa nhận diện. Chỉ School Admin tạo và sửa. */
+/**
+ * PPL-03: danh bạ phụ huynh (4.3.22–4.3.25). Số điện thoại là khóa nhận diện. Nhân viên hành chính, Hiệu trưởng, Hiệu phó
+ * (phân hiệu mình) tạo và sửa. Tài khoản Phụ huynh do School Admin cấp ở màn Tài khoản.
+ */
 export function GuardiansPage() {
   const { user } = useAuth();
-  const canWrite = user?.accountType === 'SchoolAdmin';
+  const canWrite = ['OfficeStaff', 'Principal', 'VicePrincipal'].includes(user?.accountType ?? '');
   const qc = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -47,26 +46,6 @@ export function GuardiansPage() {
   const [form] = Form.useForm<FormValues>();
   const [editing, setEditing] = useState<Guardian | 'new' | null>(null);
   const [viewing, setViewing] = useState<Guardian | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<BulkCreateResult | null>(null);
-
-  // Tạo tài khoản Parent hàng loạt cho phụ huynh chưa có tài khoản; mật khẩu tạm hiện một lần.
-  const createAccounts = async () => {
-    setCreating(true);
-    try {
-      const res = await accountApi.bulkCreate(selected);
-      setAccountOpen(false);
-      setSelected([]);
-      setCreated(res);
-      void qc.invalidateQueries({ queryKey: ['ppl', 'guardians'] });
-    } catch (e) {
-      showError(e);
-    } finally {
-      setCreating(false);
-    }
-  };
   const children = useQuery({
     queryKey: ['ppl', 'guardian-children', viewing?.parentId],
     queryFn: () => pplApi.guardians.children(viewing!.parentId),
@@ -100,11 +79,6 @@ export function GuardiansPage() {
           rowKey="parentId" loading={guardians.isLoading} dataSource={guardians.data?.items}
           emptyText="Không có phụ huynh nào khớp bộ lọc."
           pagination={{ current: page, pageSize: PAGE_SIZE, total: guardians.data?.total, onChange: setPage }}
-          rowSelection={canWrite ? {
-            selectedRowKeys: selected,
-            onChange: (keys) => setSelected(keys as number[]),
-            getCheckboxProps: (g) => ({ disabled: g.accountId !== null }),
-          } : undefined}
           columns={[
             { title: 'Mã hồ sơ', dataIndex: 'personCode', width: 110, className: 'tabular' },
             { title: 'Họ và tên', dataIndex: 'fullName', width: 210, render: (v: string) => <PersonCell name={v} /> },
@@ -136,15 +110,6 @@ export function GuardiansPage() {
           ]}
         />
       </Card>
-
-
-      {selected.length > 0 && (
-        <div className="floating-bar">
-          <span>Đã chọn <strong>{selected.length}</strong> phụ huynh chưa có tài khoản</span>
-          <Button onClick={() => setSelected([])}>Bỏ chọn</Button>
-          <Button type="primary" icon={<KeyRound size={16} />} onClick={() => setAccountOpen(true)}>Tạo tài khoản</Button>
-        </div>
-      )}
 
       <FormModal<FormValues>
         open={editing !== null} title={editing === 'new' ? 'Thêm phụ huynh' : 'Sửa hồ sơ phụ huynh'} width={560} variant="drawer"
@@ -186,17 +151,6 @@ export function GuardiansPage() {
           ]}
         />
       </Modal>
-      <Modal
-        open={accountOpen} title="Tạo tài khoản hàng loạt" okText="Tạo tài khoản" cancelText="Đóng"
-        confirmLoading={creating} onOk={createAccounts} onCancel={() => setAccountOpen(false)} mask={{ closable: false }}
-      >
-        <p>Tạo tài khoản Phụ huynh cho {selected.length} hồ sơ đã chọn. Mỗi tài khoản nhận mật khẩu tạm sinh ngẫu nhiên, hiện một lần ở bước sau.</p>
-      </Modal>
-
-      <TempPasswordModal
-        open={created !== null} title="Tài khoản vừa tạo"
-        items={created?.created ?? []} skipped={created?.skipped} onClose={() => setCreated(null)}
-      />
     </>
   );
 }

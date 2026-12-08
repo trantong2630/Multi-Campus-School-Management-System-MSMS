@@ -33,6 +33,7 @@ public sealed class World(ApiFactory f)
     public Who ViceB { get; private set; } = null!;
     public Who Principal { get; private set; } = null!;
     public Who SchoolAdmin { get; private set; } = null!;
+    public Who Office { get; private set; } = null!;   // nhân viên hành chính toàn trường
     private bool ready;
 
     /// <summary>Phân hiệu A = phân hiệu của dữ liệu mẫu (Lê Thị Mai phụ trách); phân hiệu B tạo thêm cùng Hiệu phó B.</summary>
@@ -55,6 +56,7 @@ public sealed class World(ApiFactory f)
             ViceA = await Find("Lê Thị Mai");
             Principal = await Find("Nguyễn Văn Hùng");
             SchoolAdmin = await Find("Trần Đức Kiên");
+            Office = await NewStaffAsync("Nhân viên hành chính " + Uniq(), AccountTypes.OfficeStaff, CampusAId, null);
             ViceB = await NewStaffAsync("Hiệu phó B " + Uniq(), AccountTypes.VicePrincipal, CampusBId, null);
             await f.WithDbAsync(async db =>
             {
@@ -165,6 +167,10 @@ public sealed class World(ApiFactory f)
         await db.SaveChangesAsync();
         return s.SessionId;
     });
+
+    /// <summary>Mã khung giờ đang dùng của một buổi, theo thứ tự tiết (đơn nghỉ một buổi = mọi tiết của buổi đó).</summary>
+    public Task<int[]> SessionSlotsAsync(string session) => f.WithDbAsync(db =>
+        db.PeriodSlot.Where(p => p.SessionOfDay == session && p.IsActive).OrderBy(p => p.PeriodNo).Select(p => p.PeriodSlotId).ToArrayAsync());
 
     public Task<TeachingSession> SessionAsync(long id) => f.WithDbAsync(db => db.TeachingSession.AsNoTracking().SingleAsync(s => s.SessionId == id));
 

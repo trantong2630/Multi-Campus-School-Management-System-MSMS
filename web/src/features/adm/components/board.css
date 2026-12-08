@@ -98,16 +98,6 @@ button.bd-tile__alert:hover { background: #fff; }
 .bd-tip span { display: flex; align-items: center; gap: 6px; }
 .bd-tip b { margin-left: auto; padding-left: 12px; }
 
-/* Cột theo thứ */
-.bd-wd { display: flex; flex-direction: column; gap: 6px; }
-.bd-wd__plot { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; gap: 10px; padding-top: 18px; border-bottom: 1px solid var(--c-border); }
-.bd-wd__col { display: flex; align-items: flex-end; height: 100%; }
-.bd-wd__bar { position: relative; width: 100%; min-height: 2px; border-radius: 6px 6px 0 0; background: var(--c-green600); transform-origin: bottom; animation: bd-rise .6s cubic-bezier(.2, .8, .2, 1) both; }
-.bd-wd__bar.is-low { background: var(--c-coralFg); }
-.bd-wd__bar b { position: absolute; left: 0; right: 0; top: -18px; font-size: 12px; text-align: center; color: var(--c-text1); }
-.bd-wd__limit { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--c-coralFg); z-index: 1; }
-.bd-wd__labels { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; font-size: 12px; text-align: center; color: var(--c-text2); }
-
 /* Cột chồng theo tuần */
 .bd-ws__plot { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 8px; padding-top: 18px; border-bottom: 1px solid var(--c-border); }
 .bd-ws__col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
@@ -137,21 +127,11 @@ button.bd-tile__alert:hover { background: #fff; }
 .bd-mlist b { font-size: 14px; text-align: right; color: var(--c-ink); }
 
 /* Khối tổng quan 2×2 */
-.bd-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
-.bd-figs li > * { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--c-neutralBg); font: inherit; text-align: left; color: inherit; }
-.bd-figs li button { cursor: pointer; }
-.bd-figs li button:hover { background: var(--c-rowHoverBg); }
-.bd-figs b { font-size: 24px; line-height: 30px; font-weight: 700; color: var(--c-ink); }
-.bd-figs span { font-size: 12px; color: var(--c-text2); }
 
 .bd-calm { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 2px; font-size: 14px; font-weight: 600; color: var(--c-green800); }
 .bd-calm i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c-green600); color: #fff; font-style: normal; font-size: 11px; }
 
 /* Nhãn */
-.bd-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; font-style: normal; white-space: nowrap; vertical-align: 1px; }
-.bd-tag--good { background: var(--c-green100); color: var(--c-green800); }
-.bd-tag--warn { background: var(--c-amberSoft); color: var(--c-amberInk); }
-.bd-tag--low { background: var(--c-coralBg); color: var(--c-danger); }
 
 /* Thanh và màu trạng thái */
 .bd-meter { display: block; width: 100%; border-radius: 999px; background: var(--c-neutralBg); overflow: hidden; }
@@ -193,6 +173,6 @@ button.bd-tile__alert:hover { background: #fff; }
 .bd-legend__bar { width: 10px; height: 10px; border-radius: 3px; background: var(--c-green200); }
 
 @media (prefers-reduced-motion: reduce) {
-  .bd-meter > i, .bd-trend__bar, .bd-wd__bar, .bd-ws__stack { animation: none; }
+  .bd-meter > i, .bd-trend__bar, .bd-ws__stack { animation: none; }
 }
 .bd-sub { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--c-text2); }

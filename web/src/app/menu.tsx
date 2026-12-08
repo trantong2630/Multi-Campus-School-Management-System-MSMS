@@ -1,5 +1,5 @@
 import {
-  BookOpen, BookUser, CalendarDays, ChartColumn, ClipboardCheck, FileText, HeartHandshake, House, LayoutDashboard, Mail, Newspaper, Settings2, ShieldCheck, Users,
+  BookOpen, BookUser, CalendarDays, ChartColumn, ClipboardCheck, FileText, GraduationCap, HeartHandshake, House, LayoutDashboard, Mail, Newspaper, Settings2, ShieldCheck, Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AccountType } from '@/shared/lib/labels';
@@ -39,15 +39,17 @@ export interface MenuGroup extends Partial<MenuAccess> {
 export type MenuSection = 'overview' | 'manage' | 'system';
 export const sectionLabel: Record<MenuSection, string> = { overview: 'Tổng quan', manage: 'Quản lý', system: 'Hệ thống' };
 
-const ALL: AccountType[] = ['SchoolAdmin', 'Principal', 'VicePrincipal', 'Teacher', 'Student', 'Parent'];
+const ALL: AccountType[] = ['SchoolAdmin', 'Principal', 'VicePrincipal', 'OfficeStaff', 'Teacher', 'Student', 'Parent'];
 const MGMT: AccountType[] = ['SchoolAdmin', 'Principal', 'VicePrincipal'];
 const STAFF: AccountType[] = [...MGMT, 'Teacher'];
+// Hồ sơ học sinh, phụ huynh: Hiệu trưởng, Hiệu phó, Nhân viên hành chính (School Admin chỉ tạo tài khoản).
+const PUPIL_RECORDS: AccountType[] = ['Principal', 'VicePrincipal', 'OfficeStaff'];
 
 // Cấu trúc menu theo Dev_Conventions §4.7.
 export const menu: MenuGroup[] = [
   { key: 'home', label: 'Trang chủ', icon: House, section: 'overview', path: '/', roles: ALL, ready: true },
   {
-    // Bảng điều khiển: mỗi vai trò một màn tình hình theo phạm vi, gồm cả vận hành lẫn bài tập rèn luyện.
+    // Bảng điều khiển: mỗi vai trò một màn tình hình theo phạm vi, gồm cả vận hành lẫn bài tập về nhà.
     key: 'dashboard', label: 'Bảng điều khiển', icon: LayoutDashboard, section: 'overview', keepGroup: true,
     children: [
       { key: 'dash-school', label: 'Tình hình toàn trường', path: '/dashboard/school', roles: ['Principal'], ready: true },
@@ -79,7 +81,7 @@ export const menu: MenuGroup[] = [
     key: 'sch', label: 'Cơ cấu nhà trường', icon: Settings2, section: 'manage',
     children: [
       // Màn cấu trúc kèm thống kê: School Admin sửa, Hiệu trưởng chỉ xem. Thông tin trường gồm cả các phân hiệu;
-      // Hiệu phó chỉ thấy phần thông tin chung (thống kê phân hiệu chỉ mở cho Admin và Hiệu trưởng).
+      // Hiệu phó thấy mọi phân hiệu, số liệu và chi tiết chỉ có ở phân hiệu mình phụ trách.
       { key: 'sch-school', label: 'Thông tin trường', path: '/sch/school', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'sch-subject', label: 'Tổ chuyên môn & Môn học', path: '/sch/subjects', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'sch-year', label: 'Năm học & Học kỳ', path: '/sch/years', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
@@ -87,16 +89,18 @@ export const menu: MenuGroup[] = [
       { key: 'sch-slot', label: 'Khung giờ tiết', path: '/sch/period-slots', roles: ['SchoolAdmin'], ready: true },
       // Hiệu phó chỉ thấy lớp của phân hiệu mình phụ trách.
       { key: 'sch-class', label: 'Lớp', path: '/sch/classes', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
-      { key: 'sch-placement', label: 'Xếp lớp', path: '/sch/class-placement', roles: ['SchoolAdmin', 'Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
-      { key: 'sch-rollover', label: 'Kết chuyển năm học', path: '/sch/rollover', roles: ['SchoolAdmin'], ready: true },
+      // Hiệu phó xếp lớp cho học sinh chờ của phân hiệu mình; Hiệu trưởng, Nhân viên hành chính chỉ xem.
+      { key: 'sch-placement', label: 'Xếp lớp', path: '/sch/class-placement', roles: ['Principal', 'VicePrincipal', 'OfficeStaff'], requires: { VicePrincipal: 'campus' }, ready: true },
+      // Kết chuyển cả lớp theo kết quả năm học đã duyệt: Nhân viên hành chính làm.
+      { key: 'sch-rollover', label: 'Kết chuyển năm học', path: '/sch/rollover', roles: ['OfficeStaff'], ready: true },
     ],
   },
   {
     key: 'ppl', label: 'Hồ sơ', icon: Users, section: 'manage',
     children: [
       { key: 'ppl-staff', label: 'Cán bộ', path: '/ppl/staff', roles: MGMT, requires: { VicePrincipal: 'campus' }, ready: true },
-      { key: 'ppl-student', label: 'Học sinh', path: '/ppl/students', roles: MGMT, ready: true },
-      { key: 'ppl-parent', label: 'Phụ huynh', path: '/ppl/parents', roles: MGMT, ready: true },
+      { key: 'ppl-student', label: 'Học sinh', path: '/ppl/students', roles: PUPIL_RECORDS, requires: { VicePrincipal: 'campus' }, ready: true },
+      { key: 'ppl-parent', label: 'Phụ huynh', path: '/ppl/parents', roles: PUPIL_RECORDS, requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'ppl-resp', label: 'Trách nhiệm', path: '/ppl/responsibilities', roles: ['Principal'], ready: true },
     ],
   },
@@ -104,23 +108,38 @@ export const menu: MenuGroup[] = [
     key: 'scd', label: 'Thời khóa biểu', icon: CalendarDays, section: 'manage',
     children: [
       { key: 'scd-timetable', label: 'Thời khóa biểu', path: '/scd/timetable', roles: ['Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
-      { key: 'scd-responsibility', label: 'Phụ trách chuyên môn', path: '/scd/responsibilities', roles: ['Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'scd-schedule', label: 'Lịch dạy', path: '/scd/schedule', roles: ['Principal', 'VicePrincipal', 'Teacher'], requires: { VicePrincipal: 'campus' }, ready: true },
+      { key: 'scd-responsibility', label: 'Tải giảng dạy', path: '/scd/responsibilities', roles: ['Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
       { key: 'scd-my-class', label: 'Lịch học', path: '/scd/my-class', roles: ['Student', 'Parent'], ready: true },
-      { key: 'scd-absence', label: 'Giáo viên vắng', path: '/scd/absences', roles: ['Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
+      // Đơn nghỉ: giáo viên gửi, Hiệu trưởng duyệt, tổ trưởng xếp người dạy thay (tổ chưa có tổ trưởng thì hiệu phó xử lý trên lưới Điều chỉnh của Lịch dạy).
+      { key: 'scd-my-leave', label: 'Đơn nghỉ của tôi', path: '/scd/my-leave', roles: ['Teacher'], ready: true },
+      { key: 'scd-absence', label: 'Giáo viên vắng', path: '/scd/absences', roles: ['Principal'], ready: true },
       { key: 'scd-dept-absence', label: 'Giáo viên vắng của tổ', path: '/scd/department-absences', roles: ['Teacher'], requires: { Teacher: 'department' }, ready: true },
+    ],
+  },
+  {
+    // Điểm & đánh giá (TT22): giáo viên bộ môn nhập đủ điểm sổ mình dạy; chủ nhiệm xếp rèn luyện; Hiệu trưởng đặt hạn và duyệt cuối năm.
+    // School Admin và nhân viên hành chính không có quyền điểm. Học sinh, phụ huynh chỉ có Kết quả học tập của em (nhóm một mục nên thành mục cấp 1).
+    key: 'grd', label: 'Điểm & đánh giá', icon: GraduationCap, section: 'manage',
+    children: [
+      { key: 'grd-window', label: 'Thời hạn nhập điểm', path: '/grd/grade-windows', roles: ['Principal', 'VicePrincipal'], requires: { VicePrincipal: 'campus' }, ready: true },
+      { key: 'grd-book', label: 'Sổ điểm', path: '/grd/gradebook', roles: ['Principal', 'VicePrincipal', 'Teacher'], requires: { VicePrincipal: 'campus' }, ready: true },
+      { key: 'grd-conduct', label: 'Rèn luyện', path: '/grd/conduct', roles: ['Principal', 'VicePrincipal', 'Teacher'], requires: { Teacher: 'homeroom', VicePrincipal: 'campus' }, ready: true },
+      { key: 'grd-results', label: 'Kết quả học tập', path: '/grd/results', roles: ['Principal', 'VicePrincipal', 'Teacher'], requires: { Teacher: 'homeroom', VicePrincipal: 'campus' }, ready: true },
+      { key: 'grd-review', label: 'Xét duyệt cuối năm', path: '/grd/year-review', roles: ['Principal', 'VicePrincipal', 'Teacher'], requires: { VicePrincipal: 'campus' }, ready: true },
+      { key: 'grd-mine', label: 'Kết quả học tập', path: '/grd/my-results', roles: ['Student', 'Parent'], ready: true },
     ],
   },
   { key: 'att', label: 'Điểm danh', icon: ClipboardCheck, section: 'manage', path: '/att', roles: [...STAFF, 'Student', 'Parent'], requires: { VicePrincipal: 'campus' }, ready: true },
   {
-    key: 'lrn', label: 'Bài tập rèn luyện', icon: BookOpen, section: 'manage',
+    key: 'lrn', label: 'Bài tập về nhà', icon: BookOpen, section: 'manage',
     children: [
       { key: 'lrn-bank', label: 'Kho câu hỏi', path: '/lrn/questions', roles: ['Teacher'], ready: true },
       { key: 'lrn-assign', label: 'Soạn đề', path: '/lrn/assign', roles: ['Teacher'], requires: { Teacher: 'subject' }, ready: true },
       { key: 'lrn-assigned', label: 'Bài tập đã giao', path: '/lrn/assigned', roles: ['Teacher'], ready: true },
       { key: 'lrn-todo', label: 'Bài tập được giao', path: '/lrn/todo', roles: ['Student'], ready: true },
       { key: 'lrn-done', label: 'Danh sách bài tập', path: '/lrn/done', roles: ['Student'], ready: true },
-      { key: 'lrn-children', label: 'Kết quả của con', path: '/lrn/children', roles: ['Parent'], ready: true },
+      { key: 'lrn-children', label: 'Bài tập của con', path: '/lrn/children', roles: ['Parent'], ready: true },
     ],
   },
   {

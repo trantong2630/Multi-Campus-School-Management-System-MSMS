@@ -268,15 +268,11 @@ public class IsolationTests(ApiFactory f)
             var r = await plain.GetAsync(url);
             Assert.Equal(403, r.Status); Assert.Equal(msg, r.Message);
         }
-        var decl = await plain.PostAsync("/api/scd/absences/department", new { teacherId = s.Absent.PersonId, fromDate = date, toDate = date, reason = "x" });
-        Assert.Equal(403, decl.Status); Assert.Equal(msg, decl.Message);
+        var resolve = await plain.PostAsync("/api/scd/absences/department/pending/1/resolve", new { action = "Cancel" });
+        Assert.Equal(403, resolve.Status); Assert.Equal(msg, resolve.Message);
         // tổ trưởng đã hết nhiệm kỳ
         await f.WithDbAsync(async db => { (await db.DepartmentHead.SingleAsync(h => h.StaffId == other.Head.PersonId)).EndDate = f.Clock.Today.AddDays(-1); await db.SaveChangesAsync(); });
         Assert.Equal(403, (await (await f.LoginAsync(other.Head.Username)).GetAsync("/api/scd/absences/department")).Status);
         Assert.Equal(403, (await plain.GetAsync("/api/adm/dashboard/department")).Status);
-        // tổ trưởng tổ khác không đụng được giáo viên của tổ này
-        var otherHead = await f.LoginAsync((await w.NewScenarioAsync()).Head.Username);
-        var cross = await otherHead.PostAsync("/api/scd/absences/department", new { teacherId = s.Absent.PersonId, fromDate = date, toDate = date, reason = "x" });
-        Assert.Equal(403, cross.Status);
     }
 }

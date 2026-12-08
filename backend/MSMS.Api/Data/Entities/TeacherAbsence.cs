@@ -13,7 +13,7 @@ public partial class TeacherAbsence
 
     public DateOnly ToDate { get; set; }
 
-    /// <summary>Các tiết vắng, cách nhau bằng dấu phẩy (mã khung giờ). Trống nghĩa là vắng cả ngày.</summary>
+    /// <summary>Mã khung giờ các tiết vắng, cách nhau bằng dấu phẩy, chỉ khi FromDate = ToDate. Trống nghĩa là vắng cả ngày (LeaveScope, như đơn xin nghỉ của học sinh).</summary>
     public string? SlotIds { get; set; }
 
     public string? Reason { get; set; }
@@ -22,11 +22,15 @@ public partial class TeacherAbsence
 
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>Lúc tổ trưởng gửi khai báo cho hiệu phó duyệt. Trống nghĩa là tổ trưởng còn đang soạn đề xuất; từ lúc gửi, đề xuất bị khóa cho tới khi hiệu phó duyệt hoặc trả lại.</summary>
-    public DateTime? SubmittedAt { get; set; }
+    /// <summary>Requested (chờ Hiệu trưởng duyệt) / Approved / Rejected / Withdrawn (giáo viên rút khi còn chờ). Chỉ đơn Approved mới đưa tiết về Chờ xử lý (BR-16).</summary>
+    public string Status { get; set; } = "Approved";
 
-    /// <summary>Lý do hiệu phó trả khai báo về cho tổ trưởng sửa; xóa khi tổ trưởng gửi lại.</summary>
-    public string? ReturnReason { get; set; }
+    public int? DecidedByPersonId { get; set; }
+
+    public DateTime? DecidedAt { get; set; }
+
+    /// <summary>Lý do Hiệu trưởng từ chối; giáo viên thấy lý do này.</summary>
+    public string? RejectReason { get; set; }
 
     public virtual Person? DeclaredByPerson { get; set; }
 

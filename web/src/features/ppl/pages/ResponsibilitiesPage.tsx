@@ -55,7 +55,7 @@ const KINDS: KindMeta[] = [
   },
   {
     key: 'department', label: 'Tổ trưởng', target: 'Tổ chuyên môn', holder: 'Tổ trưởng', verb: 'Làm tổ trưởng', accountType: 'Teacher', accountLabel: 'Giáo viên',
-    lacks: 'chưa có tổ trưởng', effect: 'Chưa có tổ trưởng theo dõi tiến độ bài tập rèn luyện của các tổ này cho tới khi có người được gán.',
+    lacks: 'chưa có tổ trưởng', effect: 'Chưa có tổ trưởng theo dõi tiến độ bài tập về nhà của các tổ này cho tới khi có người được gán.',
   },
   {
     key: 'homeroom', label: 'Chủ nhiệm', target: 'Lớp', holder: 'Chủ nhiệm', verb: 'Chủ nhiệm', accountType: 'Teacher', accountLabel: 'Giáo viên',

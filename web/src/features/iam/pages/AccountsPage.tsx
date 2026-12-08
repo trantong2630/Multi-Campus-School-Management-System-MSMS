@@ -22,7 +22,7 @@ import { CreateAccountsModal } from '../components/CreateAccountsModal';
 import { AccountImpact } from '../components/AccountImpact';
 import type { Account, LockImpact, TempPasswordItem } from '../types';
 
-const ALL_TYPES: AccountType[] = ['SchoolAdmin', 'Principal', 'VicePrincipal', 'Teacher', 'Student', 'Parent'];
+const ALL_TYPES: AccountType[] = ['SchoolAdmin', 'Principal', 'VicePrincipal', 'OfficeStaff', 'Teacher', 'Student', 'Parent'];
 const STATUSES = ['Active', 'PendingPasswordChange', 'Locked'];
 const STATUS_LABEL: Record<string, string> = { Active: 'Đang hoạt động', PendingPasswordChange: 'Chờ đổi mật khẩu', Locked: 'Đã khóa' };
 const PAGE_SIZE = 20;

@@ -5,6 +5,7 @@ using MSMS.Api.Common.Rules;
 using MSMS.Api.Data;
 using MSMS.Api.Modules.Sch.Services;
 using MSMS.Api.Modules.Scd.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Scd.Services;
 
@@ -20,7 +21,8 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
             var led = await scope.LedCampusIdsAsync();
             query = query.Where(c => led.Contains(c.CampusId));
         }
-        return await query.OrderBy(c => c.Name).Select(c => new CampusOptionDto(c.CampusId, c.Name)).ToListAsync();
+        return (await query.Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync())
+            .OrderBy(c => c.Code, NaturalComparer.Instance).Select(c => new CampusOptionDto(c.CampusId, c.Name)).ToList();
     }
 
     public async Task<List<TimetableVersionDto>> ListVersionsAsync(int campusId, int semesterId)

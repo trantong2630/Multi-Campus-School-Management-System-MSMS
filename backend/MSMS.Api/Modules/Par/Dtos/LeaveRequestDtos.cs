@@ -1,10 +1,10 @@
 namespace MSMS.Api.Modules.Par.Dtos;
 
-public record CreateLeaveRequestDto(int StudentId, DateOnly FromDate, DateOnly ToDate, string SessionOfDay, IReadOnlyList<int>? SlotIds, string? Reason);
-
-public record LeaveDayItemDto(DateOnly Date, string SessionOfDay, IReadOnlyList<int>? SlotIds);
-
-public record BulkCreateLeaveRequestDto(int StudentId, string? Reason, List<LeaveDayItemDto> Days);
+/// <summary>
+/// Phụ huynh xin nghỉ cho con (PAR-01), cùng phạm vi với đơn nghỉ của giáo viên (LeaveScope): SlotIds trống = nghỉ cả ngày trong khoảng ngày;
+/// có thì là mã khung giờ của một ngày (nghỉ buổi sáng = mọi tiết buổi sáng).
+/// </summary>
+public record CreateLeaveRequestDto(int StudentId, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int>? SlotIds, string? Reason);
 
 public record ParentLeaveItemDto(
     int LeaveRequestId,
@@ -14,8 +14,8 @@ public record ParentLeaveItemDto(
     string ClassName,
     DateOnly FromDate,
     DateOnly ToDate,
-    string SessionOfDay,
-    string? SlotIds,
+    IReadOnlyList<int> SlotIds,
+    string ScopeLabel,
     string? Reason,
     string Status,
     DateTime CreatedAt,
@@ -37,8 +37,8 @@ public record HomeroomLeaveItemDto(
     string ParentName,
     DateOnly FromDate,
     DateOnly ToDate,
-    string SessionOfDay,
-    string? SlotIds,
+    IReadOnlyList<int> SlotIds,
+    string ScopeLabel,
     string? Reason,
     string Status,
     DateTime CreatedAt,

@@ -9,8 +9,6 @@ export interface MyChildItem {
   classId: number | null;
 }
 
-export type LeaveSessionOfDay = 'Morning' | 'Afternoon' | 'AllDay';
-
 /** Kết quả phân trang từ server (khớp `PagedResult<T>` của backend). */
 export interface PagedResult<T> {
   items: T[];
@@ -33,8 +31,10 @@ export interface LeaveRequestItem {
   className: string;
   fromDate: string;
   toDate: string;
-  sessionOfDay: LeaveSessionOfDay;
-  slotIds?: string | null;
+  /** Mã khung giờ; rỗng là nghỉ cả ngày. */
+  slotIds: number[];
+  /** "Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"… (cùng cách ghi với đơn nghỉ của giáo viên). */
+  scopeLabel: string;
   reason?: string;
   status: string;
   createdAt: string;
@@ -50,27 +50,9 @@ export interface CreateLeaveRequestInput {
   studentId: number;
   fromDate: string;
   toDate: string;
-  sessionOfDay: LeaveSessionOfDay | string;
+  /** Trống là nghỉ cả ngày trong khoảng ngày; có thì là mã khung giờ của một ngày. */
   slotIds?: number[];
   reason?: string;
-}
-
-/**
- * One day (or some periods of one day) in a bulk leave request
- */
-export interface LeaveDayInput {
-  date: string;
-  sessionOfDay: LeaveSessionOfDay | string;
-  slotIds?: number[];
-}
-
-/**
- * Input data for creating leave requests for several days at once
- */
-export interface BulkCreateLeaveRequestInput {
-  studentId: number;
-  reason?: string;
-  days: LeaveDayInput[];
 }
 
 /**
@@ -86,8 +68,8 @@ export interface HomeroomLeaveItem {
   parentName: string;
   fromDate: string;
   toDate: string;
-  sessionOfDay: LeaveSessionOfDay | string;
-  slotIds?: string | null;
+  slotIds: number[];
+  scopeLabel: string;
   reason?: string;
   status: string;
   createdAt: string;

@@ -5,6 +5,9 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getErrorMessage } from '@/app/apiClient';
+import { useAuth } from '@/app/AuthProvider';
+import { grdApi } from '@/features/grd/api';
+import { daysLabel, levelLabel, outcomeLabel, titleLabel } from '@/features/grd/labels';
 import { genderText } from '@/features/sch/components/rosterColumns';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -117,6 +120,42 @@ function HistoryCard({ rows }: { rows: StudentEnrollment[] }) {
   );
 }
 
+/** Vai trò có quyền điểm: School Admin và nhân viên hành chính không thấy thẻ Kết quả học tập. */
+const GRADE_ROLES = ['Principal', 'VicePrincipal', 'Teacher'];
+
+/** Kết quả học tập từng năm học đã duyệt (TT22): học lực, hạnh kiểm, danh hiệu, kết quả lên lớp. Không có quyền xem thì thẻ ẩn đi. */
+function ResultsCard({ studentId }: { studentId: number }) {
+  const { user } = useAuth();
+  const allowed = GRADE_ROLES.includes(user?.accountType ?? '');
+  const results = useQuery({ queryKey: ['grd', 'studentResults', studentId], queryFn: () => grdApi.studentResults(studentId), retry: false, enabled: allowed });
+  if (!results.data) return null;
+  return (
+    <section className="sp-card">
+      <h3 className="sp-card__title">Kết quả học tập</h3>
+      {results.data.length === 0 ? (
+        <p className="sp-empty">Chưa có kết quả năm học nào được duyệt.</p>
+      ) : (
+        <ol className="sp-timeline">
+          {results.data.map((r) => (
+            <li key={r.academicYearId}>
+              <span className="sp-timeline__year">{r.yearName}</span>
+              <div className="sp-timeline__body">
+                <div className="sp-timeline__class">
+                  <b>{r.className}</b>
+                  <span>Học lực {levelLabel[r.academicLevel]} · Hạnh kiểm {levelLabel[r.conduct]}</span>
+                </div>
+                <span className="sp-timeline__range tabular">
+                  {r.title ? `${titleLabel[r.title]} · ` : ''}{r.outcome ? outcomeLabel[r.outcome] : 'Chưa có kết quả'} · Nghỉ {daysLabel(r.absentDays)} ngày
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 /**
  * PPL-02 Hồ sơ học sinh (4.3.12), chỉ xem. Mở từ Hồ sơ › Học sinh (School Admin, Hiệu trưởng, Hiệu phó) và từ Danh sách học sinh
  * (giáo viên chủ nhiệm). Backend giới hạn phạm vi; sửa hồ sơ và đổi phụ huynh vẫn làm ở danh bạ.
@@ -185,6 +224,7 @@ export function StudentProfilePage() {
         </div>
         <div className="sp-col">
           <HistoryCard rows={s.enrollments} />
+          <ResultsCard studentId={s.studentId} />
         </div>
       </div>
     </>

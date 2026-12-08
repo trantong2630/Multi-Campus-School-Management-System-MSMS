@@ -61,7 +61,7 @@ public class AdmBoardTests(ApiFactory f)
         var tue = monday.AddDays(1); var wed = monday.AddDays(2); var thu = monday.AddDays(3);
         var (abs1, abs2, abs3) = await f.WithDbAsync(async db =>
         {
-            TeacherAbsence A(DateOnly from, DateOnly to) => new() { TeacherId = s.Absent.PersonId, FromDate = from, ToDate = to, DeclaredByPersonId = s.Head.PersonId, CreatedAt = f.Clock.Now, SubmittedAt = f.Clock.Now };
+            TeacherAbsence A(DateOnly from, DateOnly to) => new() { TeacherId = s.Absent.PersonId, FromDate = from, ToDate = to, DeclaredByPersonId = s.Head.PersonId, CreatedAt = f.Clock.Now, Status = "Approved" };
             var a1 = A(tue, tue); var a2 = A(tue, tue); var a3 = A(wed, monday.AddDays(4));
             db.TeacherAbsence.AddRange(a1, a2, a3);
             await db.SaveChangesAsync();

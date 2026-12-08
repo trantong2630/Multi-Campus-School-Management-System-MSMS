@@ -94,7 +94,6 @@ public class LeaveRequestLifecycleTests
             ParentId = 301,
             FromDate = new DateOnly(2026, 10, 25),
             ToDate = new DateOnly(2026, 10, 26),
-            SessionOfDay = "AllDay",
             Status = "Pending",
             CreatedAt = new DateTime(2026, 10, 23, 10, 0, 0)
         });
@@ -153,7 +152,6 @@ public class LeaveRequestLifecycleTests
             ParentId = 301,
             FromDate = new DateOnly(2026, 10, 25),
             ToDate = new DateOnly(2026, 10, 26),
-            SessionOfDay = "AllDay",
             Status = "Approved",
             DecidedByPersonId = teacherPersonId,
             DecidedAt = new DateTime(2026, 10, 23, 10, 0, 0),
@@ -199,7 +197,6 @@ public class LeaveRequestLifecycleTests
             ParentId = 301,
             FromDate = new DateOnly(2026, 10, 25),
             ToDate = new DateOnly(2026, 10, 26),
-            SessionOfDay = "AllDay",
             Status = "Rejected",
             DecisionNote = "Không hợp lệ",
             DecidedByPersonId = teacherPersonId,
@@ -251,7 +248,6 @@ public class LeaveRequestLifecycleTests
             ParentId = 301,
             FromDate = new DateOnly(2026, 10, 25),
             ToDate = new DateOnly(2026, 10, 26),
-            SessionOfDay = "AllDay",
             Status = "Pending",
             CreatedAt = new DateTime(2026, 10, 23, 9, 0, 0)
         });

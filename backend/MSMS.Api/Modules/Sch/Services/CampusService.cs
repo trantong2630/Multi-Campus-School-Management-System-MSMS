@@ -4,16 +4,19 @@ using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Sch.Dtos;
 using MSMS.Api.Common.Time;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Sch.Services;
 
 public sealed class CampusService(MsmsDbContext db, IClock clock)
 {
+    /// <summary>Xếp theo mã, số trong mã tính theo giá trị (PH1, PH2, …, PH10). Mọi ô chọn phân hiệu dùng thứ tự này.</summary>
     public async Task<List<CampusDto>> ListAsync() =>
-        await db.Campus.AsNoTracking().OrderBy(c => c.Name)
+        (await db.Campus.AsNoTracking()
             .Select(c => new CampusDto(c.CampusId, c.Code, c.Name, c.Address, c.PhoneNumber, c.IsActive,
                 c.Class.Count(x => x.IsActive)))
-            .ToListAsync();
+            .ToListAsync())
+        .OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
 
     public async Task<CampusDto> CreateAsync(CampusRequest r)
     {

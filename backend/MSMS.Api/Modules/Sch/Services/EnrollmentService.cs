@@ -34,21 +34,130 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         return new RosterDto(cls.ClassId, cls.Name, on, students);
     }
 
-    /// <summary>Tìm học sinh đang học chưa có ghi danh còn hiệu lực trong năm học để chọn ghi danh vào lớp.</summary>
-    public async Task<List<StudentCandidateDto>> FindCandidatesAsync(int yearId, string? search, int limit = 30)
+    /// <summary>
+    /// Học sinh đang học chưa có ghi danh còn hiệu lực trong năm học. Có khối và phân hiệu thì là danh sách chờ xếp lớp của khối đó
+    /// tại phân hiệu đó (học sinh mới tiếp nhận, học sinh ở lại lớp sau kết chuyển), lấy ĐỦ mọi em để chia lớp không sót ai;
+    /// không có thì tìm theo tên, mã, số định danh, tối đa <paramref name="limit"/> kết quả.
+    /// </summary>
+    public async Task<List<StudentCandidateDto>> FindCandidatesAsync(int yearId, string? search, int limit = 30, byte? gradeLevel = null, int? campusId = null)
     {
-        limit = Math.Clamp(limit, 1, 300);
+        limit = Math.Clamp(limit, 1, 500);
         var today = clock.Today;
         var q = TextNormalizer.Normalize(search);
-        return await db.StudentProfile.AsNoTracking()
+        var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
+        if (gradeLevel is not null || campusId is not null)
+        {
+            if (gradeLevel is null || campusId is null) throw ApiException.BadRequest("Chọn cả khối và phân hiệu để xem danh sách chờ xếp lớp.");
+            await scope.EnsureCanManagePupilsAsync(campusId.Value);
+            query = query.Where(s => s.PendingGradeLevel == gradeLevel && s.PendingCampusId == campusId);
+        }
+        var ordered = query
             .Where(s => s.Status == Studying)
             .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
             .Where(s => q == "" || SearchCollation.Fold(s.Student.FullName)!.Contains(SearchCollation.Fold(q)!) || s.Student.PersonCode.Contains(q)
                         || (s.Student.NationalId != null && s.Student.NationalId.Contains(q)))
-            .OrderBy(s => s.Student.FullName)
-            .Take(limit)
-            .Select(s => new StudentCandidateDto(s.StudentId, s.Student.PersonCode, s.Student.FullName, s.Student.DateOfBirth, s.Student.Gender))
+            .OrderBy(s => s.Student.FullName);
+        return await (gradeLevel is null ? ordered.Take(limit) : ordered)
+            .Select(s => new StudentCandidateDto(s.StudentId, s.Student.PersonCode, s.Student.FullName, s.Student.DateOfBirth, s.Student.Gender,
+                s.PendingGradeLevel, s.EntranceScore,
+                db.YearResult.Where(r => r.StudentId == s.StudentId).OrderByDescending(r => r.AcademicYear.StartDate)
+                    .Select(r => r.Outcome).FirstOrDefault() == Grading.Retained))
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// Đề xuất chia tự động danh sách chờ xếp lớp vào các lớp được chọn (cùng năm, phân hiệu, khối): cân sĩ số, nam nữ và điểm khảo sát
+    /// (<see cref="PlacementRules"/>). Chưa lưu gì; hiệu phó xem lại, chỉnh rồi xác nhận bằng <see cref="ApplyPlacementAsync"/>.
+    /// </summary>
+    public async Task<List<PlacementClassDto>> AutoPlanAsync(AutoPlacementRequest r)
+    {
+        await scope.EnsureCanManagePupilsAsync(r.CampusId);
+        var classIds = r.ClassIds?.Distinct().ToList() ?? [];
+        if (classIds.Count == 0) throw ApiException.BadRequest("Chọn ít nhất một lớp để chia.");
+        var classes = await db.Class.AsNoTracking().Include(c => c.AcademicYear).Where(c => classIds.Contains(c.ClassId)).ToListAsync();
+        if (classes.Count != classIds.Count || classes.Any(c => c.AcademicYearId != r.YearId || c.CampusId != r.CampusId || c.GradeLevel != r.GradeLevel))
+            throw ApiException.BadRequest($"Chỉ chọn lớp khối {r.GradeLevel} của phân hiệu và năm học đang xem.");
+        var inactive = classes.FirstOrDefault(c => !c.IsActive);
+        if (inactive is not null) throw ApiException.BadRequest($"Lớp {inactive.Name} đã ngừng hoạt động. Bỏ lớp này khỏi danh sách.");
+
+        var on = EnrollmentRules.DefaultViewDate(clock.Today, classes[0].AcademicYear.StartDate);
+        var current = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(on)).Where(e => classIds.Contains(e.ClassId))
+            .Select(e => new { e.ClassId, e.Student.Student.Gender, e.Student.EntranceScore }).ToListAsync();
+        var waiting = await FindCandidatesAsync(r.YearId, null, 500, r.GradeLevel, r.CampusId);
+        if (waiting.Count == 0) throw ApiException.BadRequest($"Không còn học sinh khối {r.GradeLevel} nào chờ xếp lớp ở phân hiệu này.");
+
+        var plan = PlacementRules.Distribute(
+            waiting.Select(w => new PlacementPupil(w.StudentId, w.FullName, w.Gender, w.EntranceScore)),
+            classes.Select(c =>
+            {
+                var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
+                return new PlacementClass(c.ClassId, rows.Count, rows.Count(x => x.Gender == "Male"), rows.Count(x => x.Gender == "Female"),
+                    rows.Sum(x => x.EntranceScore ?? 0));
+            }), r.BalanceScore, r.BalanceGender);
+        var byId = waiting.ToDictionary(w => w.StudentId);
+        return classes.OrderBy(c => c.Name).Select(c =>
+        {
+            var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
+            var added = plan.Where(p => p.ClassId == c.ClassId).Select(p => byId[p.StudentId])
+                .Select(w => new PlacementPupilDto(w.StudentId, w.PersonCode, w.FullName, w.Gender, w.EntranceScore, w.Retained)).ToList();
+            return new PlacementClassDto(c.ClassId, c.Name, rows.Count,
+                rows.Count(x => x.Gender == "Male") + added.Count(a => a.Gender == "Male"),
+                rows.Count(x => x.Gender == "Female") + added.Count(a => a.Gender == "Female"), added);
+        }).ToList();
+    }
+
+    /// <summary>Số học sinh chờ xếp lớp trong năm học theo phân hiệu và khối, trong phạm vi hiệu phó (số trên tab và nút chọn khối).</summary>
+    public async Task<List<WaitingCountDto>> WaitingCountsAsync(int yearId)
+    {
+        var today = clock.Today;
+        var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
+        return await query
+            .Where(s => s.Status == Studying && s.PendingGradeLevel != null && s.PendingCampusId != null)
+            .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
+            .GroupBy(s => new { CampusId = s.PendingCampusId!.Value, GradeLevel = s.PendingGradeLevel!.Value })
+            .Select(g => new WaitingCountDto(g.Key.CampusId, g.Key.GradeLevel, g.Count()))
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Bảng chia lớp đầu năm: các lớp đang hoạt động của khối tại phân hiệu trong năm học (kèm sĩ số, nam nữ, điểm khảo sát của học sinh đang học)
+    /// và học sinh chờ xếp lớp của khối đó. Hiệu phó kéo thả hoặc chia tự động trên bảng rồi xác nhận bằng <see cref="ApplyPlacementAsync"/>.
+    /// </summary>
+    public async Task<PlacementBoardDto> BoardAsync(int yearId, int campusId, byte gradeLevel)
+    {
+        await scope.EnsureCanManagePupilsAsync(campusId);
+        var year = await db.AcademicYear.AsNoTracking().FirstOrDefaultAsync(y => y.AcademicYearId == yearId)
+                   ?? throw ApiException.NotFound("Không tìm thấy năm học.");
+        var classes = await db.Class.AsNoTracking()
+            .Where(c => c.AcademicYearId == yearId && c.CampusId == campusId && c.GradeLevel == gradeLevel && c.IsActive)
+            .OrderBy(c => c.Name).Select(c => new { c.ClassId, c.Name }).ToListAsync();
+        var classIds = classes.Select(c => c.ClassId).ToList();
+        var on = EnrollmentRules.DefaultViewDate(clock.Today, year.StartDate);
+        var current = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(on)).Where(e => classIds.Contains(e.ClassId))
+            .Select(e => new { e.ClassId, e.Student.Student.Gender, e.Student.EntranceScore }).ToListAsync();
+        var waiting = await FindCandidatesAsync(yearId, null, 500, gradeLevel, campusId);
+        return new PlacementBoardDto(
+            classes.Select(c =>
+            {
+                var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
+                return new PlacementBoardClassDto(c.ClassId, c.Name, rows.Count, rows.Count(x => x.Gender == "Male"), rows.Count(x => x.Gender == "Female"),
+                    rows.Sum(x => x.EntranceScore ?? 0), rows.Count(x => x.EntranceScore != null));
+            }).ToList(),
+            waiting.OrderByDescending(w => w.EntranceScore ?? -1).ThenBy(w => w.FullName)
+                .Select(w => new PlacementPupilDto(w.StudentId, w.PersonCode, w.FullName, w.Gender, w.EntranceScore, w.Retained)).ToList());
+    }
+
+    /// <summary>Xác nhận chia lớp: ghi danh mọi học sinh vào lớp đã chọn trong một transaction; một em lỗi thì không ghi em nào.</summary>
+    public async Task<int> ApplyPlacementAsync(PlacementApplyRequest r)
+    {
+        if (r.Items is not { Count: > 0 }) throw ApiException.BadRequest("Chưa có học sinh nào để xếp lớp.");
+        if (r.Items.Select(i => i.StudentId).Distinct().Count() != r.Items.Count)
+            throw ApiException.BadRequest("Một học sinh xuất hiện hai lần trong danh sách chia lớp.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        foreach (var g in r.Items.GroupBy(i => i.ClassId))
+            await EnrollManyAsync(g.Key, new EnrollManyRequest(g.Select(i => i.StudentId).ToList(), r.StartDate));
+        await tx.CommitAsync();
+        return r.Items.Count;
     }
 
     /// <summary>4.2.30: ghi danh học sinh vào lớp; để trống ngày kết thúc nghĩa là tới hết năm học.</summary>
@@ -57,6 +166,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         var cls = await db.Class.Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == classId)
                   ?? throw ApiException.NotFound("Không tìm thấy lớp.");
         if (!cls.IsActive) throw ApiException.BadRequest("Lớp đã ngừng hoạt động. Kích hoạt lại lớp trước khi xếp lớp.");
+        await scope.EnsureCanManagePupilsAsync(cls.CampusId);
         var student = await db.StudentProfile.Include(s => s.Student).FirstOrDefaultAsync(s => s.StudentId == r.StudentId)
                       ?? throw ApiException.BadRequest("Không tìm thấy học sinh. Chọn lại học sinh từ danh sách.");
         if (student.Status != Studying)
@@ -66,6 +176,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         await EnsureNoOverlapAsync(student, cls.AcademicYear, r.StartDate);
 
         db.Enrollment.Add(new Enrollment { StudentId = r.StudentId, ClassId = classId, StartDate = r.StartDate, CreatedAt = clock.Now });
+        student.PendingGradeLevel = null;   // đã có lớp thì ra khỏi danh sách chờ xếp lớp
+        student.PendingCampusId = null;
         await db.SaveChangesAsync();
     }
 
@@ -78,6 +190,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         var old = await FindEnrollmentAsync(enrollmentId);
         var target = await db.Class.Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == r.ToClassId)
                      ?? throw ApiException.BadRequest("Chọn lớp muốn chuyển đến.");
+        await scope.EnsureCanManagePupilsAsync(old.Class.CampusId);
+        await scope.EnsureCanManagePupilsAsync(target.CampusId);
         TransferCore(old, target, r.EffectiveDate);
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -92,6 +206,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         var target = await db.Class.Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == r.ToClassId)
                      ?? throw ApiException.BadRequest("Chọn lớp muốn chuyển đến.");
         var items = await LoadManyAsync(r.EnrollmentIds);
+        await scope.EnsureCanManagePupilsAsync(target.CampusId);
+        foreach (var campusId in items.Select(i => i.Class.CampusId).Distinct()) await scope.EnsureCanManagePupilsAsync(campusId);
         foreach (var old in items)
         {
             try { TransferCore(old, target, r.EffectiveDate); }
@@ -147,6 +263,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         var cls = await db.Class.Include(c => c.AcademicYear).FirstOrDefaultAsync(c => c.ClassId == classId)
                   ?? throw ApiException.NotFound("Không tìm thấy lớp.");
         if (!cls.IsActive) throw ApiException.BadRequest("Lớp đã ngừng hoạt động. Kích hoạt lại lớp trước khi xếp lớp.");
+        await scope.EnsureCanManagePupilsAsync(cls.CampusId);
         EnsureInYear(cls.AcademicYear, r.StartDate);
 
         var ids = r.StudentIds.Distinct().ToList();
@@ -160,6 +277,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         }
 
         db.Enrollment.AddRange(students.Select(s => new Enrollment { StudentId = s.StudentId, ClassId = classId, StartDate = r.StartDate, CreatedAt = clock.Now }));
+        foreach (var s in students) { s.PendingGradeLevel = null; s.PendingCampusId = null; }
         await db.SaveChangesAsync();
     }
 
@@ -173,6 +291,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         if (!EnrollmentCloseReasons.All.Contains(r.Reason))
             throw ApiException.BadRequest("Chọn lý do rời lớp: chuyển lớp, chuyển trường hoặc tốt nghiệp.");
         var e = await FindEnrollmentAsync(enrollmentId);
+        await scope.EnsureCanManagePupilsAsync(e.Class.CampusId);
         if (e.EndDate != null) throw ApiException.BadRequest("Học sinh này đã rời lớp từ trước.");
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -190,6 +309,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
             throw ApiException.BadRequest("Chọn lý do rời lớp: chuyển lớp, chuyển trường hoặc tốt nghiệp.");
         if (r.EnrollmentIds is not { Count: > 0 }) throw ApiException.BadRequest("Chọn ít nhất một học sinh để cho rời lớp.");
         var items = await LoadManyAsync(r.EnrollmentIds);
+        foreach (var campusId in items.Select(i => i.Class.CampusId).Distinct()) await scope.EnsureCanManagePupilsAsync(campusId);
         var bad = items.FirstOrDefault(e => e.EndDate != null);
         if (bad is not null) throw ApiException.BadRequest($"{bad.Student.Student.FullName}: đã rời lớp từ trước.");
 
@@ -252,7 +372,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
     }
 
     /// <summary>
-    /// Kết chuyển lớp 9: cho các học sinh được chọn tốt nghiệp (không có khối 10). Mỗi em: ghi danh đóng vào cuối năm học với lý do Tốt nghiệp,
+    /// Kết chuyển lớp 9 (gọi từ kết chuyển theo kết quả năm học): cho các học sinh hoàn thành chương trình tốt nghiệp (không có khối 10). Mỗi em: ghi danh đóng vào cuối năm học với lý do Tốt nghiệp,
     /// hồ sơ chuyển sang Đã tốt nghiệp, tài khoản khóa (BR-05), ghi danh năm sau (nếu đã xếp) bị bỏ. Không hoàn tác từ màn kết chuyển.
     /// </summary>
     public async Task<int> GraduateAsync(int classId, GraduateRequest r)
@@ -273,7 +393,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
 
         var today = clock.Today;
         var lockedIds = new List<int>();
-        await using var tx = await db.Database.BeginTransactionAsync();
+        // Kết chuyển gọi trong transaction của nó thì dùng chung transaction đó.
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         foreach (var e in enrollments)
         {
             e.EndDate = year.EndDate;
@@ -290,7 +411,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         }
         AuditLocks(lockedIds, EnrollmentCloseReasons.Graduated, enrollments.Select(e => e.EnrollmentId));
         await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        if (tx is not null) await tx.CommitAsync();
         foreach (var id in lockedIds) await sessions.RevokeAllAsync(id);
         return enrollments.Count;
     }
@@ -345,7 +466,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
     {
         switch (user.AccountType)
         {
-            case AccountTypes.SchoolAdmin or AccountTypes.Principal:
+            case AccountTypes.SchoolAdmin or AccountTypes.Principal or AccountTypes.OfficeStaff:
                 return;
             case AccountTypes.VicePrincipal when await scope.CanReadCampusAsync(cls.CampusId):
                 return;

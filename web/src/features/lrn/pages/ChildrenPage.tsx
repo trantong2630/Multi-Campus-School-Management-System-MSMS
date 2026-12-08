@@ -12,7 +12,7 @@ import '../components/lrn.css';
 
 const firstName = (full: string) => full.trim().split(/\s+/).slice(-1)[0];
 
-/** Kết quả của con (phụ huynh): chọn con, xem các bài con đã làm kèm điểm; bấm vào để xem đáp án và phân tích AI (4.6.16). */
+/** Bài tập của con (phụ huynh): chọn con, xem các bài con đã làm kèm điểm; bấm vào để xem đáp án và phân tích AI (4.6.16). */
 export function ChildrenPage() {
   const navigate = useNavigate();
   const children = useQuery({ queryKey: ['lrn', 'children'], queryFn: lrnApi.results.children });
@@ -31,7 +31,7 @@ export function ChildrenPage() {
   return (
     <div className="done">
       <header className="done__head">
-        <h1>Kết quả của con</h1>
+        <h1>Bài tập của con</h1>
         {child && items.length > 0 && <MsmsAi size={56} mood="idle" say={`Đây là các bài ${firstName(child.fullName)} đã làm. Bấm vào để xem phân tích chi tiết.`} />}
       </header>
 

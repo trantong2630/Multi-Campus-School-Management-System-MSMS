@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,7 @@ namespace MSMS.Api.Modules.Iam.Services;
 public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock clock, AuditWriter audit, SessionService sessions, NotificationSender notifier)
 {
     private static readonly string[] StaffTypes =
-        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.Teacher];
+        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.OfficeStaff, AccountTypes.Teacher];
 
     public Task<PagedResult<AccountDto>> ListAsync(string? search, string? accountType, string? status, int? campusId, int page, int pageSize)
     {
@@ -155,6 +155,8 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
 
         var created = new List<(Account Account, Person Person, string Password)>();
         var skipped = new List<SkippedAccount>();
+        // BR-01: tối đa một Hiệu trưởng chưa khóa; trong cùng lô chỉ người đầu tiên được tạo.
+        var principal = r.AccountType == AccountTypes.Principal ? await ActivePrincipalNameAsync() : null;
 
         foreach (var id in r.PersonIds.Distinct().Except(people.Select(p => p.PersonId)))
             skipped.Add(new SkippedAccount(id, $"Hồ sơ #{id}", "Không tìm thấy hồ sơ."));
@@ -183,6 +185,15 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
                     skipped.Add(new SkippedAccount(person.PersonId, person.FullName, "Hồ sơ cán bộ đã ngừng hoạt động."));
                     continue;
                 }
+                if (type == AccountTypes.Principal)
+                {
+                    if (principal is not null)
+                    {
+                        skipped.Add(new SkippedAccount(person.PersonId, person.FullName, PrincipalTaken(principal)));
+                        continue;
+                    }
+                    principal = person.FullName;
+                }
             }
 
             var password = TempPasswords.Generate();
@@ -209,6 +220,17 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
             c.Account.Username, c.Account.AccountType, c.Password)).ToList();
         return new BulkCreateResult(items, skipped);
     }
+
+    /// <summary>
+    /// BR-01: trường có tối đa một tài khoản Hiệu trưởng chưa khóa (Đang hoạt động hoặc Chờ đổi mật khẩu).
+    /// Trả tên người đang giữ, bỏ qua <paramref name="exceptAccountId"/>; null là chưa có ai.
+    /// </summary>
+    private Task<string?> ActivePrincipalNameAsync(int? exceptAccountId = null) =>
+        db.Account.Where(a => a.AccountType == AccountTypes.Principal && a.Status != AccountStatuses.Locked && a.AccountId != exceptAccountId)
+            .Select(a => a.Person.FullName).FirstOrDefaultAsync();
+
+    private static string PrincipalTaken(string name) =>
+        $"Trường đã có hiệu trưởng ({name}). Khóa hoặc đổi loại tài khoản của người này trước.";
 
     /// <summary>Xem trước hệ quả khóa tài khoản để màn hình cảnh báo trước khi xác nhận (BR-05).</summary>
     public async Task<LockImpact> LockImpactAsync(int accountId)
@@ -316,6 +338,9 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
     {
         var account = await FindAsync(accountId);
         if (account.Status != AccountStatuses.Locked) throw ApiException.BadRequest("Tài khoản không ở trạng thái Đã khóa.");
+        // Hiệu trưởng cũ bị khóa để bàn giao: đã có hiệu trưởng mới thì không mở lại được (BR-01).
+        if (account.AccountType == AccountTypes.Principal && await ActivePrincipalNameAsync(account.AccountId) is { } current)
+            throw ApiException.BadRequest(PrincipalTaken(current));
         account.Status = account.UpdatedAt is null ? AccountStatuses.PendingPasswordChange : AccountStatuses.Active;
         audit.Add(AuditCategories.Account, AuditActions.UnlockAccount, [account.AccountId]);
         await db.SaveChangesAsync();
@@ -345,6 +370,8 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         if (account.AccountId == user.AccountId) throw ApiException.BadRequest("Không đổi loại của tài khoản đang đăng nhập.");
         if (!IsCompatible(account.Person.PersonType, r.AccountType)) throw ApiException.BadRequest("Loại tài khoản không phù hợp với loại hồ sơ.");
         if (account.AccountType == r.AccountType) throw ApiException.BadRequest("Tài khoản đã đúng loại này.");
+        if (r.AccountType == AccountTypes.Principal && await ActivePrincipalNameAsync(account.AccountId) is { } current)
+            throw ApiException.BadRequest(PrincipalTaken(current));
 
         var (sessionCount, dutyCount) = await ReleaseDutiesAsync(account);   // loại cũ chưa bị đổi nên Teacher vẫn nhận diện được
         var password = TempPasswords.Generate();
@@ -400,7 +427,7 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
             ("Loại tài khoản", i => i.AccountType switch
             {
                 AccountTypes.SchoolAdmin => "Quản trị hệ thống", AccountTypes.Principal => "Hiệu trưởng",
-                AccountTypes.VicePrincipal => "Hiệu phó", AccountTypes.Teacher => "Giáo viên",
+                AccountTypes.VicePrincipal => "Hiệu phó", AccountTypes.OfficeStaff => "Nhân viên hành chính", AccountTypes.Teacher => "Giáo viên",
                 AccountTypes.Student => "Học sinh", AccountTypes.Parent => "Phụ huynh", _ => i.AccountType,
             }),
         };

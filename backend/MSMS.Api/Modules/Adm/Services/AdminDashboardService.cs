@@ -1,10 +1,11 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Common.Text;
 
 namespace MSMS.Api.Modules.Adm.Services;
 
@@ -17,9 +18,9 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
 {
     public static class GapKeys
     {
-        public const string StudentsWithoutClass = "StudentsWithoutClass";
-        public const string StudentsWithoutParent = "StudentsWithoutParent";
         public const string StaffWithoutAccount = "StaffWithoutAccount";
+        public const string StudentsWithoutAccount = "StudentsWithoutAccount";
+        public const string ParentsWithoutAccount = "ParentsWithoutAccount";
         public const string TeachersWithoutDepartment = "TeachersWithoutDepartment";
     }
 
@@ -32,8 +33,9 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
             .Where(c => c.IsActive && c.AcademicYearId == term.YearId && c.Campus.IsActive)
             .Select(c => new { c.ClassId, c.CampusId }).ToListAsync();
 
-        var campuses = await db.Campus.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name)
-            .Select(c => new { c.CampusId, c.Name }).ToListAsync();
+        var campuses = (await db.Campus.AsNoTracking().Where(c => c.IsActive)
+            .Select(c => new { c.CampusId, c.Code, c.Name }).ToListAsync())
+            .OrderBy(c => c.Code, NaturalComparer.Instance).ToList();
 
         var accounts = (await db.Account.AsNoTracking()
                 .Select(a => new { a.AccountType, a.Status, NeverLoggedIn = a.LastLoginAt == null }).ToListAsync())
@@ -48,9 +50,10 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
         var studying = db.StudentProfile.AsNoTracking().Where(s => s.Status == "Studying");
         var gaps = new List<DataGap>
         {
-            new(GapKeys.StudentsWithoutClass, await studying.CountAsync(s => !s.Enrollment.AsQueryable().Any(EnrollmentRules.ActiveAsOf(today)))),
-            new(GapKeys.StudentsWithoutParent, await studying.CountAsync(s => !s.ParentStudentLink.Any())),
             new(GapKeys.StaffWithoutAccount, await db.StaffProfile.AsNoTracking().CountAsync(s => s.IsActive && s.Staff.Account == null)),
+            new(GapKeys.StudentsWithoutAccount, await studying.CountAsync(s => s.Student.Account == null)),
+            new(GapKeys.ParentsWithoutAccount, await db.Person.AsNoTracking()
+                .CountAsync(p => p.Account == null && p.ParentStudentLink.Any(l => l.Student.Status == "Studying"))),
             new(GapKeys.TeachersWithoutDepartment, await db.StaffProfile.AsNoTracking()
                 .CountAsync(s => s.IsActive && s.DepartmentId == null && s.Staff.Account != null && s.Staff.Account.AccountType == AccountTypes.Teacher)),
         };
@@ -82,5 +85,5 @@ public sealed class AdminDashboardService(MsmsDbContext db, IClock clock)
     }
 
     private static readonly string[] AccountOrder =
-        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.Teacher, AccountTypes.Student, AccountTypes.Parent];
+        [AccountTypes.SchoolAdmin, AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.OfficeStaff, AccountTypes.Teacher, AccountTypes.Student, AccountTypes.Parent];
 }

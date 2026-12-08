@@ -27,7 +27,7 @@ public class EnrollmentFollowUpTests
     {
         var db = NewDb();
         var clock = ClockAt(today);
-        var user = UserOf(AccountTypes.SchoolAdmin);
+        var user = UserOf(AccountTypes.OfficeStaff);
         AddCampus(db, Campus1, "Phân hiệu 1");
         AddYear(db, Year1, "2026-2027", Year1Start, Year1End, current: true);
         AddYear(db, Year2, "2027-2028", Year2Start, Year2End);
@@ -295,7 +295,11 @@ public class EnrollmentFollowUpTests
         var (db, enrollments, _) = Create(Summer);
         var old = await Add(db, Row(Bao, ClassA, Year1Start));
         await Add(db, Row(An, ClassA, Year1Start));
-        var rollover = new RolloverService(db, ClockAt(Summer));
+        foreach (var s in new[] { Bao, An })
+            db.YearResult.Add(new YearResult { StudentId = s, AcademicYearId = Year1, ClassId = ClassA, AcademicLevel = "Pass", Conduct = "Good", Outcome = "Promoted", CreatedAt = DateTime.UtcNow });
+        db.AcademicYear.Find(Year1)!.ResultsApprovedAt = DateTime.UtcNow;
+        db.SaveChanges();
+        var rollover = new RolloverService(db, ClockAt(Summer), enrollments);
         await rollover.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(ClassA, ClassB)]));
         Assert.Equal(2, await db.Enrollment.CountAsync(e => e.ClassId == ClassB));
 

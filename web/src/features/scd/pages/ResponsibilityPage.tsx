@@ -16,7 +16,7 @@ import { filterByLabel } from '@/shared/lib/search';
 
 const fold = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
-/** SCD-04: phụ trách chuyên môn tính từ thời khóa biểu đã phát hành, chỉ đọc. Muốn đổi thì sửa thời khóa biểu rồi Phát hành lại (BR-14). */
+/** SCD-04, màn Tải giảng dạy: phụ trách chuyên môn của từng giáo viên và tổng tiết mỗi tuần, tính từ thời khóa biểu đã phát hành, chỉ đọc. Muốn đổi thì sửa thời khóa biểu rồi Phát hành lại (BR-14). */
 export function ResponsibilityPage() {
   const { campuses, effective: effectiveCampus, select: campusSelect, head: campusHead } = useScdCampus();
   const [subjectId, setSubjectId] = useState<number | undefined>();
@@ -41,7 +41,7 @@ export function ResponsibilityPage() {
   return (
     <>
       <PageHeader
-        title="Phụ trách chuyên môn"
+        title="Tải giảng dạy"
       />
       {campusHead}
       {campuses.isSuccess && campuses.data.length === 0 && (

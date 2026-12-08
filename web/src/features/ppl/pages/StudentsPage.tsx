@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, DatePicker, Form, Input, Select } from 'antd';
+import { Button, Card, DatePicker, Form, Input, InputNumber, Select } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -33,9 +33,13 @@ interface FormValues {
   phoneNumber?: string;
   address?: string;
   note?: string;
-  /** Chỉ khi thêm mới: khối để lọc ô Lớp, lớp thì ghi danh luôn (năm học hiện hành). */
+  /** Khối: lọc ô Lớp; chưa chọn lớp thì là khối học sinh chờ Hiệu phó xếp lớp. */
   gradeLevel?: number;
+  /** Chỉ khi thêm mới: có lớp thì ghi danh luôn (năm học hiện hành). */
   classId?: number;
+  /** Phân hiệu chờ xếp lớp, bắt buộc khi chưa chọn lớp. */
+  pendingCampusId?: number;
+  entranceScore?: number;
 }
 
 const PAGE_SIZE = 20;
@@ -47,10 +51,10 @@ const STATUSES = [
 ];
 const dash = <span className="muted">—</span>;
 
-/** PPL-02: danh bạ học sinh (4.3.12–4.3.16). Chỉ School Admin tạo, sửa và import; Principal và Hiệu phó chỉ xem. Bấm tên mở Hồ sơ học sinh. */
+/** PPL-02: danh bạ học sinh (4.3.12–4.3.16). Nhân viên hành chính, Hiệu trưởng và Hiệu phó (phân hiệu mình) tạo, sửa, import; quản trị trường chỉ xem. Học sinh chưa có lớp chờ Hiệu phó xếp lớp. Bấm tên mở Hồ sơ học sinh. */
 export function StudentsPage() {
   const { user } = useAuth();
-  const canWrite = user?.accountType === 'SchoolAdmin';
+  const canWrite = ['OfficeStaff', 'Principal', 'VicePrincipal'].includes(user?.accountType ?? '');
   const qc = useQueryClient();
   const campuses = useCampuses();
   const years = useYears();
@@ -121,6 +125,9 @@ export function StudentsPage() {
 
   // Lớp để chọn khi thêm học sinh: lớp đang hoạt động của năm học hiện hành, mọi phân hiệu; lọc theo khối đã chọn trong form.
   const formGrade = Form.useWatch('gradeLevel', form);
+  const formClass = Form.useWatch('classId', form);
+  // Học sinh chưa có lớp (thêm mới không chọn lớp, hoặc đang chờ xếp lớp) phải có khối và phân hiệu chờ xếp lớp.
+  const isWaiting = editing === 'new' ? formClass === undefined : !!editing && editing.pendingGradeLevel !== null;
   const currentClasses = useQuery({
     queryKey: ['sch', 'classes', { yearId: current?.academicYearId }],
     queryFn: () => schApi.classes.list({ yearId: current?.academicYearId }),
@@ -132,8 +139,11 @@ export function StudentsPage() {
     .map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName} · ${c.studentCount} HS` }));
 
   const save = async (v: FormValues) => {
-    const { gradeLevel: _grade, classId, ...rest } = v;
-    const body = { ...rest, dateOfBirth: toDateString(v.dateOfBirth) };
+    const { gradeLevel, classId, pendingCampusId, ...rest } = v;
+    const body = {
+      ...rest, dateOfBirth: toDateString(v.dateOfBirth),
+      pendingGradeLevel: isWaiting ? gradeLevel : undefined, pendingCampusId: isWaiting ? pendingCampusId : undefined,
+    };
     if (editing === 'new') await pplApi.students.create({ ...body, classId });
     else if (editing) await pplApi.students.update(editing.studentId, body);
     await refresh();
@@ -192,8 +202,12 @@ export function StudentsPage() {
             { title: 'Ngày sinh', dataIndex: 'dateOfBirth', width: 104, className: 'tabular', render: (v: string | null) => formatDate(v) },
             { title: 'Giới tính', dataIndex: 'gender', width: 90, render: (v: string | null) => GENDERS.find((g) => g.value === v)?.label ?? '—' },
             { title: 'Số định danh', dataIndex: 'nationalId', width: 120, className: 'tabular' },
-            { title: 'Lớp', dataIndex: 'className', width: 90, render: (v: string | null) => v ?? dash },
-            { title: 'Phân hiệu', dataIndex: 'campusName', width: 120, render: (v: string | null) => v ?? dash },
+            {
+              title: 'Lớp', dataIndex: 'className', width: 130,
+              render: (v: string | null, s: Student) => v ?? (s.pendingGradeLevel ? <span className="text-warn">Chờ xếp lớp {s.pendingGradeLevel}</span> : dash),
+            },
+            { title: 'Phân hiệu', key: 'campus', width: 120, render: (_: unknown, s: Student) => s.campusName ?? s.pendingCampusName ?? dash },
+            { title: 'Điểm khảo sát', dataIndex: 'entranceScore', width: 110, align: 'right', className: 'tabular', render: (v: number | null) => v ?? dash },
             {
               title: 'Phụ huynh đại diện', key: 'guardian', width: 170,
               render: (_: unknown, s: Student) => s.guardianName
@@ -230,7 +244,8 @@ export function StudentsPage() {
           ? {
             ...editing, nationalId: editing.nationalId, dateOfBirth: editing.dateOfBirth ? dayjs(editing.dateOfBirth) : undefined,
             gender: editing.gender ?? undefined, phoneNumber: editing.phoneNumber ?? undefined, address: editing.address ?? undefined,
-            note: editing.note ?? undefined,
+            note: editing.note ?? undefined, gradeLevel: editing.pendingGradeLevel ?? undefined,
+            pendingCampusId: editing.pendingCampusId ?? undefined, entranceScore: editing.entranceScore ?? undefined,
           } as Partial<FormValues>
           : { gradeLevel }}
       >
@@ -253,14 +268,27 @@ export function StudentsPage() {
           <Form.Item label="Số điện thoại" name="phoneNumber" rules={[{ pattern: /^0[35789]\d{8}$/, message: 'Số điện thoại di động phải gồm đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.' }]}><Input maxLength={10} inputMode="tel" /></Form.Item>
           <Form.Item label="Địa chỉ" name="address"><Input maxLength={255} /></Form.Item>
           <Form.Item label="Ghi chú" name="note"><Input.TextArea rows={3} maxLength={500} /></Form.Item>
+          <Form.Item label="Điểm khảo sát đầu vào" name="entranceScore" extra="Không bắt buộc; Hiệu phó tham khảo khi chia lớp.">
+            <InputNumber min={0} max={30} step={0.25} style={{ width: '100%' }} />
+          </Form.Item>
+          {(editing === 'new' || isWaiting) && (
+            <Form.Item
+              label="Khối" name="gradeLevel"
+              rules={isWaiting ? [{ required: true, message: 'Chọn khối của học sinh.' }] : []}
+            >
+              <Select allowClear={editing === 'new'} placeholder={editing === 'new' ? 'Mọi khối' : 'Chọn khối'} options={GRADE_FILTER_OPTIONS} onChange={() => form.setFieldValue('classId', undefined)} />
+            </Form.Item>
+          )}
+          {isWaiting && (
+            <Form.Item label="Phân hiệu chờ xếp lớp" name="pendingCampusId" rules={[{ required: true, message: 'Chọn phân hiệu để Hiệu phó xếp lớp.' }]}>
+              <Select options={campuses.data?.map((c) => ({ value: c.campusId, label: c.name }))} />
+            </Form.Item>
+          )}
           {editing === 'new' && (
             <>
-              <Form.Item label="Khối" name="gradeLevel">
-                <Select allowClear placeholder="Mọi khối" options={GRADE_FILTER_OPTIONS} onChange={() => form.setFieldValue('classId', undefined)} />
-              </Form.Item>
               <Form.Item label={`Lớp${current ? ` (năm học ${current.name})` : ''}`} name="classId">
                 <Select
-                  allowClear showSearch filterOption={filterByLabel} placeholder="Để trống nếu chưa xếp lớp"
+                  allowClear showSearch filterOption={filterByLabel} placeholder="Để trống: chờ Hiệu phó xếp lớp"
                   loading={currentClasses.isLoading} options={formClassOptions}
                   notFoundContent={formGrade ? `Chưa có lớp khối ${formGrade} trong năm học này.` : 'Chưa có lớp nào trong năm học này.'}
                 />

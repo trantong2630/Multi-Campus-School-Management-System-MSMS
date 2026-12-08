@@ -31,12 +31,12 @@ public class LeaveTests(ApiFactory f)
     }
 
     private DateOnly Tomorrow => f.Clock.Today.AddDays(1);
-    private static object Leave(Who student, DateOnly from, DateOnly to, string session = "AllDay", int[]? slots = null) =>
-        new { studentId = student.PersonId, fromDate = World.Iso(from), toDate = World.Iso(to), sessionOfDay = session, slotIds = slots, reason = "Ốm" };
+    private static object Leave(Who student, DateOnly from, DateOnly to, int[]? slots = null) =>
+        new { studentId = student.PersonId, fromDate = World.Iso(from), toDate = World.Iso(to), slotIds = slots, reason = "Ốm" };
 
-    private async Task<int> SubmitAsync(ApiClient parent, Who student, DateOnly from, DateOnly to, string session = "AllDay", int[]? slots = null)
+    private async Task<int> SubmitAsync(ApiClient parent, Who student, DateOnly from, DateOnly to, int[]? slots = null)
     {
-        var r = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = student.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(from), sessionOfDay = session, slotIds = slots } } });
+        var r = await parent.PostAsync("/api/par/leave-requests", Leave(student, from, to, slots));
         Assert.Equal(200, r.Status);
         return await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == student.PersonId).OrderByDescending(l => l.LeaveRequestId).Select(l => l.LeaveRequestId).FirstAsync());
     }
@@ -46,32 +46,35 @@ public class LeaveTests(ApiFactory f)
     {
         var fam = await FamilyAsync();
         var parent = await f.LoginAsync(fam.Parent.Username);
-        // LEV-01: bản đơn qua bulk (đường duy nhất của giao diện)
-        var id = await SubmitAsync(parent, fam.Student, Tomorrow, Tomorrow, "Morning");
+        var morning = await w.SessionSlotsAsync("Morning");
+        var afternoon = await w.SessionSlotsAsync("Afternoon");
+        // LEV-01: đơn nghỉ buổi sáng một ngày = mọi tiết buổi sáng
+        var id = await SubmitAsync(parent, fam.Student, Tomorrow, Tomorrow, morning);
         var mine = await parent.GetAsync($"/api/par/leave-requests/student/{fam.Student.PersonId}");
         Assert.Equal(200, mine.Status);
         Assert.Contains(id.ToString(), mine.Raw);
+        Assert.Equal("Buổi sáng", mine.Body!["items"]![0]!["scopeLabel"]!.GetValue<string>());
         var hr = await f.LoginAsync(fam.Homeroom.Username);
         var inbox = await hr.GetAsync($"/api/par/leave-requests/homeroom?classId={fam.ClassId}");
         Assert.Equal(200, inbox.Status);
         Assert.Contains(id.ToString(), inbox.Raw);
         Assert.Equal(0, await f.WithDbAsync(db => db.Notification.CountAsync(n => n.RecipientPersonId == fam.Homeroom.PersonId)));   // đơn nghỉ không sinh thông báo
         // LEV-02: ngày
-        var past = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(f.Clock.Today.AddDays(-1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var past = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, f.Clock.Today.AddDays(-1), f.Clock.Today.AddDays(-1)));
         Assert.Equal(400, past.Status);
-        Assert.Equal($"Ngày {f.Clock.Today.AddDays(-1):dd/MM/yyyy} đã qua, không thể xin nghỉ.", past.Message);
-        var empty = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = Array.Empty<object>() });
-        Assert.Equal("Chọn ít nhất một ngày nghỉ.", empty.Message);
+        Assert.Equal("Chỉ xin nghỉ từ hôm nay trở đi.", past.Message);
+        var reversed = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow.AddDays(1), Tomorrow));
+        Assert.Equal("Ngày kết thúc phải từ ngày bắt đầu trở đi.", reversed.Message);
         // LEV-03 + LEV-04: xung đột buổi (D sáng đã có)
-        var sameMorning = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "Morning", slotIds = (int[]?)null } } });
+        var sameMorning = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow, morning));
         Assert.Equal(400, sameMorning.Status);
-        Assert.StartsWith("Ngày", sameMorning.Message);
-        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "Afternoon", slotIds = (int[]?)null } } })).Status);
-        var allDay = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        Assert.Equal("Có xung đột với đơn xin nghỉ đã tồn tại của học sinh này.", sameMorning.Message);
+        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow, afternoon))).Status);
+        var allDay = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow));
         Assert.Equal(400, allDay.Status);
         // LEV-09 + LEV-05: rút đơn rồi nộp lại ngày đó
         Assert.Equal(204, (await parent.PutAsync($"/api/par/leave-requests/{id}/withdraw")).Status);
-        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "Morning", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow, morning))).Status);
     }
 
     [Fact]
@@ -79,14 +82,16 @@ public class LeaveTests(ApiFactory f)
     {
         var fam = await FamilyAsync();
         var parent = await f.LoginAsync(fam.Parent.Username);
-        async Task<ApiResult> One(string session, int[]? slots, DateOnly d) =>
-            await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(d), sessionOfDay = session, slotIds = slots } } });
-        Assert.Equal("Buổi nghỉ không hợp lệ.", (await One("Evening", null, Tomorrow)).Message);
-        Assert.Equal("Nghỉ theo tiết chỉ áp dụng cho buổi sáng hoặc buổi chiều.", (await One("AllDay", [1], Tomorrow)).Message);
-        Assert.Equal("Số tiết không hợp lệ hoặc bị trùng (tiết từ 1 đến 5).", (await One("Morning", [0], Tomorrow)).Message);
-        Assert.Equal("Số tiết không hợp lệ hoặc bị trùng (tiết từ 1 đến 5).", (await One("Morning", [6], Tomorrow)).Message);
-        Assert.Equal("Số tiết không hợp lệ hoặc bị trùng (tiết từ 1 đến 5).", (await One("Morning", [2, 2], Tomorrow)).Message);
-        Assert.Equal(200, (await One("Morning", [1, 2], Tomorrow.AddDays(2))).Status);
+        var morning = await w.SessionSlotsAsync("Morning");
+        async Task<ApiResult> One(int[]? slots, DateOnly from, DateOnly to) => await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, from, to, slots));
+        Assert.Equal("Nghỉ theo buổi hoặc theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin cả ngày.", (await One([morning[0]], Tomorrow, Tomorrow.AddDays(1))).Message);
+        Assert.Equal("Có tiết không tồn tại hoặc đã ngừng dùng.", (await One([0], Tomorrow, Tomorrow)).Message);
+        Assert.Equal("Có tiết không tồn tại hoặc đã ngừng dùng.", (await One([999999], Tomorrow, Tomorrow)).Message);
+        var two = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow.AddDays(2), Tomorrow.AddDays(2), [morning[1], morning[0], morning[0]]));
+        Assert.Equal(200, two.Status);
+        var item = (await parent.GetAsync($"/api/par/leave-requests/student/{fam.Student.PersonId}")).Body!["items"]![0]!;
+        Assert.Equal("Tiết 1, 2 sáng", item["scopeLabel"]!.GetValue<string>());
+        Assert.Equal(2, item["slotIds"]!.AsArray().Count);
     }
 
     [Fact]
@@ -95,7 +100,7 @@ public class LeaveTests(ApiFactory f)
         var fam = await FamilyAsync();
         var stranger = await w.NewAccountAsync("PH lạ " + World.Uniq(), "Parent", "Parent", "Active");
         var sc = await f.LoginAsync(stranger.Username);
-        var r1 = await sc.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var r1 = await sc.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, fromDate = World.Iso(Tomorrow), toDate = World.Iso(Tomorrow), slotIds = (int[]?)null });
         Assert.Equal(403, r1.Status);
         Assert.Equal("Bạn không có quyền tạo đơn xin nghỉ cho học sinh này.", r1.Message);
         var r2 = await sc.GetAsync($"/api/par/leave-requests/student/{fam.Student.PersonId}");
@@ -104,7 +109,7 @@ public class LeaveTests(ApiFactory f)
         // học sinh không thuộc lớp nào (đã rời lớp)
         var left = await f.WithDbAsync(async db => { var e = await db.Enrollment.SingleAsync(x => x.StudentId == fam.Student.PersonId); e.EndDate = f.Clock.Today.AddDays(-1); await db.SaveChangesAsync(); return 0; });
         var pc = await f.LoginAsync(fam.Parent.Username);
-        var r3 = await pc.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = new[] { new { date = World.Iso(Tomorrow), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var r3 = await pc.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, fromDate = World.Iso(Tomorrow), toDate = World.Iso(Tomorrow), slotIds = (int[]?)null });
         Assert.Equal(400, r3.Status);
         Assert.Equal("Học sinh hiện không thuộc lớp nào. Không thể tạo đơn xin nghỉ.", r3.Message);
         Assert.Equal(0, left);
@@ -142,7 +147,7 @@ public class LeaveTests(ApiFactory f)
         var stranger = await w.NewAccountAsync("PH ngoài " + World.Uniq(), "Parent", "Parent", "Active");
         Assert.Equal("Bạn không có quyền rút đơn xin nghỉ này.", (await (await f.LoginAsync(stranger.Username)).PutAsync($"/api/par/leave-requests/{r3}/withdraw")).Message);
         // LEV-16: ma trận vai trò
-        Assert.Equal(403, (await (await f.LoginAsync(fam.Homeroom.Username)).PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, days = Array.Empty<object>() })).Status);
+        Assert.Equal(403, (await (await f.LoginAsync(fam.Homeroom.Username)).PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow))).Status);
         foreach (var user in new[] { w.ViceA.Username, w.SchoolAdmin.Username, fam.Parent.Username })
             Assert.Equal(403, (await (await f.LoginAsync(user)).PutAsync($"/api/par/leave-requests/{r3}/approve", new { decisionNote = "x" })).Status);
         // LEV-15 (b): giáo viên chủ nhiệm cũ đã hết trách nhiệm từ hôm qua
@@ -157,7 +162,14 @@ public class LeaveTests(ApiFactory f)
         var s = await w.NewScenarioAsync();
         var sessionId = await w.NewSessionAsync(fam.ClassId, s.SubjectId, s.Absent.PersonId, day, slotNo);
         var parent = await f.LoginAsync(fam.Parent.Username);
-        var id = await SubmitAsync(parent, fam.Student, day, day, leaveSession, leaveSlots);
+        // Buổi và số tiết trong buổi -> mã khung giờ (đơn nghỉ buổi = mọi tiết của buổi).
+        int[]? slots = null;
+        if (leaveSession != "AllDay")
+        {
+            var ofSession = await w.SessionSlotsAsync(leaveSession);
+            slots = leaveSlots is null ? ofSession : leaveSlots.Select(n => ofSession[n - 1]).ToArray();
+        }
+        var id = await SubmitAsync(parent, fam.Student, day, day, slots);
         if (leaveOutcome == "Approved") Assert.Equal(204, (await (await f.LoginAsync(fam.Homeroom.Username)).PutAsync($"/api/par/leave-requests/{id}/approve", new { decisionNote = "ok" })).Status);
         if (leaveOutcome == "Rejected") Assert.Equal(204, (await (await f.LoginAsync(fam.Homeroom.Username)).PutAsync($"/api/par/leave-requests/{id}/reject", new { decisionNote = "không" })).Status);
         if (leaveOutcome == "Withdrawn") Assert.Equal(204, (await parent.PutAsync($"/api/par/leave-requests/{id}/withdraw")).Status);
@@ -219,7 +231,7 @@ public class LeaveTests(ApiFactory f)
             var s = await w.NewScenarioAsync();
             var session = await w.NewSessionAsync(fam.ClassId, s.SubjectId, s.Absent.PersonId, day, 1);
             var parent = await f.LoginAsync(fam.Parent.Username);
-            var id = await SubmitAsync(parent, fam.Student, day, day, "AllDay", null);
+            var id = await SubmitAsync(parent, fam.Student, day, day);
             var teacher = await f.LoginAsync(s.Absent.Username);
             f.Clock.Set(day.ToDateTime(new TimeOnly(7, 0)));
             Assert.Equal(200, (await teacher.PutAsync($"/api/att/sessions/{session}", new { items = new[] { new { studentId = fam.Student.PersonId, status = "Late", note = (string?)null } } })).Status);
@@ -232,7 +244,7 @@ public class LeaveTests(ApiFactory f)
             var s2 = await w.NewScenarioAsync();
             var session2 = await w.NewSessionAsync(fam2.ClassId, s2.SubjectId, s2.Absent.PersonId, day, 1);
             var parent2 = await f.LoginAsync(fam2.Parent.Username);
-            var id2 = await SubmitAsync(parent2, fam2.Student, day, day, "AllDay", null);
+            var id2 = await SubmitAsync(parent2, fam2.Student, day, day);
             var teacher2 = await f.LoginAsync(s2.Absent.Username);
             f.Clock.Set(day.ToDateTime(new TimeOnly(7, 0)));
             Assert.Equal("UnexcusedAbsent", await LabelAsync(teacher2, session2, fam2.Student.PersonId));

@@ -32,7 +32,7 @@ public class StructureGuardTests(ApiFactory f)
         Assert.Equal(400, r1.Status);
         Assert.Equal("Lớp còn 1 học sinh đang học hoặc sắp vào lớp. Chuyển lớp hoặc cho rời lớp trước.", r1.Message);
         // Bước 2: cho học sinh rời lớp, còn tiết và chủ nhiệm
-        Assert.Equal(204, (await a.PostAsync($"/api/sch/enrollments/{enr}/close", new { reason = "SchoolTransfer" })).Status);
+        Assert.Equal(204, (await (await f.LoginAsync(w.ViceA.Username)).PostAsync($"/api/sch/enrollments/{enr}/close", new { reason = "SchoolTransfer" })).Status);
         await f.WithDbAsync(async db => { (await db.Enrollment.SingleAsync(e => e.EnrollmentId == enr)).EndDate = f.Clock.Today.AddDays(-1); await db.SaveChangesAsync(); });   // rời lớp từ hôm qua
         var r2 = await a.PutAsync($"/api/sch/classes/{cls}/active", new { isActive = false });
         Assert.Equal(400, r2.Status);

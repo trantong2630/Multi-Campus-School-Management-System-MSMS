@@ -12,7 +12,7 @@ import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, sessionOfDayLabel, toDateString, weekdayOfDate } from '@/shared/lib/format';
 import { scdApi } from '../api';
 import { subjectColorStyle } from '../subjectColor';
-import type { AdjustSession, AdjustWeek } from '../types';
+import type { AdjustSession, AdjustWeek, PendingSession } from '../types';
 import { slotLabel } from '../labels';
 import { ResolveModal } from './AbsenceModals';
 import type { ResolveTarget } from './AbsenceModals';
@@ -27,6 +27,8 @@ const STATUS_LABEL: Record<AdjustSession['status'], string> = { Scheduled: 'Đã
 /**
  * SCD-02: lưới tuần của một lớp để điều chỉnh lịch dạy (BR-15). Nhấp vào tiết để đổi giáo viên hoặc hủy, nhấp vào ô trống để thêm tiết bù.
  * Tiết bị khóa (đã qua hoặc đã điểm danh, mục 6.2) hiện rõ và không thao tác được.
+ * Đây cũng là nơi hiệu phó xử lý tiết Chờ xử lý không có tổ trưởng lo (BR-16): lớp có tiết như vậy được đánh dấu trong ô chọn lớp,
+ * dòng nhắc trên cùng đưa thẳng tới tiết gần nhất.
  */
 export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: React.ReactNode; tail?: React.ReactNode }) {
   const qc = useQueryClient();
@@ -39,6 +41,16 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
     queryFn: async () => (await scdApi.classes(campusId)).map((c) => ({ value: c.classId, label: c.name })),
   });
   const effectiveClass = classId ?? classes.data?.[0]?.value;
+  // Tiết chờ hiệu phó xếp giáo viên: tổ chưa có tổ trưởng hoặc tiết trống do khóa tài khoản; tiết tổ trưởng đang lo không tính.
+  const pending = useQuery({ queryKey: ['scd', 'pending', campusId, 'vice'], queryFn: () => scdApi.pending(campusId, {}) });
+  const mine = (pending.data ?? []).filter((s) => !s.awaitingHead);
+  const pendingByClass = new Map<number, number>();
+  for (const s of mine) pendingByClass.set(s.classId, (pendingByClass.get(s.classId) ?? 0) + 1);
+  const classOptions = classes.data?.map((c) => {
+    const n = pendingByClass.get(c.value);
+    return { value: c.value, label: n ? `${c.label} · ${n} tiết chờ GV` : c.label };
+  });
+  const jumpTo = (s: PendingSession) => { setClassId(s.classId); setMonday(dayjs(s.date).startOf('week')); };
   const week = useQuery({
     queryKey: ['scd', 'adjustWeek', effectiveClass, from],
     queryFn: () => scdApi.adjustWeek(effectiveClass!, from),
@@ -107,6 +119,14 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
       {classes.isSuccess && classes.data.length === 0 && (
         <InlineAlert type="info" title="Phân hiệu chưa có lớp nào trong năm học hiện hành" />
       )}
+      {mine.length > 0 && w?.canManage && (
+        <InlineAlert
+          type="warning"
+          title={`Còn ${mine.length} tiết chờ bạn xếp giáo viên`}
+          description={`${[...pendingByClass.entries()].map(([id, n]) => `${classes.data?.find((c) => c.value === id)?.label ?? 'Lớp'} (${n})`).join(', ')}. Tổ chưa có tổ trưởng hoặc giáo viên đã khóa tài khoản.`}
+          action={<Button size="small" onClick={() => jumpTo(mine[0])}>Đến tiết gần nhất</Button>}
+        />
+      )}
       {w && !w.canManage && <InlineAlert type="info" title="Bạn chỉ xem được lịch của phân hiệu này, không thao tác." />}
       {w && w.canManage && w.sessions.length === 0 && (
         <InlineAlert type="info" title="Tuần này lớp chưa có tiết nào" description="Tuần nghỉ, tuần chưa phát hành thời khóa biểu hoặc đã qua trước lần phát hành. Vẫn thêm được tiết bù vào ô trống." />
@@ -115,7 +135,7 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
         {lead}
         <Select
           showSearch filterOption={filterByLabel} style={{ minWidth: 160 }} value={effectiveClass} onChange={setClassId}
-          placeholder="Chọn lớp" loading={classes.isLoading} options={classes.data}
+          placeholder="Chọn lớp" loading={classes.isLoading} options={classOptions}
         />
         <WeekNav monday={monday} onChange={setMonday} />
         {tail}
@@ -158,7 +178,7 @@ function AdjustChip({ s, onClick }: { s: AdjustSession; onClick: () => void }) {
   return (
     <div
       role="button" tabIndex={0} className={`tt-chip tt-chip--click ${state}`} style={subjectColorStyle(s.subjectId)}
-      title={`${s.subjectName} — ${s.awaitingHead ? 'Chờ tổ trưởng gửi duyệt' : s.teacherName ?? 'Chờ phân công giáo viên'}${locked ? ' (bị khóa)' : ''}`}
+      title={`${s.subjectName} — ${s.awaitingHead ? 'Tổ trưởng đang xếp người dạy thay' : s.teacherName ?? 'Chờ phân công giáo viên'}${locked ? ' (bị khóa)' : ''}`}
       onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); }}
     >
       <div className="tt-subject">
@@ -241,8 +261,8 @@ function SessionActionModal({ session: s, week, slotText, onClose, onChangeTeach
           {s.status === 'Cancelled' && <InlineAlert type="info" title="Tiết đã hủy" description="Muốn dạy lại thì thêm tiết bù vào một ô trống." />}
           {s.status === 'Pending' && s.awaitingHead && !s.locked && (
             <InlineAlert
-              type="info" title="Chờ tổ trưởng gửi duyệt"
-              description="Giáo viên của tiết này vắng, tổ trưởng đang quyết định dạy thay hoặc hủy. Khi tổ trưởng gửi, bạn duyệt ở màn Giáo viên vắng hoặc xử lý riêng tiết này tại đây."
+              type="info" title="Tổ trưởng đang xếp người dạy thay"
+              description="Giáo viên của tiết này nghỉ theo đơn đã duyệt. Tổ trưởng của tổ chọn người dạy thay hoặc hủy tiết; bạn chỉ xem."
             />
           )}
           {!canManage && <InlineAlert type="info" title="Chỉ hiệu phó phụ trách phân hiệu mới thao tác được." />}

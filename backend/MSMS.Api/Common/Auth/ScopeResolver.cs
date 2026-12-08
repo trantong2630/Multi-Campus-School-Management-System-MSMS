@@ -37,7 +37,7 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
     }
 
     /// <summary>School Admin và Principal thấy toàn trường; vai trò khác bị giới hạn theo phạm vi.</summary>
-    public bool SeesWholeSchool => user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal;
+    public bool SeesWholeSchool => user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal or AccountTypes.OfficeStaff;
 
     /// <summary>Các lớp mà giáo viên đang chủ nhiệm tại hôm nay.</summary>
     public async Task<IReadOnlyList<int>> HomeroomClassIdsAsync()
@@ -57,14 +57,18 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
         return _headDepartments;
     }
 
-    /// <summary>Danh bạ học sinh: SA và HT toàn trường; HP chỉ học sinh từng ghi danh ở phân hiệu mình phụ trách.</summary>
+    /// <summary>
+    /// Danh bạ học sinh: SA, HT và nhân viên hành chính toàn trường; HP học sinh từng ghi danh ở phân hiệu mình phụ trách,
+    /// cộng học sinh đang chờ xếp lớp ở phân hiệu đó để HP xếp được.
+    /// </summary>
     public async Task<IQueryable<StudentProfile>> FilterStudentsAsync(IQueryable<StudentProfile> query)
     {
-        if (user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal) return query;
+        if (SeesWholeSchool) return query;
         if (user.AccountType == AccountTypes.VicePrincipal)
         {
             var campuses = await LedCampusIdsAsync();
-            return query.Where(s => s.Enrollment.Any(e => campuses.Contains(e.Class.CampusId)));
+            return query.Where(s => s.Enrollment.Any(e => campuses.Contains(e.Class.CampusId))
+                || (s.PendingCampusId != null && campuses.Contains(s.PendingCampusId.Value)));
         }
         throw ApiException.Forbidden("Không có quyền xem danh bạ học sinh.");
     }
@@ -83,7 +87,7 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
     /// <summary>Danh sách lớp cũng phải lọc trước khi trả sĩ số và chủ nhiệm.</summary>
     public async Task<IQueryable<Class>> FilterClassesAsync(IQueryable<Class> query)
     {
-        if (user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal) return query;
+        if (SeesWholeSchool) return query;
         if (user.AccountType == AccountTypes.VicePrincipal)
         {
             var campuses = await LedCampusIdsAsync();
@@ -102,7 +106,7 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
     /// <summary>Có đọc được lịch dạy và thời khóa biểu của phân hiệu này không. School Admin không làm thời khóa biểu.</summary>
     public async Task<bool> CanReadCampusAsync(int campusId) => user.AccountType switch
     {
-        AccountTypes.Principal => true,
+        AccountTypes.Principal or AccountTypes.OfficeStaff => true,
         AccountTypes.VicePrincipal => (await LedCampusIdsAsync()).Contains(campusId),
         _ => false,
     };
@@ -118,6 +122,17 @@ public sealed class ScopeResolver(MsmsDbContext db, CurrentUser user, IClock clo
     {
         if (!await CanManageCampusAsync(campusId))
             throw ApiException.Forbidden("Chỉ hiệu phó đang phụ trách phân hiệu này mới thao tác được. Liên hệ hiệu trưởng để được gán phụ trách phân hiệu.");
+    }
+
+    /// <summary>
+    /// Ghi hồ sơ học sinh gắn với một phân hiệu (tạo, sửa, import, xếp lớp): nhân viên hành chính và hiệu trưởng toàn trường,
+    /// hiệu phó chỉ phân hiệu mình phụ trách.
+    /// </summary>
+    public async Task EnsureCanManagePupilsAsync(int campusId)
+    {
+        if (user.AccountType is AccountTypes.OfficeStaff or AccountTypes.Principal) return;
+        if (user.AccountType == AccountTypes.VicePrincipal && (await LedCampusIdsAsync()).Contains(campusId)) return;
+        throw ApiException.Forbidden("Chỉ hiệu phó đang phụ trách phân hiệu này (hoặc hiệu trưởng, nhân viên hành chính) mới thao tác được hồ sơ học sinh của phân hiệu.");
     }
 
     public async Task EnsureCanReadCampusAsync(int campusId)

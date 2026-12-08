@@ -15,10 +15,21 @@ public static class NotificationTypes
     public const string ScheduleChanged = "ScheduleChanged";
     public const string AssignmentAssigned = "AssignmentAssigned";
     public const string MessageReceived = "MessageReceived";
+    /// <summary>Ba ngày trước hạn nhập điểm của học kỳ: giáo viên còn sổ thiếu điểm (RefEntityType Gradebook), chủ nhiệm còn em chưa xếp rèn luyện (Conduct).</summary>
+    public const string GradeDeadlineSoon = "GradeDeadlineSoon";
+    /// <summary>Học kỳ vừa hết hạn nhập điểm: học sinh và phụ huynh xem được mức học tập, rèn luyện của học kỳ.</summary>
+    public const string TermResultsReady = "TermResultsReady";
+    /// <summary>Hiệu trưởng duyệt kết quả năm học: học sinh và phụ huynh nhận kết quả của em.</summary>
+    public const string YearResultsReady = "YearResultsReady";
+    /// <summary>Hiệu trưởng duyệt kết quả năm học: giáo viên đã dạy môn có em phải kiểm tra lại.</summary>
+    public const string RetestEntryNeeded = "RetestEntryNeeded";
+    /// <summary>Hiệu trưởng duyệt sau hè: học sinh xét hè và phụ huynh nhận kết quả cuối cùng.</summary>
+    public const string SummerResultsReady = "SummerResultsReady";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>
     {
         TimetablePublished, SessionPending, ScheduleChanged, AssignmentAssigned, MessageReceived,
+        GradeDeadlineSoon, TermResultsReady, YearResultsReady, RetestEntryNeeded, SummerResultsReady,
     };
 }
 
@@ -50,6 +61,9 @@ public sealed class NotificationSender(MsmsDbContext db, IClock clock)
             _pending.Add(n);
         }
     }
+
+    /// <summary>Số thông báo đã thêm mà chưa lưu (tác vụ nền dùng để biết có cần SaveChanges không).</summary>
+    public int PendingCount => _pending.Count;
 
     /// <summary>Lấy và xóa các thông báo chờ đẩy. Chỉ gọi sau khi SaveChanges đã thành công.</summary>
     internal IReadOnlyList<Notification> TakePending()

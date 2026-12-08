@@ -23,7 +23,7 @@ public class EnrollmentBulkTests
     {
         var db = NewDb();
         var clock = ClockAt(new DateOnly(2026, 10, 1));
-        var user = UserOf(AccountTypes.SchoolAdmin);
+        var user = UserOf(AccountTypes.OfficeStaff);
         AddCampus(db, Campus1, "Phân hiệu 1");
         AddYear(db, Year1, "2026-2027", Start, End, current: true);
         AddClass(db, ClassA, Campus1, Year1, "6A1", 6);

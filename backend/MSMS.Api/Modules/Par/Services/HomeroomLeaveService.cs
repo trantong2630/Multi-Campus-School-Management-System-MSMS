@@ -33,12 +33,12 @@ public sealed class HomeroomLeaveService(MsmsDbContext db, IClock clock, Current
         if (myHomeroomClasses.Count == 0)
             return new PagedResult<HomeroomLeaveItemDto>([], 0);
 
-        return await db.LeaveRequest
+        var result = await db.LeaveRequest
             .AsNoTracking()
             .Where(lr => myHomeroomClasses.Contains(lr.ClassId))
             .OrderByDescending(lr => lr.CreatedAt)
             .ThenByDescending(lr => lr.LeaveRequestId)
-            .Select(lr => new HomeroomLeaveItemDto(
+            .Select(lr => new { lr.SlotIds, Item = new HomeroomLeaveItemDto(
                 lr.LeaveRequestId,
                 lr.StudentId,
                 lr.Student.Student.FullName,
@@ -49,16 +49,19 @@ public sealed class HomeroomLeaveService(MsmsDbContext db, IClock clock, Current
                 lr.Parent.FullName,
                 lr.FromDate,
                 lr.ToDate,
-                lr.SessionOfDay,
-                lr.SlotIds,
+                Array.Empty<int>(),
+                "",
                 lr.Reason,
                 lr.Status,
                 lr.CreatedAt,
                 lr.DecidedByPersonId,
                 lr.DecidedByPerson == null ? null : lr.DecidedByPerson.FullName,
                 lr.DecidedAt,
-                lr.DecisionNote))
+                lr.DecisionNote) })
             .ToPagedAsync(page, pageSize);
+        var slots = await LeaveScope.SlotsAsync(db);
+        return new PagedResult<HomeroomLeaveItemDto>(
+            result.Items.Select(x => x.Item with { SlotIds = LeaveScope.Parse(x.SlotIds), ScopeLabel = LeaveScope.Label(x.SlotIds, slots) }).ToList(), result.Total);
     }
 
     public async Task ApproveAsync(int leaveRequestId)

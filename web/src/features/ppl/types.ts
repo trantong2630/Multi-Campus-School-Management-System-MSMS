@@ -19,7 +19,21 @@ export interface Staff {
   accountId: number | null;
   accountType: string | null;
   accountStatus: string | null;
+  /** Bằng cấp cao nhất: College, Bachelor, Master hoặc Doctor. */
+  qualification: string | null;
+  /** Chuyên môn giảng dạy, ghi tự do, ví dụ "Toán, Tin học". */
+  specialization: string | null;
+  /** Nơi đào tạo và năm tốt nghiệp của bằng cấp cao nhất. */
+  graduatedFrom: string | null;
+  graduationYear: number | null;
+  hireDate: string | null;
 }
+
+/** Bằng cấp cao nhất của cán bộ (lưu mã tiếng Anh). */
+export const QUALIFICATIONS = [
+  { value: 'College', label: 'Cao đẳng' }, { value: 'Bachelor', label: 'Đại học' },
+  { value: 'Master', label: 'Thạc sĩ' }, { value: 'Doctor', label: 'Tiến sĩ' },
+];
 
 export interface Student {
   studentId: number;
@@ -38,6 +52,12 @@ export interface Student {
   className: string | null;
   guardianName: string | null;
   guardianPhone: string | null;
+  /** Học sinh chưa có lớp: khối và phân hiệu đang chờ Hiệu phó xếp lớp. */
+  pendingGradeLevel: number | null;
+  pendingCampusId: number | null;
+  pendingCampusName: string | null;
+  /** Điểm khảo sát đầu vào (tổng Toán, Tiếng Việt, Tiếng Anh, 0–30), tham khảo khi chia lớp. */
+  entranceScore: number | null;
 }
 
 /** Hồ sơ một học sinh, chỉ xem (PPL-02, 4.3.12). */
@@ -59,6 +79,9 @@ export interface StudentDetail {
   campusName: string | null;
   guardian: StudentGuardian | null;
   enrollments: StudentEnrollment[];
+  pendingGradeLevel: number | null;
+  pendingCampusName: string | null;
+  entranceScore: number | null;
 }
 
 export interface StudentGuardian {

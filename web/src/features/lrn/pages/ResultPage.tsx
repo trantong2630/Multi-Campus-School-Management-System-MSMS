@@ -10,7 +10,7 @@ import { ResultView } from '../components/ResultView';
 import '../components/lrn.css';
 
 /**
- * Kết quả một bài: học sinh vào từ Danh sách bài tập, phụ huynh vào từ Kết quả của con. Ngay sau khi nộp trang hiện điểm và đáp án;
+ * Kết quả một bài: học sinh vào từ Danh sách bài tập, phụ huynh vào từ Bài tập của con. Ngay sau khi nộp trang hiện điểm và đáp án;
  * phân tích AI về sau, trang tự hỏi lại vài giây một lần cho tới khi có (BR-22, BR-23).
  */
 export function ResultPage() {
@@ -30,7 +30,7 @@ export function ResultPage() {
 
   return (
     <div className="result-page">
-      <Link to={back} className="back-link"><ArrowLeft size={16} />{isParent ? 'Kết quả của con' : 'Danh sách bài tập'}</Link>
+      <Link to={back} className="back-link"><ArrowLeft size={16} />{isParent ? 'Bài tập của con' : 'Danh sách bài tập'}</Link>
       {q.isLoading ? <Skeleton active paragraph={{ rows: 8 }} /> : q.isError ? (
         <div className="ai-empty">
           <AiAvatar mood="idle" size={84} />

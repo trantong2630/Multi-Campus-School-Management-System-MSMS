@@ -157,7 +157,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
         <DatePicker id="roster-date" format="DD/MM/YYYY" allowClear={false} value={date} onChange={(d) => { if (d) { setPicked(d); setSelected([]); } }} />
         <span className="muted tabular">{roster.data ? `${roster.data.students.length} học sinh` : ''}</span>
         {canWrite && cls.isActive && (
-          <Button type="primary" icon={<UserPlus size={16} />} onClick={() => setEnrolling(true)}>Xếp học sinh vào lớp</Button>
+          <Button type="primary" icon={<UserPlus size={16} />} onClick={() => setEnrolling(true)}>Xếp bổ sung</Button>
         )}
       </div>
       {canWrite && openRows.length > 0 && (
@@ -191,7 +191,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
       />
 
       <Modal
-        open={enrolling} width={720} title="Xếp lớp học sinh" onCancel={closeEnroll} destroyOnHidden mask={{ closable: false }}
+        open={enrolling} width={720} title={`Xếp bổ sung vào lớp ${cls.name}`} onCancel={closeEnroll} destroyOnHidden mask={{ closable: false }}
         footer={(
           <>
             <Button onClick={closeEnroll}>Hủy</Button>

@@ -48,7 +48,7 @@ public class ResponsibilityMoreTests(ApiFactory f)
             db.ParentStudentLink.Add(new ParentStudentLink { ParentId = parent.PersonId, StudentId = pupil.PersonId, Relationship = "Phụ huynh", IsPrimary = true, CreatedAt = f.Clock.Now });
             await db.SaveChangesAsync();
         });
-        var req = await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests/bulk", new { studentId = pupil.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(Today.AddDays(1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var req = await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests", new { studentId = pupil.PersonId, reason = "Ốm", fromDate = World.Iso(Today.AddDays(1)), toDate = World.Iso(Today.AddDays(1)), slotIds = (int[]?)null });
         Assert.Equal(200, req.Status);
         var id = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == pupil.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         var t = await TeacherAsync();

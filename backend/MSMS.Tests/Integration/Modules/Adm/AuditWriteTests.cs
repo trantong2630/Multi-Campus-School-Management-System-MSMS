@@ -34,13 +34,14 @@ public class AuditWriteTests(ApiFactory f)
         // Trách nhiệm
         var cls = await w.NewClassAsync(w.CampusAId, "AU" + U(), 6);
         Assert.Equal(204, (await principal.PostAsync("/api/ppl/responsibilities/assign", new { kind = "homeroom", targetId = cls, staffId = s.Sub.PersonId, startDate = World.Iso(f.Clock.Today) })).Status);
-        // Điều chỉnh lịch: khai báo và xóa khai báo vắng
+        // Điều chỉnh lịch: giáo viên gửi đơn nghỉ, Hiệu trưởng duyệt, tổ trưởng xử lý tiết
         var day = w.NextMonday();
-        await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
+        var pending = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
+        var leave = await (await f.LoginAsync(s.Absent.Username)).PostAsync("/api/scd/absences/mine", new { fromDate = World.Iso(day), toDate = World.Iso(day), reason = "Ốm" });
+        Assert.Equal(200, leave.Status);
+        Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{leave.Body!["absenceId"]!.GetValue<int>()}/approve")).Status);
         var head = await f.LoginAsync(s.Head.Username);
-        var decl = await head.PostAsync("/api/scd/absences/department", new { teacherId = s.Absent.PersonId, fromDate = World.Iso(day), toDate = World.Iso(day), reason = "Ốm" });
-        Assert.Equal(200, decl.Status);
-        Assert.Equal(200, (await head.DeleteAsync($"/api/scd/absences/department/{decl.Body!["absenceId"]!.GetValue<int>()}")).Status);
+        Assert.Equal(200, (await head.PostAsync($"/api/scd/absences/department/pending/{pending}/resolve", new { action = "Cancel" })).Status);
         // Điểm danh: School Admin nhập bù
         var (pupil, _) = await w.NewStudentAsync(s.ClassAId, "HS ADM06 " + U());
         var sid = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(-3), 1);
@@ -49,10 +50,11 @@ public class AuditWriteTests(ApiFactory f)
         var byAdmin = await Since(t0, w.SchoolAdmin.PersonId);
         foreach (var (cat, act) in new[] { ("Tài khoản", "Khóa tài khoản"), ("Tài khoản", "Mở khóa tài khoản"), ("Tài khoản", "Cấp lại mật khẩu tạm"), ("Tài khoản", "Đổi loại tài khoản"), ("Điểm danh", "Nhập bù hoặc sửa điểm danh") })
             Assert.True(1 <= byAdmin.Count(a => a.Category == cat && a.Action == act), cat + "/" + act + " | có: " + string.Join("; ", byAdmin.Select(a => a.Category + "/" + a.Action)));
-        Assert.Contains(await Since(t0, w.Principal.PersonId), a => a.Category == "Trách nhiệm" && a.Action == "Gán trách nhiệm");
+        var byPrincipal = await Since(t0, w.Principal.PersonId);
+        Assert.Contains(byPrincipal, a => a.Category == "Trách nhiệm" && a.Action == "Gán trách nhiệm");
+        Assert.Contains(byPrincipal, a => a.Category == "Điều chỉnh lịch" && a.Action == "Hiệu trưởng duyệt đơn nghỉ giáo viên");
         var byHead = await Since(t0, s.Head.PersonId);
-        Assert.Contains(byHead, a => a.Category == "Điều chỉnh lịch" && a.Action == "Khai báo giáo viên vắng");
-        Assert.Contains(byHead, a => a.Category == "Điều chỉnh lịch" && a.Action == "Xóa khai báo giáo viên vắng");
+        Assert.Contains(byHead, a => a.Category == "Điều chỉnh lịch" && a.Action == "Xử lý tiết chờ: hủy tiết");
         // không dòng nào chứa mật khẩu
         var all = await f.WithDbAsync(db => db.AuditLog.Where(a => a.CreatedAt >= t0).Select(a => a.Detail ?? "").ToListAsync());
         Assert.DoesNotContain(all, d => d.Contains(temp) || d.Contains(ApiFactory.Password));

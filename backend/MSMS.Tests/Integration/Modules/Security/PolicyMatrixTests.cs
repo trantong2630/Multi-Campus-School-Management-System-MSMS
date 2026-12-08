@@ -180,8 +180,9 @@ public class PolicyMatrixTests(ApiFactory f)
         await AssertMatrixAsync("GET", "/api/adm/dashboard/admin", null, Admin);
         await AssertMatrixAsync("POST", "/api/sch/academic-years", new { }, Admin);
         await AssertMatrixAsync("POST", "/api/sch/departments", new { }, Admin);
-        await AssertMatrixAsync("POST", "/api/ppl/guardians", new { }, Admin);
-        await AssertMatrixAsync("POST", "/api/sch/classes/1/enrollments", new { }, Admin);
+        // hồ sơ phụ huynh: nhân viên hành chính, hiệu trưởng, hiệu phó; xếp lớp: hiệu phó phân hiệu
+        await AssertMatrixAsync("POST", "/api/ppl/guardians", new { }, Principal, Vice);
+        await AssertMatrixAsync("POST", "/api/sch/classes/1/enrollments", new { }, Vice);
     }
 
     [Fact]
@@ -191,7 +192,7 @@ public class PolicyMatrixTests(ApiFactory f)
         await AssertMatrixAsync("GET", "/api/ppl/responsibilities/history?kind=homeroom&targetId=1", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/att/sessions", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/sch/stats/catalog", null, Admin, Principal, Vice);
-        await AssertMatrixAsync("GET", "/api/sch/stats/campuses", null, Admin, Principal);
+        await AssertMatrixAsync("GET", "/api/sch/stats/campuses", null, Admin, Principal, Vice);
     }
 
     [Fact]

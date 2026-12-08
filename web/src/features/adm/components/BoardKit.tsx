@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ATTENDANCE_ALERT, OUTCOME, rateTone } from './dashboardFormat';
+import { rateTone } from './dashboardFormat';
 import type { RateTone, Segment } from './dashboardFormat';
 import './board.css';
 
@@ -21,7 +21,7 @@ export function useCountUp(target: number, ms = 650) {
     const t0 = performance.now();
     let raf = 0;
     const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / ms);
+      const p = Math.min(1, Math.max(0, (now - t0) / ms));
       setV(target * (1 - Math.pow(1 - p, 3)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
@@ -237,29 +237,6 @@ export function LineChart({ labels, series, threshold, height = 230, unit = '%' 
   );
 }
 
-/** Cột theo thứ trong tuần: cột dưới ngưỡng tô san hô, số in trên đầu cột. */
-export function WeekdayBars({ values, threshold = ATTENDANCE_ALERT, height = 170 }: { values: (number | null)[]; threshold?: number; height?: number }) {
-  const known = values.filter((v): v is number => v !== null);
-  if (known.length === 0) return <Empty>Chưa có điểm danh trong 4 tuần qua.</Empty>;
-  const lo = Math.max(0, Math.floor((Math.min(threshold, ...known) - 5) / 10) * 10);
-  const h = (v: number) => `${((v - lo) / (100 - lo)) * 100}%`;
-  return (
-    <div className="bd-wd">
-      <div className="bd-wd__plot" style={{ height }}>
-        <i className="bd-wd__limit" style={{ bottom: h(threshold) }} title={`Ngưỡng ${threshold}%`} />
-        {values.map((v, i) => (
-          <div key={i} className="bd-wd__col" title={v === null ? 'Chưa có điểm danh' : `${v}%`}>
-            <span className={`bd-wd__bar${v !== null && v < threshold ? ' is-low' : ''}`} style={{ height: v === null ? 0 : h(v) }}>
-              <b className="tabular">{v === null ? '—' : Math.round(v)}</b>
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="bd-wd__labels">{['T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((d) => <span key={d}>{d}</span>)}</div>
-    </div>
-  );
-}
-
 export interface AbsenceWeekItem { weekStart: string; teachers: number; substituted: number; cancelled: number; pending: number }
 
 /** Cột chồng theo tuần: tiết dạy thay, hủy, chưa xử lý; số giáo viên vắng ghi trên đầu cột. */
@@ -330,23 +307,6 @@ export function MeterList({ items, threshold }: { items: { key: string; label: s
       ))}
     </ul>
   );
-}
-
-/** Khối tổng quan: lưới 2×2 các con số nhỏ có nhãn. */
-export function Figures({ items }: { items: { key: string; label: string; value: number; tone?: 'warn' | 'low'; onClick?: () => void }[] }) {
-  return (
-    <ul className="bd-figs">
-      {items.map((f) => {
-        const inner = <><b className={`tabular${f.tone && f.value ? ` bd-text--${f.tone}` : ''}`}><Count value={f.value} /></b><span>{f.label}</span></>;
-        return <li key={f.key}>{f.onClick ? <button type="button" onClick={f.onClick}>{inner}</button> : <div>{inner}</div>}</li>;
-      })}
-    </ul>
-  );
-}
-
-export function OutcomeTag({ outcome }: { outcome: string }) {
-  const o = OUTCOME[outcome] ?? { label: outcome, tone: 'warn' as const };
-  return <em className={`bd-tag bd-tag--${o.tone}`}>{o.label}</em>;
 }
 
 // ---------- Thống kê hệ thống ----------

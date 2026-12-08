@@ -102,7 +102,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Department == null ? null : s.Department.Name, s.TeacherAbbr, s.Position, s.IsActive,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
-                s.Staff.Account == null ? null : s.Staff.Account.Status))
+                s.Staff.Account == null ? null : s.Staff.Account.Status,
+                s.Qualification, s.Specialization, s.GraduatedFrom, s.GraduationYear, s.HireDate))
             .ToPagedAsync(page, pageSize);
     }
 
@@ -124,6 +125,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         {
             Staff = person, PrimaryCampusId = r.PrimaryCampusId, DepartmentId = r.DepartmentId, TeacherAbbr = v.Abbr,
             Position = Guard.Optional(r.Position, "Chức danh", 100), IsActive = true,
+            Qualification = v.Qualification, Specialization = v.Specialization, GraduatedFrom = v.GraduatedFrom, GraduationYear = v.GraduationYear,
+            HireDate = r.HireDate,
         });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -146,6 +149,11 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         staff.DepartmentId = r.DepartmentId;
         staff.TeacherAbbr = v.Abbr;
         staff.Position = Guard.Optional(r.Position, "Chức danh", 100);
+        staff.Qualification = v.Qualification;
+        staff.Specialization = v.Specialization;
+        staff.GraduatedFrom = v.GraduatedFrom;
+        staff.GraduationYear = v.GraduationYear;
+        staff.HireDate = r.HireDate;
         await db.SaveChangesAsync();
         return await GetAsync(id);
     }
@@ -184,10 +192,40 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Department == null ? null : s.Department.Name, s.TeacherAbbr, s.Position, s.IsActive,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
-                s.Staff.Account == null ? null : s.Staff.Account.Status))
+                s.Staff.Account == null ? null : s.Staff.Account.Status,
+                s.Qualification, s.Specialization, s.GraduatedFrom, s.GraduationYear, s.HireDate))
             .FirstOrDefaultAsync();
 
-    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Email, string? Abbr);
+    private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Email, string? Abbr,
+        string? Qualification = null, string? Specialization = null, string? GraduatedFrom = null, short? GraduationYear = null);
+
+    public const int MinGraduationYear = 1950;
+    public static string GraduationYearMessage(int thisYear) => $"Năm tốt nghiệp phải là năm 4 chữ số, từ {MinGraduationYear} tới {thisYear}.";
+
+    /// <summary>
+    /// Năm tốt nghiệp và ngày vào làm phải từ khi cán bộ đủ <see cref="Guard.StaffMinAge"/> tuổi. Không bắt tốt nghiệp trước ngày vào làm vì bằng
+    /// ghi ở hồ sơ là bằng cao nhất, có thể học khi đã đi làm (ví dụ thạc sĩ).
+    /// </summary>
+    public static string? GraduationYearAgeError(DateOnly dob, short? year) =>
+        year is { } y && y < dob.Year + Guard.StaffMinAge
+            ? $"Năm tốt nghiệp phải từ năm cán bộ đủ {Guard.StaffMinAge} tuổi ({dob.Year + Guard.StaffMinAge}) trở đi. Kiểm tra lại năm tốt nghiệp hoặc ngày sinh."
+            : null;
+
+    public static string? HireDateAgeError(DateOnly dob, DateOnly? hire) =>
+        hire is { } h && h < dob.AddYears(Guard.StaffMinAge)
+            ? $"Ngày vào làm phải từ khi cán bộ đủ {Guard.StaffMinAge} tuổi ({dob.AddYears(Guard.StaffMinAge):dd/MM/yyyy}) trở đi. Kiểm tra lại ngày vào làm hoặc ngày sinh."
+            : null;
+
+    /// <summary>Bằng cấp: Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ (lưu mã tiếng Anh). Nhận cả nhãn tiếng Việt trong file Excel.</summary>
+    public static string? ParseQualification(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "college" or "cao đẳng" or "cao dang" => "College",
+        "bachelor" or "đại học" or "dai hoc" or "cử nhân" or "cu nhan" => "Bachelor",
+        "master" or "thạc sĩ" or "thac si" => "Master",
+        "doctor" or "tiến sĩ" or "tien si" => "Doctor",
+        _ => "?",
+    };
 
     private async Task<Validated> ValidateAsync(int? selfId, StaffRequest r)
     {
@@ -233,6 +271,16 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 throw ApiException.BadRequest($"Số định danh {nationalId} đã thuộc hồ sơ {owner.PersonCode} ({owner.FullName}). Mở hồ sơ đó để sửa thay vì tạo mới.");
         }
 
-        return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber), email, abbr);
+        var qualification = ParseQualification(r.Qualification);
+        if (qualification == "?") throw ApiException.BadRequest("Bằng cấp chỉ gồm Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ.");
+        if (r.HireDate > clock.Today) throw ApiException.BadRequest("Ngày vào làm không được ở tương lai.");
+        if (r.GraduationYear is { } year && (year < MinGraduationYear || year > clock.Today.Year))
+            throw ApiException.BadRequest(GraduationYearMessage(clock.Today.Year));
+        if ((GraduationYearAgeError(dob, r.GraduationYear) ?? HireDateAgeError(dob, r.HireDate)) is { } ageError)
+            throw ApiException.BadRequest(ageError);
+
+        return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber), email, abbr,
+            qualification, Guard.Optional(r.Specialization, "Chuyên môn giảng dạy", 150),
+            Guard.Optional(r.GraduatedFrom, "Nơi đào tạo", 150), r.GraduationYear);
     }
 }

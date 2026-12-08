@@ -685,3 +685,24 @@
 @media (max-width: 1100px) {
   .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Chọn phạm vi nghỉ (đơn xin nghỉ của học sinh và giáo viên): tiết là nút bấm, hai hàng Sáng / Chiều. */
+.leave-slots { display: flex; flex-direction: column; gap: 8px; }
+.leave-slots__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.leave-slots__session { width: 44px; font-size: 13px; font-weight: 600; color: var(--c-text2); }
+.leave-slot {
+  min-width: 64px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text2);
+  background: var(--c-surface);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.leave-slot:hover { border-color: var(--c-borderStrong); background: var(--c-hoverBg); }
+.leave-slot:focus-visible { outline: 2px solid var(--c-green500); outline-offset: 1px; }
+.leave-slot.is-on { color: #fff; border-color: var(--c-green600); background: var(--c-green600); }

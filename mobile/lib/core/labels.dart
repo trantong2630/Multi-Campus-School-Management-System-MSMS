@@ -69,26 +69,17 @@ String genderLabel(String v) => switch (v) {
 /// Lý do rời lớp (SCH-05), như `labels/enrollment.ts` trên web.
 const enrollmentCloseReasonLabel = {'ClassTransfer': 'Chuyển lớp', 'SchoolTransfer': 'Chuyển trường', 'Graduated': 'Tốt nghiệp'};
 
-/// Phạm vi trong ngày của đơn xin nghỉ.
-String leaveScopeLabel(String sessionOfDay, String? slotIds) {
-  if (slotIds != null && slotIds.trim().isNotEmpty) {
-    final n = slotIds.split(',').where((s) => s.trim().isNotEmpty).length;
-    return '$n tiết buổi ${sessionOfDay == 'Morning' ? 'sáng' : 'chiều'}';
-  }
-  return switch (sessionOfDay) {
-    'AllDay' => 'Cả ngày',
-    'Morning' => 'Buổi sáng',
-    'Afternoon' => 'Buổi chiều',
-    _ => sessionOfDay,
-  };
-}
-
 const notificationTypeLabel = {
   'TimetablePublished': 'Thời khóa biểu',
   'SessionPending': 'Tiết chờ xử lý',
   'ScheduleChanged': 'Thay đổi lịch',
   'AssignmentAssigned': 'Bài tập mới',
   'MessageReceived': 'Tin nhắn',
+  'GradeDeadlineSoon': 'Hạn nhập điểm',
+  'TermResultsReady': 'Kết quả học kỳ',
+  'YearResultsReady': 'Kết quả năm học',
+  'RetestEntryNeeded': 'Điểm kiểm tra lại',
+  'SummerResultsReady': 'Kết quả xét hè',
 };
 
 const difficultyLabel = {'Recognize': 'Nhận biết', 'Understand': 'Thông hiểu', 'Apply': 'Vận dụng', 'HighApply': 'Vận dụng cao'};

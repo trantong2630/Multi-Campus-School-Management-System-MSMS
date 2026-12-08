@@ -1,15 +1,19 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MSMS.Api.Common.Audit;
+using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
+using MSMS.Api.Modules.Iam.Services;
 using MSMS.Api.Modules.Sch.Dtos;
 using MSMS.Api.Modules.Sch.Services;
 using static MSMS.Tests.Modules.Sch.SchTestSupport;
 
 namespace MSMS.Tests.Modules.Sch;
 
-/// <summary>SCH-06 (4.2.35–4.2.38): kết chuyển năm học — gợi ý lớp, tạo lớp năm mới, chuyển nguyên lớp (BR-09).</summary>
+/// <summary>SCH-06 (4.2.35–4.2.38): kết chuyển năm học — tạo lớp năm mới, kết chuyển cả lớp theo kết quả năm học đã duyệt (BR-09, BR-33).</summary>
 public class RolloverTests
 {
     private const int Campus1 = 1, Campus2 = 2, Year1 = 1, Year2 = 2;
@@ -62,7 +66,27 @@ public class RolloverTests
         AddStaff(db, 50, "Giáo viên chủ nhiệm");
         db.HomeroomAssignment.Add(new HomeroomAssignment { ClassId = C6A1, StaffId = 50, StartDate = D(2026, 9, 5), CreatedAt = DateTime.UtcNow });
         db.SaveChanges();
-        return (db, new RolloverService(db, ClockAt(D(2027, 6, 10))));
+        var clock = ClockAt(D(2027, 6, 10));
+        var user = UserOf(AccountTypes.OfficeStaff);
+        var enrollments = new EnrollmentService(db, clock, user, new ScopeResolver(db, user, clock), new AuditWriter(db, user, clock),
+            new SessionService(db, clock, Options.Create(new JwtOptions())));
+        return (db, new RolloverService(db, clock, enrollments));
+    }
+
+    /// <summary>Hiệu trưởng đã duyệt kết quả năm học 1 với kết quả cuối năm cho từng học sinh (lớp lấy theo ghi danh cuối năm).</summary>
+    private static void Approve(MsmsDbContext db, params (int Student, string? Outcome)[] results)
+    {
+        foreach (var (student, outcome) in results)
+        {
+            var classId = db.Enrollment.Where(e => e.StudentId == student).Select(e => e.ClassId).First();
+            db.YearResult.Add(new YearResult
+            {
+                StudentId = student, AcademicYearId = Year1, ClassId = classId, AcademicLevel = Grading.Pass, Conduct = Grading.Good,
+                NeedsRetest = outcome is null, Outcome = outcome, CreatedAt = DateTime.UtcNow,
+            });
+        }
+        db.AcademicYear.Find(Year1)!.ResultsApprovedAt = DateTime.UtcNow;
+        db.SaveChanges();
     }
 
     private static Enrollment Enroll(int student, int classId, DateOnly? end = null) =>
@@ -72,7 +96,7 @@ public class RolloverTests
 
     // ---- 4.2.35 Gợi ý ----
     [Fact]
-    public async Task Overview_SuggestsSameNameAndGrade_AndNothingForGrade9()
+    public async Task Overview_SuggestsTheNextGradeName_AndNothingForGrade9()
     {
         var (_, svc) = Create();
 
@@ -80,9 +104,9 @@ public class RolloverTests
 
         Assert.Equal(["6A1", "6B1", "7A1", "9A1"], rows.Select(r => r.SourceName));   // theo khối rồi tên, rồi phân hiệu
         var r6 = rows.Single(r => r.SourceName == "6A1");
-        Assert.Equal("6A1", r6.SuggestedName);
-        Assert.Equal((byte)6, r6.SuggestedGrade);
-        Assert.Equal((byte)9, rows.Single(r => r.SourceName == "9A1").SuggestedGrade);
+        Assert.Equal("7A1", r6.SuggestedName);
+        Assert.Equal((byte)7, r6.SuggestedGrade);
+        Assert.Null(rows.Single(r => r.SourceName == "9A1").SuggestedGrade);   // khối 9 hoàn thành chương trình, không có lớp kế tiếp
         Assert.All(rows, r => Assert.Null(r.Target));
     }
 
@@ -109,22 +133,22 @@ public class RolloverTests
     {
         var (db, svc) = Create();
         await svc.CreateClassesAsync(new RolloverCreateRequest(Year1, Year2, [Item(C6A1, "7A1", 7)]));   // có liên kết lớp gốc
-        AddClass(db, 31, Campus1, Year2, "7A1", 7);                                                        // tạo tay, không liên kết
+        AddClass(db, 31, Campus1, Year2, "8A1", 8);                                                        // tạo tay, không liên kết
 
         var rows = await svc.OverviewAsync(Year1, Year2, null);
 
         Assert.Equal("7A1", rows.Single(r => r.SourceName == "6A1").Target!.Name);
-        Assert.Equal("7A1", rows.Single(r => r.SourceName == "7A1").Target!.Name);   // gợi ý 7A1, cùng phân hiệu, cùng khối 7
+        Assert.Equal("8A1", rows.Single(r => r.SourceName == "7A1").Target!.Name);   // gợi ý 8A1, cùng phân hiệu, cùng khối 8
         Assert.Null(rows.Single(r => r.SourceName == "6B1").Target);
     }
 
     [Fact]
-    public async Task Overview_Grade9_IsMatchedToTheSameNameGrade9ClassOfTheNewYear()
+    public async Task Overview_Grade9_HasNoTargetClassBecauseTheyGraduate()
     {
         var (db, svc) = Create();
         AddClass(db, 32, Campus1, Year2, "9A1", 9);
 
-        Assert.Equal("9A1", (await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "9A1").Target!.Name);
+        Assert.Null((await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "9A1").Target);
     }
 
     [Fact]
@@ -219,193 +243,144 @@ public class RolloverTests
         return (db, svc, created.Classes.Single().ClassId);
     }
 
-    [Fact]
-    public async Task Move_TransfersOnlyStudentsStillStudyingOnTheLastDay_FromTheStartOfTheNewYear()
+    // ---- 4.2.37 Kết chuyển theo kết quả năm học ----
+    private const int N7A1 = 41, N6A1 = 42;
+
+    private static void NewYearClasses(MsmsDbContext db)
     {
-        var (db, svc, target) = await WithTarget();
-
-        var result = await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]));
-
-        Assert.Equal(2, result.Moved);
-        Assert.Equal(0, result.Skipped);
-        var moved = await db.Enrollment.Where(e => e.ClassId == target).ToListAsync();
-        Assert.Equal([101, 102], moved.Select(e => e.StudentId).Order());
-        Assert.All(moved, e => { Assert.Equal(Year2Start, e.StartDate); Assert.Null(e.EndDate); });
-        Assert.DoesNotContain(moved, e => e.StudentId is Left or Graduated);
+        AddClass(db, N7A1, Campus1, Year2, "7A1", 7);
+        AddClass(db, N6A1, Campus1, Year2, "6A1", 6);
     }
 
     [Fact]
-    public async Task Move_NeverTouchesTheOldYearsEnrollments()
-    {
-        var (db, svc, target) = await WithTarget();
-        var before = await db.Enrollment.Where(e => e.ClassId == C6A1).Select(e => new { e.EnrollmentId, e.StartDate, e.EndDate, e.Reason }).ToListAsync();
-
-        await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]));
-
-        var after = await db.Enrollment.Where(e => e.ClassId == C6A1).Select(e => new { e.EnrollmentId, e.StartDate, e.EndDate, e.Reason }).ToListAsync();
-        Assert.Equal(before, after);
-    }
-
-    [Fact]
-    public async Task Move_StudentsAreInTheNewClassFromDayOneOfTheNewYear_AndNoLongerInTheOldOne()
-    {
-        var (db, svc, target) = await WithTarget();
-        await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]));
-
-        Assert.Equal(2, await db.Enrollment.RosterAt(target, Year2Start).CountAsync());
-        Assert.Empty(await db.Enrollment.RosterAt(target, Year2Start.AddDays(-1)).ToListAsync());
-        Assert.Contains(101, (await db.Enrollment.RosterAt(C6A1, Year1End).ToListAsync()).Select(e => e.StudentId));   // cuối năm cũ vẫn thấy lớp cũ
-        Assert.Empty(await db.Enrollment.RosterAt(C6A1, Year2Start).ToListAsync());          // sang năm mới lớp cũ không còn ai
-    }
-
-    [Fact]
-    public async Task Move_RunningAgain_CreatesNoDuplicateEnrollments()
-    {
-        var (db, svc, target) = await WithTarget();
-        var request = new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]);
-        await svc.MoveStudentsAsync(request);
-        var enrollmentsAfterFirst = await db.Enrollment.CountAsync();
-
-        var again = await svc.MoveStudentsAsync(request);
-
-        Assert.Equal(0, again.Moved);
-        Assert.Equal(2, again.Skipped);
-        Assert.Equal(enrollmentsAfterFirst, await db.Enrollment.CountAsync());
-    }
-
-    [Fact]
-    public async Task Move_SkipsAStudentWhoAlreadyHasAnEnrollmentInTheNewYear()
-    {
-        var (db, svc, target) = await WithTarget();
-        AddClass(db, 35, Campus1, Year2, "7Chuyên", 7);
-        db.Enrollment.Add(new Enrollment { StudentId = 102, ClassId = 35, StartDate = Year2Start, CreatedAt = DateTime.UtcNow });   // em 102 đã được xếp riêng
-        await db.SaveChangesAsync();
-
-        var result = await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]));
-
-        Assert.Equal(1, result.Moved);
-        Assert.Equal(1, result.Skipped);
-        Assert.Equal(1, await db.Enrollment.CountAsync(e => e.StudentId == 102 && e.Class.AcademicYearId == Year2));
-    }
-
-    [Fact]
-    public async Task Move_SeveralClassesInOneRequest_ReportsPerClassResults()
-    {
-        var (db, svc, target6A1) = await WithTarget();
-        var created = await svc.CreateClassesAsync(new RolloverCreateRequest(Year1, Year2, [Item(C7A1, "8A1", 8)]));
-
-        var result = await svc.MoveStudentsAsync(new RolloverMoveRequest(
-            [new RolloverMovePair(C6A1, target6A1), new RolloverMovePair(C7A1, created.Classes.Single().ClassId)]));
-
-        Assert.Equal(3, result.Moved);
-        Assert.Equal([2, 1], result.Items.Select(i => i.Moved));
-        Assert.Equal(3, await db.Enrollment.CountAsync(e => e.Class.AcademicYearId == Year2));
-    }
-
-    [Fact]
-    public async Task Move_TwoOldClassesIntoOneNewClass_IsAllowed()
+    public async Task Move_BeforeThePrincipalApprovesTheResults_IsRejected()
     {
         var (db, svc) = Create();
-        AddClass(db, 36, Campus1, Year2, "Gộp", 7);
+        NewYearClasses(db);
 
-        var result = await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, 36), new RolloverMovePair(C7A1, 36)]));
+        var ex = await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)])));
 
-        Assert.Equal(3, result.Moved);
-        Assert.Equal(3, await db.Enrollment.CountAsync(e => e.ClassId == 36));
+        Assert.Contains("duyệt kết quả", ex.Message);
+        Assert.Empty(db.Enrollment.Where(e => e.ClassId == N7A1));
     }
 
     [Fact]
-    public async Task Move_InvalidPairs_AreRejected_AndMoveNothing()
+    public async Task Move_PromotedGoToTheNextGrade_RetainedWaitForPlacement_OldYearUntouched()
     {
-        var (db, svc, target) = await WithTarget();
-        AddClass(db, 37, Campus1, Year1, "Cùng năm", 7);
-        AddClass(db, 38, Campus1, Year2, "Đã đóng", 7, active: false);
-        var enrollmentsBefore = await db.Enrollment.CountAsync();
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
 
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest([])));
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, 37)])));   // cùng năm học
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, 38)])));   // lớp đích ngừng hoạt động
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(target, C6A1)]))); // chiều ngược
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, 9999)])));
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest(   // một lớp nguồn hai lần
-            [new RolloverMovePair(C6A1, target), new RolloverMovePair(C6A1, target)])));
-        // một cặp hợp lệ đi kèm một cặp sai thì không chuyển cặp nào
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new RolloverMoveRequest(
-            [new RolloverMovePair(C6A1, target), new RolloverMovePair(C7A1, 37)])));
+        var result = await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
 
-        Assert.Equal(enrollmentsBefore, await db.Enrollment.CountAsync());
+        Assert.Equal((1, 1, 0), (result.Promoted, result.Retained, result.Graduated));
+        var moved = await db.Enrollment.SingleAsync(e => e.ClassId == N7A1);
+        Assert.Equal((101, Year2Start), (moved.StudentId, moved.StartDate));
+        var stay = await db.StudentProfile.FindAsync(102);
+        Assert.Equal(((byte?)6, (int?)Campus1), (stay!.PendingGradeLevel, stay.PendingCampusId));
+        Assert.Equal(4, await db.Enrollment.CountAsync(e => e.ClassId == C6A1 && e.EndDate == null || e.ClassId == C6A1 && e.StudentId == Left));
     }
 
-    // ---- Chuyển từng học sinh (lên lớp / lưu ban) ----
     [Fact]
-    public async Task Students_ListsOnlyStudentsStillStudying_AndMarksTheOnesAlreadyPlaced()
+    public async Task Move_AStudentWithoutAFinalOutcome_BlocksTheWholeRequest()
     {
-        var (_, svc, target) = await WithTarget();
-        await svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [101]));
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, null));   // còn chờ xét hè
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)])));
+
+        Assert.Contains("Học sinh 102", ex.Message);
+        Assert.Empty(db.Enrollment.Where(e => e.ClassId == N7A1));
+    }
+
+    [Fact]
+    public async Task Move_TargetMustBeTheNextGradeOfTheNewYear()
+    {
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Promoted));
+
+        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N6A1)])));   // cùng khối
+        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, null)])));   // thiếu lớp đích
+        await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, C7A1)])));   // lớp năm cũ
+        Assert.Empty(db.Enrollment.Where(e => e.ClassId == N6A1));
+    }
+
+    [Fact]
+    public async Task Move_Grade9_CompletedStudentsGraduate_WithoutATargetClass()
+    {
+        var (db, svc) = Create();
+        Approve(db, (106, Grading.Graduated));
+
+        var result = await svc.MoveStudentsAsync(new([new RolloverMovePair(C9A1, null)]));
+
+        Assert.Equal(1, result.Graduated);
+        Assert.Equal("Graduated", (await db.StudentProfile.FindAsync(106))!.Status);
+    }
+
+    [Fact]
+    public async Task Move_AClassAlreadyRolledOver_IsRefused_AndNothingChanges()
+    {
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
+        await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
+        // Hiệu phó đã xếp em ở lại vào lớp năm mới: em hết chờ xếp lớp.
+        var stay = (await db.StudentProfile.FindAsync(102))!;
+        (stay.PendingGradeLevel, stay.PendingCampusId) = (null, null);
+        db.Enrollment.Add(new Enrollment { StudentId = 102, ClassId = N7A1, StartDate = Year2Start, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)])));
+
+        Assert.Contains("đã kết chuyển", ex.Message);
+        Assert.Null((await db.StudentProfile.FindAsync(102))!.PendingGradeLevel);
+        Assert.Equal(2, await db.Enrollment.CountAsync(e => e.ClassId == N7A1));
+    }
+
+    [Fact]
+    public async Task Overview_CountsOutcomes_AndMarksAClassDone()
+    {
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
+
+        var before = (await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "6A1");
+        await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
+        var after = (await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "6A1");
+
+        Assert.Equal((1, 1, 0, false), (before.Promoted, before.Retained, before.Undecided, before.Done));
+        Assert.Equal(N7A1, before.Target!.ClassId);   // 6A1 → 7A1 cùng phân hiệu
+        Assert.True(after.Done);
+    }
+
+    [Fact]
+    public async Task Students_ShowTheOutcomeAndTheNewClass()
+    {
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
+        await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
 
         var list = await svc.StudentsAsync(C6A1, Year2);
 
-        Assert.Equal([101, 102], list.Select(s => s.StudentId));
-        Assert.Equal(target, list.Single(s => s.StudentId == 101).NewClassId);
-        Assert.Null(list.Single(s => s.StudentId == 102).NewClassId);
+        Assert.Equal(["Học sinh 101", "Học sinh 102"], list.Select(s => s.FullName));
+        Assert.Equal(("7A1", Grading.Promoted), (list[0].NewClassName, list[0].Outcome));
+        Assert.True(list[1].Waiting);
     }
 
     [Fact]
-    public async Task MoveSelected_MovesOnlyTheChosenStudents_AndSkipsThoseAlreadyPlaced()
+    public async Task Undo_RemovesTheNewEnrollments_AndTheWaitingList_BeforeTheNewYearStarts()
     {
-        var (db, svc, target) = await WithTarget();
+        var (db, svc) = Create();
+        NewYearClasses(db);
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
+        await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
 
-        var first = await svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [101]));
-        var again = await svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [101, 102]));
+        Assert.Equal(2, await svc.UndoAsync(new RolloverUndoRequest(C6A1, Year2)));
 
-        Assert.Equal(1, first.Moved);
-        Assert.Equal(1, again.Moved);
-        Assert.Equal(1, again.Skipped);
-        Assert.Equal(2, await db.Enrollment.CountAsync(e => e.ClassId == target && e.StartDate == Year2Start));
-    }
-
-    [Fact]
-    public async Task MoveSelected_Invalid_IsRejected()
-    {
-        var (_, svc, target) = await WithTarget();
-
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [])));
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [Left])));     // đã chuyển đi
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [105])));      // học lớp khác
-        await Assert.ThrowsAsync<ApiException>(() => svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(target, C6A1, [101])));     // chiều ngược
-    }
-
-    [Fact]
-    public async Task Undo_RemovesRolloverEnrollments_BeforeTheNewYearStarts()
-    {
-        var (db, svc, target) = await WithTarget();
-        await svc.MoveSelectedAsync(new RolloverStudentsMoveRequest(C6A1, target, [101, 102]));
-        var ids = await db.Enrollment.Where(e => e.ClassId == target).Select(e => e.EnrollmentId).ToListAsync();
-
-        Assert.Equal(2, await svc.UndoAsync(new RolloverUndoRequest(ids)));
-
-        Assert.Empty(db.Enrollment.Where(e => e.ClassId == target));
-        Assert.Equal(2, (await svc.StudentsAsync(C6A1, Year2)).Count(s => s.NewClassId == null));
-    }
-
-    [Fact]
-    public async Task Undo_OldYearEnrollment_IsRejected()
-    {
-        var (db, svc, _) = await WithTarget();
-        var old = await db.Enrollment.Where(e => e.ClassId == C6A1).Select(e => e.EnrollmentId).FirstAsync();
-        await Assert.ThrowsAsync<ApiException>(() => svc.UndoAsync(new RolloverUndoRequest([old])));
-    }
-
-    [Fact]
-    public async Task Overview_AfterMoving_ShowsTheStudentsAsAlreadyEnrolled()
-    {
-        var (_, svc, target) = await WithTarget();
-        await svc.MoveStudentsAsync(new RolloverMoveRequest([new RolloverMovePair(C6A1, target)]));
-
-        var row = (await svc.OverviewAsync(Year1, Year2, null)).Single(r => r.SourceName == "6A1");
-
-        Assert.Equal(2, row.StudentCount);
-        Assert.Equal(2, row.AlreadyEnrolled);
-        Assert.Equal(target, row.Target!.ClassId);
+        Assert.Empty(db.Enrollment.Where(e => e.ClassId == N7A1));
+        Assert.Null((await db.StudentProfile.FindAsync(102))!.PendingGradeLevel);
     }
 }

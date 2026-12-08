@@ -239,11 +239,11 @@ public class AuditLogTests
     }
 
     [Fact]
-    public void ExactlyFiveCategories_AllInVietnamese()
+    public void ExactlySixCategories_AllInVietnamese()
     {
         var categories = typeof(AuditCategories).GetFields().Where(f => f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!).Order();
 
-        Assert.Equal(new[] { "Tài khoản", "Phát hành thời khóa biểu", "Điều chỉnh lịch", "Trách nhiệm", "Điểm danh" }.Order(), categories);
+        Assert.Equal(new[] { "Tài khoản", "Phát hành thời khóa biểu", "Điều chỉnh lịch", "Trách nhiệm", "Điểm danh", "Điểm & đánh giá" }.Order(), categories);
         Assert.All(AuditCategories.All, c => Assert.True(c.Length <= 30));   // cột Category dài tối đa 30
     }
 
@@ -258,16 +258,18 @@ public class AuditLogTests
         Assert.All(actions, a => Assert.True(a.Length <= 50));              // cột Action dài tối đa 50
     }
 
-    /// <summary>Đăng nhập, nộp bài, kết chuyển không vào nhật ký; điểm danh chỉ vào khi School Admin nhập bù hoặc sửa. Chỉ các service của năm nhóm mới được giữ AuditWriter.</summary>
+    /// <summary>Đăng nhập, nộp bài, kết chuyển không vào nhật ký; điểm danh chỉ vào khi School Admin nhập bù hoặc sửa. Chỉ các service của sáu nhóm mới được giữ AuditWriter.</summary>
     [Fact]
-    public void OnlyTheFiveGroupsServicesCanWrite()
+    public void OnlyTheSixGroupsServicesCanWrite()
     {
         var writers = typeof(AuditWriter).Assembly.GetTypes()
             .Where(t => t.GetConstructors().Any(c => c.GetParameters().Any(p => p.ParameterType == typeof(AuditWriter))))
             .Select(t => t.Name).Order();
 
         // CalendarService: khai ngày nghỉ hủy các tiết chưa khóa trong ngày, thuộc nhóm Điều chỉnh lịch.
-        Assert.Equal(["AccountService", "AttendanceService", "CalendarService", "EnrollmentService", "ResponsibilityService",
-            "ScheduleAdjustmentService", "TeacherAbsenceService", "TimetablePublishService"], writers);
+        // Nhóm Điểm & đánh giá: mở lại sổ điểm (màn Thời hạn nhập điểm), duyệt và hủy duyệt kết quả năm, duyệt sau hè.
+        Assert.Equal(["AccountService", "AttendanceService", "CalendarService", "EnrollmentService", "GradeWindowService",
+            "ResponsibilityService", "ScheduleAdjustmentService", "TeacherAbsenceService", "TimetablePublishService",
+            "YearResultService"], writers);
     }
 }

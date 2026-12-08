@@ -383,3 +383,66 @@
   color: var(--c-text3);
 }
 
+/* Thẻ Bằng cấp & chuyên môn của Hồ sơ cán bộ: bằng cấp bên trái, các môn chuyên môn dạng viên thuốc bên phải. */
+.sp-degree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+
+.sp-degree__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sp-degree__main b {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--c-green800);
+}
+
+.sp-degree__main b.is-muted {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--c-text3);
+}
+
+.sp-degree__main span {
+  font-size: 13px;
+  color: var(--c-text2);
+}
+
+.sp-degree__subjects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.sp-degree__label {
+  font-size: 13px;
+  color: var(--c-text3);
+}
+
+.sp-degree__subjects ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-degree__subjects li {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--c-green50);
+  box-shadow: inset 0 0 0 1px var(--c-green100);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-green700);
+}

@@ -9,16 +9,19 @@ using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Modules.Adm.Dtos;
+using MSMS.Api.Modules.Adm.Services;
+using MSMS.Api.Modules.Grd.Services;
 using MSMS.Api.Modules.Scd.Services;
 
 namespace MSMS.Api.Modules.Adm.Ai;
 
 /// <summary>
-/// ADM-01 MSMS AI cho Hiệu trưởng, Hiệu phó: hỏi đáp số liệu chuyên cần, bài tập rèn luyện, giáo viên vắng, tải dạy.
+/// ADM-01 MSMS AI cho Hiệu trưởng, Hiệu phó: hỏi đáp số liệu chuyên cần, giáo viên, bài tập về nhà, điểm và xếp loại, học sinh (năm tool, <see cref="AiTools"/>).
 /// Chỉ đọc; không lưu hội thoại. AI chỉ thấy số tổng hợp và mã giả HS#, GV#; tên được đổi lại ở Backend trước khi trả về.
 /// </summary>
 public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeResolver scopeResolver, IClock clock, IAiClient ai,
-    IOptions<AiOptions> options, SubjectResponsibilityService responsibility, ILogger<AdmAiChatService> logger)
+    IOptions<AiOptions> options, SubjectResponsibilityService responsibility, LeadershipGradeBoard grades, ClassSummaryService summaries, GradeData data,
+    ILogger<AdmAiChatService> logger)
 {
     public const int MaxQuestionLength = 1000;
     private const int MaxUserTurnLength = 2000, MaxAiTurnLength = 4000, MaxCharts = 2;
@@ -32,7 +35,7 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
         var o = options.Value;
         var scope = await AiScope.LoadAsync(db, user, scopeResolver, clock);
         var directory = await PersonDirectory.LoadAsync(db, scope);
-        var tools = new AiTools(db, scope, responsibility, clock);
+        var tools = new AiTools(db, scope, responsibility, clock, grades, summaries, data);
 
         var messages = new List<AiChatMessage>();
         foreach (var turn in (request.History ?? []).Where(t => !string.IsNullOrWhiteSpace(t.Text))
@@ -96,9 +99,12 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
             lines.RemoveRange(first, 1);
         var body = string.Join("\n", lines).Trim();
 
+        // Phạm vi, kỳ (chuyên cần, bài tập) và học kỳ (điểm) của mọi truy vấn; bỏ phần trùng hoặc là đầu của phần khác ("Năm học 2025-2026" khi kỳ đã là "Năm học 2025-2026 (...)").
         var parts = results.Select(r => r["scope"] is JsonValue s && s.TryGetValue<string>(out var text) ? text : null)
             .Concat(results.Select(r => r["period"] is JsonObject p ? ((string?)p["display"] ?? (string?)p["label"]) : null))
-            .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
+            .Concat(results.Select(r => r["term"] is JsonValue t && t.TryGetValue<string>(out var term) ? term : null))
+            .Where(t => !string.IsNullOrWhiteSpace(t)).SelectMany(t => t!.Split(" · ")).Distinct().ToList();
+        parts = parts.Where(p => !parts.Any(q => q != p && q.StartsWith(p + " ", StringComparison.Ordinal))).ToList();
         return parts.Count == 0 ? body : $"Phạm vi: {string.Join(" · ", parts)}\n\n{body}";
     }
 
@@ -137,7 +143,8 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
     private static readonly HashSet<string> LowerIsBetter =
     [
         "unexcused_rate", "absent_excused", "absent_unexcused", "students_absent", "absent_sessions", "absent_days", "days_with_absence", "absent_teachers",
-        "affected_sessions", "substituted", "cancelled", "pending", "streak_days",
+        "affected_sessions", "substituted", "cancelled", "pending", "streak_days", "below5", "below5_rate", "failed", "fail_rate", "incomplete_books",
+        "academic_fail", "academic_fail_rate", "conduct_fail", "conduct_fail_rate", "retained", "reason_count",
     ];
 
     /// <summary>Dựng biểu đồ từ đúng các dòng của một kết quả tool; AI chỉ chọn kết quả và chỉ số, không tự đưa số.</summary>
@@ -161,10 +168,12 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
             points.Add(new AiChartRowDto(label, node is null ? null : double.Parse(node.ToJsonString(), CultureInfo.InvariantCulture)));
         }
         if (points.All(p => p.Value is null)) return new JsonObject { ["error"] = $"Các dòng không có số \"{metric}\"." };
+        if (points.Count(p => p.Value is not null) < 2 || points.Where(p => p.Value is not null).Select(p => p.Value).Distinct().Count() == 1)
+            return new JsonObject { ["error"] = "Các dòng cùng một số (hoặc chỉ có một dòng) nên không vẽ biểu đồ; nói bằng một câu là đủ." };
 
         var percent = metric.EndsWith("_rate", StringComparison.Ordinal) || metric == "rate";
         double? threshold = metric is "rate" or "attendance_rate" or "class_rate" ? 90 : metric == "submission_rate" ? 50 : null;
-        double? max = percent ? 100 : metric.Contains("avg_score", StringComparison.Ordinal) ? 10 : null;
+        double? max = percent ? 100 : metric is "average" or "avg_score" or "homework_score" or "subject_avg" ? 10 : null;
         var kind = (string?)result["group_by"] == "week" ? "line" : "bar";
         charts.Add(new AiChartDto(string.IsNullOrEmpty(title) ? metric : title, kind, percent ? "%" : "", threshold,
             !LowerIsBetter.Contains(metric), max, points));
@@ -183,34 +192,45 @@ public sealed class AdmAiChatService(MsmsDbContext db, CurrentUser user, ScopeRe
         if (scope.Term.SemesterName is { } sem) sb.Append($", {sem} (bắt đầu {scope.Term.SemesterStart:dd/MM/yyyy})");
         sb.AppendLine(".");
         sb.AppendLine($"Phạm vi được xem: {(scope.IsPrincipal ? "toàn trường" : string.Join(", ", scope.Campuses.Select(c => c.Name)))}. Mọi tool đã tự giới hạn theo phạm vi này.");
+        sb.AppendLine("Năm học có dữ liệu: " + string.Join(", ", scope.Years.Select(y => y.Name)) + $" (hiện tại {scope.Term.YearName}; \"năm ngoái\", \"năm trước\" là năm học liền trước).");
         sb.AppendLine("""
 
-            Quy tắc:
-            1. Chỉ dùng số do tool trả về; không bịa số, không tự cộng trừ lại khi tool đã có sẵn. Không có tool phù hợp hoặc dữ liệu trống thì nói thẳng là chưa có số liệu.
-               Trường số để trống nghĩa là không đủ dữ liệu để tính hay để so: không nhắc tới, không tự tính thay (ví dụ không có department_average thì không so với trung bình tổ).
-               Chỉ so sánh với mốc (trung bình tổ, kỳ trước, ngưỡng) khi câu hỏi cần hoặc khi chênh lệch đáng chú ý; nói rõ mốc tính trên bao nhiêu người và trong phạm vi nào nếu tool có trả.
-               Có same_as_last_not_shown thì nói rõ còn bấy nhiêu người cùng số với dòng cuối mà không hiện; cùng rank là đồng hạng. Tool trả error thì nói lại đúng ý lỗi đó cho thầy cô, không đoán số.
-            2. Không viết dòng phạm vi hay kỳ: hệ thống tự thêm dòng "Phạm vi: ..." ở đầu câu trả lời từ đúng truy vấn đã chạy. Bắt đầu thẳng bằng câu kết luận.
-            3. Hệ thống không có dữ liệu nguyên nhân (lý do vắng, hoàn cảnh). Không đoán nguyên nhân; có thể gợi ý thầy cô nên xem thêm gì.
-            4. Học sinh và giáo viên chỉ nhắc bằng mã HS#số, GV#số đúng như tool trả về, viết nguyên mã, không đoán tên. Câu hỏi có "HS#1 hoặc HS#2" nghĩa là trùng tên: hỏi lại người dùng muốn xem ai.
-            5. Ngưỡng cảnh báo: chuyên cần dưới 90%, tỷ lệ nộp bài dưới 50%. Điểm bài tập thang 10.
-               Chuyên cần thấp mà phần lớn là chưa điểm danh (not_marked lớn) thì nói thẳng là chưa điểm danh đủ nên chưa đánh giá được, không kết luận là dưới ngưỡng.
-               Khi nêu chuyên cần luôn nêu kèm số chưa điểm danh, và gọi đơn vị là "lượt điểm danh".
-            6. Khi so sánh hoặc xếp hạng từ 3 dòng trở lên, hay xem xu hướng theo tuần, luôn gọi show_chart để vẽ từ kết quả tool; biểu đồ đã có số của mọi dòng nên chữ chỉ nêu điều đáng chú ý. Tối đa 2 biểu đồ.
-            7. Câu hỏi chưa rõ chỉ số cần xem (chuyên cần, bài tập, giáo viên vắng, tải dạy), đối tượng hay phạm vi thì hỏi lại MỘT câu ngắn, không gọi tool để đoán. Câu hỏi đã đủ rõ thì không hỏi lại; chỉ thiếu kỳ thì dùng mặc định 4 tuần qua (hệ thống ghi kỳ đã dùng ở đầu câu trả lời).
-               Câu hỏi nối tiếp ("còn khối 9 thì sao?") hiểu theo các lượt trước, nhưng vẫn gọi tool lấy số mới: không dùng lại số trong câu trả lời trước vì dữ liệu có thể đã đổi, và không tự cộng trừ các dòng.
-            8. Chỉ trả lời về chuyên cần, bài tập rèn luyện, giáo viên vắng, tải dạy của trường. Câu hỏi khác thì từ chối nhẹ nhàng và nói mình làm được gì.
-            9. Trả lời tiếng Việt, xưng "mình", gọi người hỏi là "thầy cô". Viết theo thứ tự (phần nào không có thì bỏ):
-               - Một câu kết luận nêu điều đáng chú ý nhất, in đậm ý chính bằng **...**.
-               - Các số chính, mỗi số một dòng đúng dạng "- Tên chỉ số: **số** ghi chú ngắn", từ 2 đến 4 dòng, ví dụ "- Tỷ lệ nộp: **18,2%** dưới ngưỡng 50%". Tên chỉ số ngắn, không chứa dấu hai chấm.
-                 Chỉ dùng số chung của cả phạm vi do tool trả (dòng tổng, summary, total_students...), không lặp lại số của một người hay một nhóm đã có trong danh sách hoặc biểu đồ.
-                 Tên chỉ số phải đúng nghĩa của trường số: max là "cao nhất", min là "thấp nhất", average là "trung bình"; ghi chú không khẳng định điều tool không trả.
-               - Danh sách người hoặc nhóm (xếp hạng, so sánh) là danh sách đánh số "1. ", mỗi dòng một người hoặc nhóm kèm số chính in đậm.
-                 Đã có biểu đồ thì chỉ nêu tối đa 3 dòng đáng chú ý nhất kèm lý do ngắn; không có biểu đồ thì nêu tối đa 10 dòng.
-               - Điều nên xem thêm hay giới hạn của dữ liệu ở dòng cuối, bắt đầu bằng "Gợi ý: " hoặc "Lưu ý: ".
-               Mỗi đoạn văn tối đa 2 câu. Không dùng tiêu đề #; bảng markdown chỉ khi thật cần và không quá 10 dòng.
+            Mục tiêu: trả lời ÍT mà ĐÚNG. Một câu trả lời chính xác, ngắn tốt hơn nhiều số mà sai hoặc thừa.
 
-            Định nghĩa: chuyên cần = (có mặt + muộn) / tổng lượt cần điểm danh, 1 lượt = 1 học sinh ở 1 tiết đã diễn ra; phần còn lại gồm vắng có phép, vắng không phép và chưa điểm danh (chưa điểm danh khác vắng); vắng có phép là vắng có đơn nghỉ được duyệt; tiết bị ảnh hưởng = tiết của giáo viên vắng (dạy thay, hủy, chờ xử lý) và tiết bị hủy, không tính tiết hủy vì ngày nghỉ; tỷ lệ nộp chỉ tính bài đã hết hạn.
+            BƯỚC 1 — câu hỏi đã rõ chưa? Chưa rõ thì CHỈ hỏi lại MỘT câu ngắn, KHÔNG gọi tool, KHÔNG tự chọn thay thầy cô:
+            - Không nói muốn xem gì và không nói đối tượng: "tình hình thế nào?", "báo cáo đi", "có gì đáng chú ý?" → hỏi muốn xem chuyên cần, giáo viên, bài tập về nhà, điểm hay học sinh cần chú ý. Nếu đối tượng rõ (một lớp, một em, một khối, một tổ) thì không hỏi lại: gọi các tool liên quan rồi tóm tắt.
+            - "Giỏi nhất", "kém nhất", "tốt nhất", "xếp hạng" mà không nói tiêu chí → hỏi theo tiêu chí nào (điểm trung bình môn nào, chuyên cần, tỷ lệ nộp bài tập, điểm bài tập về nhà). Tuyệt đối không tự chọn một môn (ví dụ Toán) hay một tiêu chí rồi trả lời.
+            - Cần điểm một môn (xếp hạng điểm, so điểm) mà chưa nói môn nào → hỏi môn nào. "Điểm" mà không rõ là điểm sổ điểm hay điểm bài tập về nhà khi xếp hạng, so sánh → hỏi lại.
+            - Tên lớp, môn, tổ, phân hiệu không có trong danh mục, hoặc khớp nhiều mục (ví dụ "lớp 6A" mà có 6A1, 6A2) → hỏi lại kèm các mục gần đúng.
+            - Mã "HS#1 hoặc HS#2" nghĩa là trùng tên → hỏi muốn xem em nào.
+            Không hỏi lại khi chỉ thiếu kỳ: dùng mặc định (hệ thống ghi kỳ đã dùng ở đầu câu trả lời). Câu nối tiếp ("còn khối 9 thì sao?") hiểu theo các lượt trước nhưng vẫn gọi tool lấy số mới.
+
+            BƯỚC 2 — quy tắc về số:
+            1. Chỉ dùng số do tool trả về, viết đúng như tool trả; không bịa, không tự cộng trừ, không tự tính chênh lệch hay phần trăm. Cần chênh lệch thì dùng trường có sẵn (change, difference_from_department_average…); tool không có thì không nêu.
+            2. Trường số để trống (null) hoặc có "note" là CHƯA CÓ SỐ LIỆU: nói "chưa có số liệu" và lý do trong note; tuyệt đối không viết thành 0 hay 0%.
+            3. Gọi chỉ số đúng nghĩa trường: đọc "definition" của kết quả trước khi viết. Ví dụ department_average_periods là số tiết trung bình của tổ, difference_from_department_average mới là số tiết hơn trung bình.
+            4. status "provisional" là số TẠM TÍNH (học kỳ chưa hết hạn nhập điểm): luôn ghi chữ "tạm tính". Mức học lực, rèn luyện, danh hiệu chỉ có khi tool trả.
+            5. Tool trả "error": không đoán số. Nếu error nói cần thêm thông tin (chọn môn, chọn học kỳ…) thì hỏi lại đúng điều đó; nếu error nói chưa có (chưa hết hạn, chưa tới) thì nói lại cho thầy cô kèm điều xem được thay thế.
+            6. Chuyên cần thấp mà phần lớn là chưa điểm danh (not_marked lớn) thì nói là chưa điểm danh đủ nên chưa đánh giá được. Khi nêu chuyên cần luôn kèm số lượt chưa điểm danh.
+            7. Không có xếp hạng tổng hợp học sinh (Thông tư 22 đánh giá theo mức). Hỏi "đứng thứ mấy" chung chung thì dùng students mode=profile và nêu thứ hạng từng chỉ số.
+
+            Cách trả lời:
+            8. Không viết dòng phạm vi hay kỳ: hệ thống tự thêm "Phạm vi: ..." từ đúng truy vấn đã chạy. Bắt đầu thẳng bằng câu kết luận.
+            9. Không đoán nguyên nhân (hệ thống không có lý do vắng, hoàn cảnh); có thể gợi ý nên xem thêm gì.
+            10. Học sinh, giáo viên chỉ nhắc bằng mã HS#số, GV#số đúng như tool trả, viết nguyên mã.
+            11. Ngưỡng: chuyên cần dưới 90%, tỷ lệ nộp bài tập dưới 50%, điểm trung bình môn dưới 5,0.
+            12. So sánh hoặc xếp hạng từ 3 dòng trở lên có số khác nhau, hay xu hướng theo tuần: gọi show_chart; biểu đồ đã có số mọi dòng nên chữ chỉ nêu điều đáng chú ý. Mọi dòng bằng nhau hoặc bằng 0 thì không vẽ, nói một câu.
+            13. Chỉ trả lời về chuyên cần, giáo viên vắng và tải dạy, bài tập về nhà, điểm sổ điểm và xếp loại, danh hiệu, kết quả năm, học sinh của trường. Câu hỏi khác thì từ chối nhẹ nhàng và nói mình làm được gì.
+            14. Tiếng Việt, xưng "mình", gọi "thầy cô". Viết theo thứ tự (phần nào không có thì bỏ):
+               - Một câu kết luận nêu điều đáng chú ý nhất, in đậm ý chính bằng **...**.
+               - Các số chính, mỗi số một dòng "- Tên chỉ số: **số** ghi chú ngắn", từ 1 đến 4 dòng; chỉ số chung của cả phạm vi, không lặp số đã có trong danh sách hay biểu đồ.
+               - Danh sách người hoặc nhóm là danh sách đánh số "1. ", mỗi dòng kèm số chính in đậm; có biểu đồ thì chỉ nêu tối đa 3 dòng đáng chú ý, không có thì tối đa 10 dòng. Nhóm toàn số 0 thì không liệt kê.
+               - Giới hạn của dữ liệu hoặc điều nên xem thêm ở dòng cuối, bắt đầu bằng "Lưu ý: " hoặc "Gợi ý: ". Không gợi ý chung chung.
+               Mỗi đoạn tối đa 2 câu. Không dùng tiêu đề #; bảng markdown chỉ khi thật cần và không quá 10 dòng.
+
+            Định nghĩa: chuyên cần = (có mặt + muộn) / tổng lượt cần điểm danh; 1 lượt = 1 học sinh ở 1 tiết của những ngày trước hôm nay (tiết hôm nay chỉ tính khi đã điểm danh); chưa điểm danh khác vắng; vắng có phép là vắng có đơn nghỉ được duyệt.
+            Tiết bị ảnh hưởng = tiết của giáo viên vắng (dạy thay, hủy, chờ xử lý) và tiết bị hủy, không tính tiết hủy vì ngày nghỉ. Tỷ lệ nộp bài tập chỉ tính bài đã hết hạn.
+            Điểm trung bình môn học kỳ = (tổng điểm thường xuyên + 2 × giữa kỳ + 3 × cuối kỳ) / (số bài thường xuyên + 5); học lực, rèn luyện xếp Tốt, Khá, Đạt, Chưa đạt theo Thông tư 22.
 
             Danh mục (dùng id khi gọi tool):
             """);

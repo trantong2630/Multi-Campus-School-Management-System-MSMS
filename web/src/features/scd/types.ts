@@ -180,7 +180,7 @@ export interface ViewSession extends Omit<MySession, 'status'> {
   status: MySession['status'];
 }
 
-// ---- SCD-04: Phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành) ----
+// ---- SCD-04: Tải giảng dạy, phụ trách chuyên môn của từng giáo viên (tính từ thời khóa biểu đã phát hành) ----
 export interface ResponsibilityItem {
   subjectId: number;
   subjectAbbr: string;
@@ -264,50 +264,50 @@ export interface AdjustResult {
   notifiedCount: number;
 }
 
-// ---- SCD-03: Giáo viên vắng (BR-16) ----
+// ---- SCD-03: Đơn nghỉ của giáo viên (BR-16) ----
+/** Một đơn nghỉ: giáo viên gửi, Hiệu trưởng duyệt, tổ trưởng xếp người dạy thay cho từng tiết của đơn đã duyệt. */
 export interface Absence {
   absenceId: number;
   teacherId: number;
   teacherName: string;
   teacherAbbr: string | null;
+  departmentName: string | null;
   fromDate: string;
   toDate: string;
-  /** Rỗng nghĩa là vắng cả ngày. */
+  /** Rỗng nghĩa là nghỉ cả ngày. */
   slotIds: number[];
+  /** "Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"… (cùng cách ghi với đơn xin nghỉ của học sinh). */
+  scopeLabel: string;
   reason: string | null;
-  declaredByName: string | null;
   createdAt: string;
+  /** Requested: chờ Hiệu trưởng duyệt; Approved; Rejected (kèm rejectReason); Withdrawn: giáo viên đã rút. */
+  status: 'Requested' | 'Approved' | 'Rejected' | 'Withdrawn';
+  decidedByName: string | null;
+  decidedAt: string | null;
+  rejectReason: string | null;
+  /** Tiết Chờ xử lý chưa kết thúc, tiết đã xử lý và tiết Chờ xử lý đã kết thúc mà không ai xử lý (bỏ lỡ). */
   pendingCount: number;
   handledCount: number;
-  /** Chỉ xóa được khi chưa có tiết nào của khai báo bị xử lý. */
-  canDelete: boolean;
-  /** Tiết Chờ xử lý đã kết thúc mà không ai xử lý. */
   missedCount: number;
-  /** Mọi tiết đã kết thúc: chỉ để tra cứu. */
+  /** Các ngày nghỉ đã qua: chỉ để tra cứu. */
   isPast: boolean;
-  /** Tiết còn chờ ở mọi phân hiệu của khai báo, và số tiết tổ trưởng đã quyết định (đề xuất dạy thay hoặc hủy). */
-  awaitingCount: number;
-  decidedCount: number;
-  /** Chỉ hiệu phó, khi tổ trưởng đã gửi khai báo và có tiết có đề xuất ở phân hiệu của mình. */
-  canApprove: boolean;
-  /** Draft: tổ trưởng đang quyết định; Returned: hiệu phó trả về kèm returnReason; Submitted: đã gửi, chờ hiệu phó duyệt. */
-  status: 'Draft' | 'Returned' | 'Submitted';
-  submittedAt: string | null;
-  returnReason: string | null;
-  /** Số tiết tổ trưởng quyết định được (môn thuộc tổ); decidedCount là số tiết trong đó đã có đề xuất. */
-  decidableCount: number;
-  /** Tổ trưởng: gửi duyệt được khi đã quyết định hết các tiết của tổ và chưa gửi. */
-  canSubmit: boolean;
-  /** Hiệu phó: trả lại được khi khai báo đã gửi và còn tiết chờ ở phân hiệu mình. */
-  canReturn: boolean;
+  /** Hiệu trưởng duyệt hoặc từ chối được; giáo viên rút được. */
+  canDecide: boolean;
+  canWithdraw: boolean;
 }
 
-export interface DeclareAbsenceBody {
-  teacherId: number;
+export interface SubmitLeaveBody {
   fromDate: string;
   toDate: string;
   slotIds?: number[];
-  reason?: string;
+  reason: string;
+}
+
+export interface AbsenceState {
+  absenceId: number;
+  status: Absence['status'];
+  /** Số tiết chuyển sang Chờ xử lý khi duyệt. */
+  pendingCount: number;
 }
 
 export interface PendingSession {
@@ -327,17 +327,15 @@ export interface PendingSession {
   absentTeacherName: string | null;
   note: string | null;
   campusName: string;
-  /** Quyết định của tổ trưởng cho tiết: dạy thay hoặc hủy; trống là chưa quyết định. Hiệu phó duyệt (BR-16). */
-  proposedAction: 'Substitute' | 'Cancel' | null;
-  proposedTeacherId: number | null;
-  proposedTeacherName: string | null;
-  /** Khai báo vắng chứa tiết: lý do và khoảng ngày, để tổ trưởng biết bối cảnh khi quyết định. */
+  /** Đơn nghỉ chứa tiết: lý do và khoảng ngày, để người xử lý biết bối cảnh. */
   absenceReason: string | null;
   absenceFrom: string | null;
   absenceTo: string | null;
+  /** Tiết của đơn nghỉ mà tổ có tổ trưởng: tổ trưởng xử lý, hiệu phó chỉ xem. */
+  awaitingHead: boolean;
 }
 
-/** Một tiết của khai báo vắng theo tình trạng hiện tại, kể cả khi đã xử lý hay đã qua. */
+/** Một tiết của đơn nghỉ theo tình trạng hiện tại, kể cả khi đã xử lý hay đã qua. */
 export interface AbsenceSession {
   sessionId: number;
   date: string;
@@ -348,30 +346,12 @@ export interface AbsenceSession {
   className: string;
   subjectName: string;
   campusName: string;
-  /** Pending: còn chờ (kèm đề xuất nếu có); Scheduled: có người dạy; Cancelled: đã hủy. */
+  /** Pending: còn chờ; Scheduled: có người dạy; Cancelled: đã hủy. */
   status: 'Pending' | 'Scheduled' | 'Cancelled';
   /** Người đang dạy tiết, chỉ có khi Scheduled. */
   teacherName: string | null;
-  proposedAction: 'Substitute' | 'Cancel' | null;
-  proposedTeacherName: string | null;
   /** Tiết đã kết thúc; Pending mà đã kết thúc là tiết bỏ lỡ. */
   ended: boolean;
-}
-
-export interface ProposeBody {
-  /** Clear là bỏ đề xuất. */
-  action: 'Substitute' | 'Cancel' | 'Clear';
-  teacherId?: number | null;
-}
-
-export interface ApproveResult {
-  absenceId: number;
-  substitutedCount: number;
-  cancelledCount: number;
-  /** Tiết còn chờ hiệu phó phân hiệu khác duyệt. */
-  otherCampusPendingCount: number;
-  /** Tiết ở phân hiệu mình chưa có đề xuất (môn của tổ khác): hiệu phó xử lý riêng trên lưới Điều chỉnh. */
-  leftPendingCount: number;
 }
 
 export type ResolveAction = 'Substitute' | 'Cancel';

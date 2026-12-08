@@ -159,7 +159,7 @@ public sealed class WeeklyReportService(MsmsDbContext db, IClock clock, CurrentU
         var leaves = await db.LeaveRequest
             .AsNoTracking()
             .Where(l => l.Status == AttendanceRules.LeaveApproved && l.StudentId == studentId && l.FromDate <= weekEnd && l.ToDate >= weekStart)
-            .Select(l => new ApprovedLeave(l.StudentId, l.FromDate, l.ToDate, l.SessionOfDay, l.SlotIds))
+            .Select(l => new ApprovedLeave(l.StudentId, l.FromDate, l.ToDate, l.SlotIds))
             .ToListAsync();
 
         var sessions = await db.TeachingSession
@@ -171,8 +171,7 @@ public sealed class WeeklyReportService(MsmsDbContext db, IClock clock, CurrentU
                 ts.SessionId,
                 ts.ClassId,
                 ts.SessionDate,
-                SessionOfDay = ts.PeriodSlot.SessionOfDay,
-                PeriodNo = ts.PeriodSlot.PeriodNo,
+                ts.PeriodSlotId,
                 EndTime = ts.PeriodSlot.EndTime,
                 AttendanceStatus = ts.AttendanceRecord
                     .Where(ar => ar.StudentId == studentId)
@@ -192,7 +191,7 @@ public sealed class WeeklyReportService(MsmsDbContext db, IClock clock, CurrentU
         int present = 0, late = 0, excused = 0, unexcused = 0, unmarked = 0;
         foreach (var s in occurred)
         {
-            var isExcused = AttendanceRules.IsExcused(studentId, s.SessionDate, s.SessionOfDay, s.PeriodNo, leaves);
+            var isExcused = AttendanceRules.IsExcused(studentId, s.SessionDate, s.PeriodSlotId, leaves);
             var label = AttendanceRules.Label(s.AttendanceStatus, isExcused);
             switch (label)
             {
