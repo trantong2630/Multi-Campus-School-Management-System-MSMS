@@ -42,9 +42,14 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
   final Map<int, String?> _notes = {};
   bool _saving = false;
 
+  /// Màn đang sửa được: chỉ khi đó em có đơn nghỉ đã duyệt mà chưa điểm danh mới được chọn sẵn Vắng.
+  bool _editable = false;
+
   bool get _dirty => _marks.isNotEmpty || _notes.isNotEmpty;
 
-  Mark? _markOf(SheetRow r) => _marks[r.studentId] ?? Mark.parse(r.status);
+  // Em chưa điểm danh mà có đơn nghỉ Đã duyệt: chọn sẵn Vắng (lưu thành Vắng có phép); giáo viên vẫn đổi được nếu em đi học.
+  Mark? _markOf(SheetRow r) =>
+      _marks[r.studentId] ?? Mark.parse(r.status) ?? (_editable && r.hasApprovedLeave ? Mark.absent : null);
   String? _noteOf(SheetRow r) => _notes.containsKey(r.studentId) ? _notes[r.studentId] : r.note;
 
   void _set(SheetRow r, Mark m) {
@@ -160,6 +165,7 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
   Widget _body(AttendanceSheet sheet) {
     final s = sheet.session;
     final readOnly = sheet.readOnlyReason != null || !s.canWrite;
+    _editable = !readOnly;
     var present = 0, late = 0, absent = 0, none = 0;
     for (final r in sheet.rows) {
       switch (_markOf(r)) {
@@ -338,7 +344,7 @@ class _StudentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final excused = row.label == 'ExcusedAbsent';
+    final excused = mark == Mark.absent && (row.hasApprovedLeave || row.label == 'ExcusedAbsent');
     // Màn hẹp (360dp) bỏ avatar để tên dài còn chỗ hiển thị.
     final narrow = MediaQuery.sizeOf(context).width < 380;
     return Container(
@@ -352,17 +358,24 @@ class _StudentRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  row.fullName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        row.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    if (excused) ...[const SizedBox(width: 6), const Pill('Có phép', group: BadgeGroup.info, dense: true)],
+                  ],
                 ),
                 Text(
-                  [row.studentCode, if (excused) 'Có đơn nghỉ đã duyệt', if (note != null && note!.isNotEmpty) note!].join(' · '),
+                  [row.studentCode, if (note != null && note!.isNotEmpty) note!].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: excused ? AppColor.skyFg : AppColor.text3),
+                  style: const TextStyle(fontSize: 12, color: AppColor.text3),
                 ),
               ],
             ),

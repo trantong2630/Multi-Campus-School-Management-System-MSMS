@@ -13,8 +13,8 @@ class LeaveItem {
       parentName = j.strOrNull('parentName'),
       fromDate = DateTime.parse(j.str('fromDate')),
       toDate = DateTime.parse(j.str('toDate')),
-      sessionOfDay = j.str('sessionOfDay'),
-      slotIds = j.strOrNull('slotIds'),
+      slotIds = j.ints('slotIds'),
+      scopeLabel = j.str('scopeLabel'),
       reason = j.strOrNull('reason'),
       status = j.str('status'),
       createdAt = j.date('createdAt'),
@@ -30,8 +30,11 @@ class LeaveItem {
   final String? parentName;
   final DateTime fromDate;
   final DateTime toDate;
-  final String sessionOfDay;
-  final String? slotIds;
+  /// Mã khung giờ; rỗng là nghỉ cả ngày.
+  final List<int> slotIds;
+
+  /// "Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"… (máy chủ ghi, cùng cách với web).
+  final String scopeLabel;
   final String? reason;
   final String status;
   final DateTime createdAt;
@@ -133,25 +136,37 @@ class ParApi {
     return LeavePage(j.list('items', LeaveItem.fromJson), j.integer('total'));
   }
 
+  /// Gửi đơn xin nghỉ, cùng phạm vi với web và đơn nghỉ của giáo viên: [session] null là nghỉ cả ngày từ [from] đến [to]; 'Morning' /
+  /// 'Afternoon' là nghỉ một buổi của ngày [from] (gửi mọi tiết đang dùng của buổi đó).
   Future<void> submitLeave({
     required int studentId,
     required DateTime from,
     required DateTime to,
-    required String sessionOfDay,
+    String? session,
     String? reason,
-  }) => ref
-      .read(apiProvider)
-      .post<dynamic>(
-        '/api/par/leave-requests',
-        data: {
-          'studentId': studentId,
-          'fromDate': isoDate(from),
-          'toDate': isoDate(to),
-          'sessionOfDay': sessionOfDay,
-          'slotIds': null,
-          'reason': (reason ?? '').trim().isEmpty ? null : reason!.trim(),
-        },
-      );
+  }) async {
+    List<int>? slotIds;
+    if (session != null) {
+      final slots = await ref.read(apiProvider).get<List<dynamic>>('/api/sch/period-slots');
+      slotIds = slots
+          .map((e) => e as Json)
+          .where((s) => s.str('sessionOfDay') == session && s.flag('isActive'))
+          .map((s) => s.integer('periodSlotId'))
+          .toList();
+    }
+    await ref
+        .read(apiProvider)
+        .post<dynamic>(
+          '/api/par/leave-requests',
+          data: {
+            'studentId': studentId,
+            'fromDate': isoDate(from),
+            'toDate': isoDate(session == null ? to : from),
+            'slotIds': slotIds,
+            'reason': (reason ?? '').trim().isEmpty ? null : reason!.trim(),
+          },
+        );
+  }
 
   Future<void> withdraw(int id) => ref.read(apiProvider).put<dynamic>('/api/par/leave-requests/$id/withdraw');
   Future<void> approve(int id) => ref.read(apiProvider).put<dynamic>('/api/par/leave-requests/$id/approve');

@@ -37,6 +37,11 @@ const _typeIcon = {
   'ScheduleChanged': (LucideIcons.calendarSync, Accent.sky),
   'AssignmentAssigned': (LucideIcons.bookOpen, Accent.violet),
   'MessageReceived': (LucideIcons.messageCircle, Accent.teal),
+  'GradeDeadlineSoon': (LucideIcons.penLine, Accent.amber),
+  'TermResultsReady': (LucideIcons.clipboardList, Accent.green),
+  'YearResultsReady': (LucideIcons.graduationCap, Accent.green),
+  'RetestEntryNeeded': (LucideIcons.award, Accent.coral),
+  'SummerResultsReady': (LucideIcons.sun, Accent.sky),
 };
 
 /// Trung tâm thông báo (COM-01): bấm để mở, Backend kiểm lại quyền tại lúc mở (BR-26).
