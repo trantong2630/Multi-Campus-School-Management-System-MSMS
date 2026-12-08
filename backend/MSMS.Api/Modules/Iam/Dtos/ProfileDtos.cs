@@ -25,7 +25,12 @@ public record OwnProfileDto(
     // Trách nhiệm đang hiệu lực tại ngày hiện tại (4.1.27, BR-09)
     IReadOnlyList<ResponsibilityDto> ActiveResponsibilities,
     // Phụ huynh không tự sửa số điện thoại vì đó là khóa nhận diện (BR-10)
-    bool CanEditPhone
+    bool CanEditPhone,
+    // Bằng cấp cao nhất và chuyên môn của cán bộ, chỉ xem (School Admin quản lý ở PPL); học sinh, phụ huynh để trống
+    string? Qualification = null,
+    string? Specialization = null,
+    string? GraduatedFrom = null,
+    short? GraduationYear = null
 );
 
 /// <summary>Một trách nhiệm đang hiệu lực: loại (VD: Chủ nhiệm), đối tượng (VD: 8A1) và ngày bắt đầu.</summary>
