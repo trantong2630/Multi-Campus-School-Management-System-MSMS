@@ -144,13 +144,45 @@ export interface StudentCandidate {
 }
 
 /** Một lớp trong đề xuất chia tự động: sĩ số hiện có, số nam, nữ sau khi chia và các em được thêm vào. */
+export interface PlacementPupil {
+  studentId: number;
+  personCode: string;
+  fullName: string;
+  gender: string | null;
+  entranceScore: number | null;
+  retained: boolean;
+}
+
 export interface PlacementClass {
   classId: number;
   className: string;
   existing: number;
   male: number;
   female: number;
-  added: { studentId: number; personCode: string; fullName: string; gender: string | null; entranceScore: number | null }[];
+  added: PlacementPupil[];
+}
+
+/** Một lớp trên bảng chia lớp: số liệu của học sinh đang học trong lớp (chưa tính em sắp xếp vào). */
+export interface PlacementBoardClass {
+  classId: number;
+  className: string;
+  existing: number;
+  male: number;
+  female: number;
+  /** Tổng điểm khảo sát và số em có điểm, để tính điểm trung bình của lớp. */
+  scoreSum: number;
+  scored: number;
+}
+
+export interface WaitingCount {
+  campusId: number;
+  gradeLevel: number;
+  count: number;
+}
+
+export interface PlacementBoard {
+  classes: PlacementBoardClass[];
+  waiting: PlacementPupil[];
 }
 
 export interface RolloverTarget {

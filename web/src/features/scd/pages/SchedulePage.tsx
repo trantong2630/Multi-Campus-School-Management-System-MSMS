@@ -35,6 +35,13 @@ function CampusSchedule() {
   const [mode, setMode] = useState<ViewMode>('day');
   // Điều chỉnh (SCD-02) là chế độ sửa của lưới tuần theo lớp, chỉ Hiệu phó có: bật bằng nút ở cuối hàng, chọn lại tab xem thì thoát.
   const [adjusting, setAdjusting] = useState(false);
+  // Tiết chờ hiệu phó xếp giáo viên (tổ chưa có tổ trưởng, tiết trống do khóa tài khoản): nhắc ngay khi mở màn, kể cả khi đến từ thông báo.
+  const vicePending = useQuery({
+    queryKey: ['scd', 'pending', effectiveCampus, 'vice'],
+    queryFn: () => scdApi.pending(effectiveCampus!, {}),
+    enabled: isVice && effectiveCampus !== undefined,
+  });
+  const viceWaiting = (vicePending.data ?? []).filter((s) => !s.awaitingHead).length;
 
   const modeSwitch = (
     <Segmented
@@ -61,6 +68,12 @@ function CampusSchedule() {
       {campusHead}
       {campuses.isSuccess && campuses.data.length === 0 && (
         <InlineAlert type="warning" title="Chưa có phân hiệu nào để xem" description="Hiệu phó cần được gán phụ trách phân hiệu ở Hồ sơ → Trách nhiệm." />
+      )}
+      {!adjusting && viceWaiting > 0 && (
+        <InlineAlert
+          type="warning" title={`Còn ${viceWaiting} tiết chờ bạn xếp giáo viên`}
+          action={<Button size="small" onClick={() => { setAdjusting(true); setMode('class'); }}>Điều chỉnh</Button>}
+        />
       )}
       {effectiveCampus !== undefined && (adjusting
         ? <AdjustView key={effectiveCampus} campusId={effectiveCampus} lead={lead} tail={tail} />

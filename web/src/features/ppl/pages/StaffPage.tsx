@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, DatePicker, Form, Input, Modal, Segmented, Select } from 'antd';
+import { Button, Card, DatePicker, Form, Input, InputNumber, Modal, Segmented, Select } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -25,6 +25,7 @@ import { accountTypeLabel } from '@/shared/lib/labels';
 import type { AccountType } from '@/shared/lib/labels';
 import { pplApi } from '../api';
 import { StaffImportModal } from '../components/StaffImportModal';
+import { QUALIFICATIONS } from '../types';
 import type { Staff } from '../types';
 
 interface FormValues {
@@ -39,13 +40,12 @@ interface FormValues {
   teacherAbbr?: string;
   qualification?: string;
   specialization?: string;
+  graduatedFrom?: string;
+  graduationYear?: number;
+  hireDate?: Dayjs;
 }
 
 const PAGE_SIZE = 20;
-const QUALIFICATIONS = [
-  { value: 'College', label: 'Cao đẳng' }, { value: 'Bachelor', label: 'Đại học' },
-  { value: 'Master', label: 'Thạc sĩ' }, { value: 'Doctor', label: 'Tiến sĩ' },
-];
 const GENDERS = [{ value: 'Male', label: 'Nam' }, { value: 'Female', label: 'Nữ' }, { value: 'Other', label: 'Khác' }];
 
 export function StaffPage() {
@@ -87,7 +87,7 @@ export function StaffPage() {
   });
 
   const save = async (v: FormValues) => {
-    const body = { ...v, dateOfBirth: toDateString(v.dateOfBirth) };
+    const body = { ...v, dateOfBirth: toDateString(v.dateOfBirth), hireDate: v.hireDate ? toDateString(v.hireDate) : undefined };
     if (editing === 'new') await pplApi.staff.create(body);
     else if (editing) await pplApi.staff.update(editing.staffId, body);
     await refresh();
@@ -169,8 +169,10 @@ export function StaffPage() {
             { title: 'Phân hiệu chính', dataIndex: 'primaryCampusName', width: 120, render: (v: string | null) => v ?? <span className="muted">—</span> },
             { title: 'Tổ chuyên môn', dataIndex: 'departmentName', width: 130, render: (v: string | null) => v ?? <span className="muted">—</span> },
             {
-              title: 'Trình độ', key: 'qualification', width: 150,
-              render: (_: unknown, s: Staff) => s.qualification ? <>{QUALIFICATIONS.find((q) => q.value === s.qualification)?.label}{s.specialization && <span className="cell-sub">{s.specialization}</span>}</> : <span className="muted">—</span>,
+              title: 'Bằng cấp', key: 'qualification', width: 150,
+              render: (_: unknown, s: Staff) => s.qualification || s.specialization
+                ? <>{QUALIFICATIONS.find((q) => q.value === s.qualification)?.label ?? <span className="muted">—</span>}{s.specialization && <span className="cell-sub">{s.specialization}</span>}</>
+                : <span className="muted">—</span>,
             },
             { title: 'Viết tắt GV', dataIndex: 'teacherAbbr', width: 96, render: (v: string | null) => v ? <code className="mono">{v}</code> : <span className="muted">Chưa có</span> },
             {
@@ -220,7 +222,8 @@ export function StaffPage() {
           ? { ...editing, nationalId: editing.nationalId ?? undefined, dateOfBirth: editing.dateOfBirth ? dayjs(editing.dateOfBirth) : undefined, gender: editing.gender ?? undefined,
             phoneNumber: editing.phoneNumber ?? undefined, email: editing.email ?? undefined, departmentId: editing.departmentId ?? undefined,
             teacherAbbr: editing.teacherAbbr ?? undefined, qualification: editing.qualification ?? undefined,
-            specialization: editing.specialization ?? undefined } as Partial<FormValues>
+            specialization: editing.specialization ?? undefined, graduatedFrom: editing.graduatedFrom ?? undefined,
+            graduationYear: editing.graduationYear ?? undefined, hireDate: editing.hireDate ? dayjs(editing.hireDate) : undefined } as Partial<FormValues>
           : undefined}
       >
         <div className="form-grid">
@@ -242,7 +245,7 @@ export function StaffPage() {
             <Select options={campuses.data?.filter((c) => c.isActive).map((c) => ({ value: c.campusId, label: c.name }))} />
           </Form.Item>
           <Form.Item label="Tổ chuyên môn" name="departmentId">
-            <Select allowClear options={departments.data?.filter((d) => d.isActive || (editing !== 'new' && editing?.departmentId === d.departmentId)).map((d) => ({ value: d.departmentId, label: d.isActive ? d.name : ` (đã ngừng)` }))} />
+            <Select allowClear options={departments.data?.filter((d) => d.isActive || (editing !== 'new' && editing?.departmentId === d.departmentId)).map((d) => ({ value: d.departmentId, label: d.isActive ? d.name : `${d.name} (đã ngừng)` }))} />
           </Form.Item>
           <Form.Item label="Giới tính" name="gender"><Select allowClear options={GENDERS} /></Form.Item>
           <Form.Item label="Số điện thoại" name="phoneNumber" rules={[{ pattern: /^0[35789]\d{8}$/, message: 'Số điện thoại di động phải gồm đúng 10 chữ số, đầu số 03, 05, 07, 08 hoặc 09.' }]}><Input maxLength={10} inputMode="tel" /></Form.Item>
@@ -255,8 +258,16 @@ export function StaffPage() {
           >
             <Input maxLength={10} />
           </Form.Item>
-          <Form.Item label="Trình độ đào tạo" name="qualification"><Select allowClear options={QUALIFICATIONS} /></Form.Item>
-          <Form.Item label="Chuyên ngành" name="specialization" extra="Ví dụ: Sư phạm Toán."><Input maxLength={150} /></Form.Item>
+          <Form.Item label="Ngày vào làm" name="hireDate">
+            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
+          </Form.Item>
+          <Form.Item label="Bằng cấp" name="qualification"><Select allowClear options={QUALIFICATIONS} /></Form.Item>
+          <Form.Item label="Chuyên môn giảng dạy" name="specialization" extra="Nhiều môn ngăn bằng dấu phẩy, ví dụ: Toán, Tin học."><Input maxLength={150} /></Form.Item>
+          <Form.Item label="Nơi đào tạo" name="graduatedFrom" extra="Ví dụ: ĐH Sư phạm Hà Nội."><Input maxLength={150} /></Form.Item>
+          <Form.Item label="Năm tốt nghiệp" name="graduationYear"
+            rules={[{ type: 'number', min: 1950, max: dayjs().year(), message: `Năm tốt nghiệp từ 1950 tới ${dayjs().year()}.` }]}>
+            <InputNumber controls={false} precision={0} style={{ width: '100%' }} placeholder="Ví dụ: 2012" />
+          </Form.Item>
         </div>
       </FormModal>
 

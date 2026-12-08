@@ -269,7 +269,7 @@ export function StudentsPage() {
           <Form.Item label="Địa chỉ" name="address"><Input maxLength={255} /></Form.Item>
           <Form.Item label="Ghi chú" name="note"><Input.TextArea rows={3} maxLength={500} /></Form.Item>
           <Form.Item label="Điểm khảo sát đầu vào" name="entranceScore" extra="Không bắt buộc; Hiệu phó tham khảo khi chia lớp.">
-            <InputNumber min={0} max={100} step={0.5} style={{ width: '100%' }} />
+            <InputNumber min={0} max={30} step={0.25} style={{ width: '100%' }} />
           </Form.Item>
           {(editing === 'new' || isWaiting) && (
             <Form.Item

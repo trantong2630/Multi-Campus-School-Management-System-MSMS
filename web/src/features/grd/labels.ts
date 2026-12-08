@@ -9,6 +9,9 @@ export const titleLabel = { Outstanding: 'Học sinh Xuất sắc', Excellent: '
 export const outcomeLabel = { Promoted: 'Lên lớp', Retained: 'Ở lại lớp', Graduated: 'Hoàn thành chương trình' } as const;
 export const outcomeColor = { Promoted: 'green', Retained: 'red', Graduated: 'blue' } as const;
 
+/** Số ngày nghỉ, nửa ngày ghi 0,5. */
+export const daysLabel = (days: number) => days.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+
 export const termLabel = (term: number) => (term === 3 ? 'Cả năm' : `Học kỳ ${term === 1 ? 'I' : 'II'}`);
 
 export const lockLabel = {
@@ -16,6 +19,7 @@ export const lockLabel = {
   Unlocked: 'Hiệu trưởng đã mở lại',
   NotYet: 'Chưa tới hạn nhập',
   Expired: 'Đã hết hạn nhập',
-  Closed: 'Lớp đã chốt tổng kết',
   YearApproved: 'Năm học đã duyệt',
 } as const;
+
+export const levelColor: Record<LevelCode, string> = { Good: 'green', Fair: 'blue', Pass: 'default', Fail: 'red' };

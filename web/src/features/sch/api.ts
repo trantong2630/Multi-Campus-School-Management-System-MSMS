@@ -1,5 +1,5 @@
 import { apiClient } from '@/app/apiClient';
-import type { AcademicYear, Campus, CampusStat, CatalogStats, ClassStats, Department, Holiday, HolidayImpact, HolidayRangeResult, PeriodSlot, Roster, RolloverCreateResult, RolloverMoveResult, RolloverRow, PlacementClass, RolloverStudent, SchoolClass, SchoolProfile, StudentCandidate, Subject } from './types';
+import type { AcademicYear, Campus, CampusStat, CatalogStats, ClassStats, Department, Holiday, HolidayImpact, HolidayRangeResult, PeriodSlot, Roster, RolloverCreateResult, RolloverMoveResult, RolloverRow, PlacementBoard, PlacementClass, WaitingCount, RolloverStudent, SchoolClass, SchoolProfile, StudentCandidate, Subject } from './types';
 
 /** Đường dẫn ảnh logo; tham số v đổi theo lần cập nhật để trình duyệt không giữ logo cũ. */
 export const schoolLogoUrl = (version: number | null) => `/api/school/logo?v=${version ?? 0}`;
@@ -86,8 +86,14 @@ export const schApi = {
     roster: (classId: number, date: string) => get<Roster>(`/sch/classes/${classId}/roster`, { date }),
     candidates: (yearId: number, search: string, limit?: number, gradeLevel?: number, campusId?: number) =>
       get<StudentCandidate[]>('/sch/enrollments/candidates', { yearId, search, limit, gradeLevel, campusId }),
+    /** Số học sinh chờ xếp lớp theo phân hiệu và khối trong phạm vi hiệu phó. */
+    waitingCounts: (yearId: number) => get<WaitingCount[]>('/sch/enrollments/waiting-counts', { yearId }),
+    /** Bảng chia lớp đầu năm của một khối tại một phân hiệu: các lớp (sĩ số, nam nữ, điểm) và học sinh chờ xếp lớp. */
+    placementBoard: (yearId: number, campusId: number, gradeLevel: number) =>
+      get<PlacementBoard>('/sch/enrollments/placement-board', { yearId, campusId, gradeLevel }),
     /** Đề xuất chia tự động học sinh chờ xếp lớp vào các lớp chọn (chưa lưu). */
-    autoPlan: (b: { yearId: number; campusId: number; gradeLevel: number; classIds: number[] }) => post<PlacementClass[]>('/sch/enrollments/auto-plan', b),
+    autoPlan: (b: { yearId: number; campusId: number; gradeLevel: number; classIds: number[]; balanceScore: boolean; balanceGender: boolean }) =>
+      post<PlacementClass[]>('/sch/enrollments/auto-plan', b),
     applyPlan: (b: { items: { studentId: number; classId: number }[]; startDate: string }) => post<number>('/sch/enrollments/apply-plan', b),
     enrollMany: (classId: number, b: object) => post(`/sch/classes/${classId}/enrollments/bulk`, b),
     transferMany: (b: object) => post('/sch/enrollments/transfer-bulk', b),

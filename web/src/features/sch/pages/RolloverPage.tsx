@@ -4,7 +4,6 @@ import dayjs from 'dayjs';
 import { ArrowRightLeft, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Key } from 'react';
-import { grdApi } from '@/features/grd/api';
 import { outcomeColor, outcomeLabel } from '@/features/grd/labels';
 import { FilterBar } from '@/shared/components/FilterBar';
 import { InlineAlert } from '@/shared/components/InlineAlert';
@@ -38,7 +37,8 @@ export function RolloverPage() {
   const to = from ? sorted.find((y) => y.startDate > from.startDate) : undefined;   // năm học liền sau
   const started = !!to && !dayjs(to.startDate).isAfter(dayjs(), 'day');
 
-  const status = useQuery({ queryKey: ['grd', 'yearStatus', from?.academicYearId], queryFn: () => grdApi.yearStatus(from!.academicYearId), enabled: !!from });
+  // Kết chuyển chỉ cần biết năm cũ đã duyệt chưa và còn em chờ xét hè không; nhân viên hành chính không đọc điểm.
+  const approved = !!from?.resultsApprovedAt;
   const overview = useQuery({
     queryKey: ['sch', 'rollover', from?.academicYearId, to?.academicYearId, campusId],
     queryFn: () => schApi.rollover.overview({ fromYearId: from!.academicYearId, toYearId: to!.academicYearId, campusId }),
@@ -90,11 +90,11 @@ export function RolloverPage() {
   };
 
   const banner = () => {
-    if (!from || !status.data) return null;
-    const s = status.data;
+    if (!from) return null;
+    const undecided = rows.reduce((n, r) => n + r.undecided, 0);
     if (!to) return <InlineAlert type="warning" title={`Chưa có năm học sau năm ${from.name}. Tạo năm học mới ở màn Năm học & Học kỳ trước.`} />;
-    if (!s.resultsApprovedAt) return <InlineAlert type="warning" title={`Hiệu trưởng chưa duyệt kết quả năm học ${from.name} nên chưa kết chuyển được.`} />;
-    if (s.undecided > 0) return <InlineAlert type="warning" title={`Còn ${s.undecided} học sinh chờ kiểm tra lại hoặc rèn luyện hè. Kết chuyển được sau khi Hiệu trưởng duyệt kết quả xét hè.`} />;
+    if (!approved) return <InlineAlert type="warning" title={`Hiệu trưởng chưa duyệt kết quả năm học ${from.name} nên chưa kết chuyển được.`} />;
+    if (undecided > 0) return <InlineAlert type="warning" title={`Còn ${undecided} học sinh chờ kiểm tra lại hoặc rèn luyện hè. Kết chuyển được sau khi Hiệu trưởng duyệt sau hè.`} />;
     if (missingClasses.length > 0) return <InlineAlert type="info" title={`Chưa có lớp năm ${to.name} cho ${missingClasses.length} lớp có học sinh lên lớp. Bấm Tạo lớp năm mới.`} />;
     return null;
   };
@@ -126,7 +126,7 @@ export function RolloverPage() {
       </FilterBar>
       {banner()}
 
-      {!to || !status.data?.resultsApprovedAt ? (
+      {!to || !approved ? (
         <Card><Empty description="Danh sách lớp hiện sau khi Hiệu trưởng duyệt kết quả năm học." /></Card>
       ) : (
         <Card className="table-card">

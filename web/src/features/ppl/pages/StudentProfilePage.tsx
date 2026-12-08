@@ -5,8 +5,9 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getErrorMessage } from '@/app/apiClient';
+import { useAuth } from '@/app/AuthProvider';
 import { grdApi } from '@/features/grd/api';
-import { levelLabel, outcomeLabel, titleLabel } from '@/features/grd/labels';
+import { daysLabel, levelLabel, outcomeLabel, titleLabel } from '@/features/grd/labels';
 import { genderText } from '@/features/sch/components/rosterColumns';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -119,9 +120,14 @@ function HistoryCard({ rows }: { rows: StudentEnrollment[] }) {
   );
 }
 
+/** Vai trò có quyền điểm: School Admin và nhân viên hành chính không thấy thẻ Kết quả học tập. */
+const GRADE_ROLES = ['Principal', 'VicePrincipal', 'Teacher'];
+
 /** Kết quả học tập từng năm học đã duyệt (TT22): học lực, hạnh kiểm, danh hiệu, kết quả lên lớp. Không có quyền xem thì thẻ ẩn đi. */
 function ResultsCard({ studentId }: { studentId: number }) {
-  const results = useQuery({ queryKey: ['grd', 'studentResults', studentId], queryFn: () => grdApi.studentResults(studentId), retry: false });
+  const { user } = useAuth();
+  const allowed = GRADE_ROLES.includes(user?.accountType ?? '');
+  const results = useQuery({ queryKey: ['grd', 'studentResults', studentId], queryFn: () => grdApi.studentResults(studentId), retry: false, enabled: allowed });
   if (!results.data) return null;
   return (
     <section className="sp-card">
@@ -139,7 +145,7 @@ function ResultsCard({ studentId }: { studentId: number }) {
                   <span>Học lực {levelLabel[r.academicLevel]} · Hạnh kiểm {levelLabel[r.conduct]}</span>
                 </div>
                 <span className="sp-timeline__range tabular">
-                  {r.title ? `${titleLabel[r.title]} · ` : ''}{r.outcome ? outcomeLabel[r.outcome] : 'Chưa có kết quả'} · Nghỉ {r.absentSessions} buổi
+                  {r.title ? `${titleLabel[r.title]} · ` : ''}{r.outcome ? outcomeLabel[r.outcome] : 'Chưa có kết quả'} · Nghỉ {daysLabel(r.absentDays)} ngày
                 </span>
               </div>
             </li>

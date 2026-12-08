@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Badge, Button, Empty, Popover, Spin } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BookOpen, CalendarClock, CalendarDays, CheckCheck, Hourglass, MessageSquare } from 'lucide-react';
+import { Award, Bell, BookOpen, CalendarClock, CalendarDays, CheckCheck, ClipboardList, GraduationCap, Hourglass, MessageSquare, PenLine, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '@/shared/lib/format';
@@ -25,6 +25,11 @@ const typeIcon: Record<string, ReactNode> = {
   ScheduleChanged: <CalendarClock size={18} />,
   AssignmentAssigned: <BookOpen size={18} />,
   MessageReceived: <MessageSquare size={18} />,
+  GradeDeadlineSoon: <PenLine size={18} />,
+  TermResultsReady: <ClipboardList size={18} />,
+  YearResultsReady: <GraduationCap size={18} />,
+  RetestEntryNeeded: <Award size={18} />,
+  SummerResultsReady: <Sun size={18} />,
 };
 
 /** Chuông thông báo ở góc phải header (Conventions §4.7): số chưa đọc, danh sách, mở kiểm quyền lại (BR-26). */

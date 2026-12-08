@@ -84,7 +84,44 @@ export interface Dashboard {
   teachers: LeadershipTeacherRow[];
   gradeOptions: number[];
   gradeLevel: number | null;
+  /** Khu Học tập: tiến độ nhập điểm học kỳ, em cần chú ý, mức học tập và rèn luyện sau hạn nhập. */
+  study: GradeBoard | null;
+  /** Dải cuối năm của năm học vừa kết thúc mà chưa kết chuyển xong. */
+  stage: YearStage | null;
+  /** Chỉ có với hiệu phó. */
+  vice: ViceTasks | null;
 }
+
+export interface GradeBookRow { classId: number; className: string; subjectName: string; teachers: string | null; filled: number; required: number; rate: number }
+export interface LevelRow { gradeLevel: number; good: number; fair: number; pass: number; fail: number; pending: number }
+export interface GradeBoard {
+  semesterId: number;
+  semesterName: string;
+  entryUntil: string;
+  closed: boolean;
+  bookCount: number;
+  completeBooks: number;
+  filled: number;
+  required: number;
+  slowest: GradeBookRow[];
+  atRiskTotal: number;
+  atRisk: { gradeLevel: number; count: number }[];
+  academic: LevelRow[];
+  conduct: LevelRow[];
+}
+export interface YearStage {
+  yearId: number;
+  yearName: string;
+  approvedAt: string | null;
+  undecided: number;
+  summerMissing: number;
+  summerApprovedAt: string | null;
+  classCount: number;
+  rolledClasses: number;
+}
+export interface ViceTasks { waiting: number; retained: number; pendingSessions: number }
+/** Số em theo mức của một nhóm có tên (Học lực, Rèn luyện của lớp; mốc điểm trung bình của một môn). */
+export interface LevelGroup { name: string; good: number; fair: number; pass: number; fail: number; pending: number }
 
 // ---------- School Admin ----------
 
@@ -143,7 +180,26 @@ export interface HomeroomOverview {
   gradeWeeks: (number | null)[];
   assignments: AssignmentSummary;
   subjects: SubjectSubmissionRow[];
+  study: HomeroomStudy | null;
+  summer: SummerTasks | null;
 }
+
+/** Môn của em cần chú ý; average null là môn nhận xét có lần Chưa đạt. */
+export interface RiskMark { subjectName: string; average: number | null }
+export interface RiskPupilRow { studentId: number; name: string; marks: RiskMark[] }
+export interface HomeroomStudy {
+  semesterName: string;
+  entryUntil: string;
+  closed: boolean;
+  filled: number;
+  required: number;
+  subjectCount: number;
+  incomplete: GradeBookRow[];
+  atRisk: RiskPupilRow[];
+  conductMissing: number;
+  results: LevelGroup[];
+}
+export interface SummerTasks { yearName: string; retest: number; summer: number; summerMissing: number }
 
 // ---------- Tình hình tổ chuyên môn ----------
 
@@ -175,6 +231,23 @@ export interface DepartmentBoard {
   subjects: RateRow[];
   assignments: AssignmentSummary;
   members: DepartmentMemberRow[];
+  study: DepartmentStudy | null;
+}
+
+export interface TeacherBooksRow { staffId: number; name: string; books: number; incomplete: number; rate: number }
+export interface SubjectRiskRow { subjectId: number; subjectName: string; comment: boolean; classes: RateRow[] }
+export interface DepartmentStudy {
+  semesterName: string;
+  entryUntil: string;
+  closed: boolean;
+  bookCount: number;
+  completeBooks: number;
+  filled: number;
+  required: number;
+  teachers: TeacherBooksRow[];
+  subjects: SubjectRiskRow[];
+  /** Qua hạn nhập: phân bố điểm trung bình môn (good từ 8,0; fair từ 6,5; pass từ 5,0; fail dưới 5,0). */
+  bands: LevelGroup[];
 }
 
 // ---------- Nhật ký (ADM-02) ----------

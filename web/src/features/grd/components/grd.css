@@ -1,0 +1,333 @@
+/* Điểm & đánh giá: Sổ điểm, Rèn luyện, Kết quả học tập, Xét duyệt cuối năm. */
+
+/* Hàng trạng thái phía trên bảng: nhãn trạng thái dạng viên thuốc, khoảng ngày nhập, nút phụ. */
+.grd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.grd-meta__range {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-text1);
+  font-variant-numeric: tabular-nums;
+}
+
+.grd-state {
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--c-ink);
+  background: var(--c-neutralBg);
+}
+.grd-state--Open,
+.grd-state--Unlocked { color: var(--c-green800); background: var(--c-green100); }
+.grd-state--NotYet { color: var(--c-skyFg); background: var(--c-skyBg); }
+.grd-state--Expired { color: var(--c-amberInk); background: var(--c-amberSoft); }
+
+.grd-low { color: var(--c-danger); }
+
+/* Rèn luyện: bốn nút mức bấm một chạm thay cho ô chọn. */
+.grd-levels {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.grd-level {
+  min-width: 40px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text2);
+  background: var(--c-surface);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.grd-level:hover { border-color: var(--c-borderStrong); background: var(--c-hoverBg); }
+.grd-level:focus-visible { outline: 2px solid var(--c-green500); outline-offset: 1px; }
+.grd-level.is-on.grd-level--Good { color: #fff; border-color: var(--c-green600); background: var(--c-green600); }
+.grd-level.is-on.grd-level--Fair { color: #fff; border-color: var(--c-skyFg); background: var(--c-skyFg); }
+.grd-level.is-on.grd-level--Pass { color: #fff; border-color: #64787D; background: #64787D; }
+.grd-level.is-on.grd-level--Fail { color: #fff; border-color: var(--c-danger); background: var(--c-danger); }
+.grd-level.is-dirty { box-shadow: 0 0 0 2px var(--c-amber); }
+
+/* Thanh phân bố mức (trong thẻ lớp): mỗi đoạn rộng theo số học sinh, chú thích kèm số ngay bên dưới. */
+.grd-spread__bar {
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--c-sunken);
+}
+
+.grd-spread__seg { height: 100%; transition: width .3s; }
+.grd-spread__seg--Good { background: var(--c-green500); }
+.grd-spread__seg--Fair { background: var(--c-skyFg); }
+.grd-spread__seg--Pass { background: #9AAAB0; }
+.grd-spread__seg--Fail { background: var(--c-danger); }
+.grd-spread__seg--None { background: var(--c-border); }
+
+.grd-spread__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 12px;
+}
+
+.grd-spread__item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--c-text2);
+}
+
+.grd-spread__item strong {
+  font-size: 18px;
+  color: var(--c-text1);
+  font-variant-numeric: tabular-nums;
+}
+
+.grd-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.grd-spread__titles {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--c-text2);
+}
+.grd-spread__titles strong { color: var(--c-amberInk); font-size: 18px; }
+
+/* Tiêu đề cột môn bấm được để mở sổ điểm của môn đó. */
+.grd-subject-link {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--c-green700);
+  background: none;
+  cursor: pointer;
+}
+.grd-subject-link:hover { text-decoration: underline; }
+
+/* Xét duyệt cuối năm: các ô đếm vừa là số liệu vừa là bộ lọc. */
+.grd-outcomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.grd-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-lg);
+  text-align: left;
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: border-color .15s, transform .15s;
+}
+.grd-outcome:hover { transform: translateY(-1px); }
+.grd-outcome.is-on { border-color: var(--c-green500); }
+.grd-outcome__label { font-size: 13px; font-weight: 600; color: var(--c-text2); }
+.grd-outcome__value { font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.grd-outcome--promoted .grd-outcome__value { color: var(--c-green700); }
+.grd-outcome--retest .grd-outcome__value,
+.grd-outcome--summer .grd-outcome__value { color: var(--c-amberInk); }
+.grd-outcome--retained .grd-outcome__value,
+.grd-outcome--incomplete .grd-outcome__value { color: var(--c-danger); }
+
+.grd-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--c-text1);
+}
+
+/* Nhận dạng lớp đang xem (Rèn luyện, Kết quả học tập): hàng nhãn đặt trong thẻ trắng phía trên bảng. */
+.grd-panel {
+  margin-bottom: 18px;
+  padding: 16px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.grd-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.grd-panel__row + .grd-panel__row,
+.grd-panel__row + .grd-spread__bar { margin-top: 14px; }
+
+.grd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.grd-fact {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text1);
+  background: var(--c-sunken);
+  white-space: nowrap;
+}
+.grd-fact strong { font-variant-numeric: tabular-nums; }
+.grd-fact--term { font-weight: 600; color: var(--c-green800); background: var(--c-green100); }
+.grd-fact--tag { font-weight: 600; color: var(--c-amberInk); background: var(--c-amberSoft); }
+
+.grd-progress {
+  font-size: 14px;
+  color: var(--c-text2);
+}
+.grd-progress strong { font-size: 18px; color: var(--c-text1); font-variant-numeric: tabular-nums; }
+
+/* Kết quả học tập của em (học sinh, phụ huynh): phiếu kết quả với các con dấu mức ở đầu phiếu. */
+.pr-head {
+  margin-bottom: 18px;
+  padding: 20px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.pr-head__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+
+.pr-head__who { display: flex; flex-direction: column; gap: 10px; }
+.pr-head__name { font-size: 22px; font-weight: 700; color: var(--c-ink); }
+
+.pr-stamps { display: flex; flex-wrap: wrap; gap: 22px; }
+
+.pr-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 84px;
+}
+
+/* Con dấu: vòng tròn viền đôi, hơi nghiêng như dấu đóng lên phiếu. */
+.pr-stamp__seal {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  padding: 6px;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  transform: rotate(-8deg);
+  font-variant-numeric: tabular-nums;
+}
+.pr-stamp__seal--Good { color: var(--c-green700); background: var(--c-green100); }
+.pr-stamp__seal--Fair { color: var(--c-skyFg); background: var(--c-skyBg); }
+.pr-stamp__seal--Pass { color: #56676C; background: var(--c-sunken); }
+.pr-stamp__seal--Fail { color: var(--c-danger); background: #FDECEC; }
+.pr-stamp__seal--days { font-size: 24px; color: var(--c-amberInk); background: var(--c-amberSoft); transform: none; }
+.pr-stamp__seal.is-empty {
+  border: 2px dashed var(--c-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text2);
+  background: none;
+  transform: none;
+}
+
+.pr-stamp__label { font-size: 13px; font-weight: 600; color: var(--c-text2); }
+.pr-stamp__after { font-size: 12px; font-weight: 600; color: var(--c-green700); }
+
+.pr-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--c-border);
+}
+
+.pr-verdict__outcome {
+  padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 15px;
+  font-weight: 700;
+}
+.pr-verdict__outcome--Promoted { color: #fff; background: var(--c-green600); }
+.pr-verdict__outcome--Graduated { color: #fff; background: var(--c-skyFg); }
+.pr-verdict__outcome--Retained { color: #fff; background: var(--c-danger); }
+.pr-verdict__outcome--wait { color: var(--c-amberInk); background: var(--c-amberSoft); }
+
+.pr-verdict__title {
+  margin-left: auto;
+  padding: 6px 16px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+}
+.pr-verdict__title--Outstanding { color: #7A5200; background: linear-gradient(90deg, #FFE9A8, #FFD66B); }
+.pr-verdict__title--Excellent { color: var(--c-green800); background: var(--c-green100); }
+
+.pr-comment {
+  margin: 0 0 18px;
+  padding: 14px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--c-sunken);
+}
+.pr-comment blockquote { margin: 0; font-size: 15px; font-style: italic; color: var(--c-text1); }
+.pr-comment blockquote::before { content: '“'; }
+.pr-comment blockquote::after { content: '”'; }
+.pr-comment figcaption { margin-top: 6px; font-size: 13px; color: var(--c-text2); }
+
+.pr-marks { display: inline-flex; gap: 6px; }
+
+.pr-mark {
+  display: inline-block;
+  min-width: 46px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  text-align: center;
+  color: var(--c-text1);
+  background: var(--c-sunken);
+  font-variant-numeric: tabular-nums;
+}
+.pr-mark.is-low { color: var(--c-danger); }
+.pr-mark.is-empty { color: var(--c-text3); background: none; }
+
+.pr-avg { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }

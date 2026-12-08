@@ -1,9 +1,9 @@
-import { Count, Delta, Figures, LineChart, MeterList, Panel, SegmentBar, Tile, WeekdayBars } from './BoardKit';
+import { Count, Delta, LineChart, Panel, SegmentBar, Tile } from './BoardKit';
 import type { Hue } from './BoardKit';
-import { SUBMISSION_ALERT, weekLabel } from './dashboardFormat';
-import type { AssignmentSummary, AttendanceMix, Kpi, RateRow } from '../types';
+import { weekLabel } from './dashboardFormat';
+import type { AttendanceMix, Kpi } from '../types';
 
-/** Các khối dùng chung của bốn màn Tình hình. */
+/** Các khối dùng chung của các màn Tình hình. */
 
 /** Thẻ tỷ lệ (%): số, đường mini 8 tuần, mức thay đổi so với 4 tuần trước (chỉ khi có kỳ trước). */
 export function RateTile({ label, k, hue, higherIsBetter, empty, alert, onClick }: {
@@ -52,38 +52,6 @@ export function MixPanel({ mix }: { mix: AttendanceMix }) {
         { key: 'u', label: 'Vắng không phép', value: mix.absentUnexcused, tone: 'low' },
         { key: 'n', label: 'Chưa điểm danh', value: mix.notMarked, tone: 'none' },
       ]} />
-    </Panel>
-  );
-}
-
-/** Tỷ lệ theo nhóm (phân hiệu, khối, môn): thanh ngang một màu, dưới ngưỡng tô đỏ; thêm bao nhiêu nhóm cũng không cần thêm màu. */
-export function RatePanel({ title, rows, threshold, empty }: { title: string; rows: RateRow[]; threshold: number; empty: string }) {
-  return (
-    <Panel title={title} meta="4 tuần">
-      {rows.length === 0 ? <p className="bd-empty">{empty}</p>
-        : <MeterList threshold={threshold} items={rows.map((r) => ({ key: String(r.id), label: r.name, value: r.rate }))} />}
-    </Panel>
-  );
-}
-
-export function WeekdayPanel({ values }: { values: (number | null)[] }) {
-  return <Panel title="Chuyên cần theo thứ" meta="4 tuần"><WeekdayBars values={values} /></Panel>;
-}
-
-/** Bài tập về nhà: hai con số đáng theo dõi và tỷ lệ nộp theo nhóm (khối hoặc môn). */
-export function AssignmentPanel({ a, rows, groupLabel }: { a: AssignmentSummary; rows: { key: string; label: string; value: number | null }[]; groupLabel: string }) {
-  return (
-    <Panel title="Bài tập về nhà" meta="4 tuần">
-      <Figures items={[
-        { key: 'open', label: 'bài đang mở', value: a.open },
-        { key: 'low', label: 'bài nộp dưới 50%', value: a.lowCount, tone: 'low' },
-      ]} />
-      {rows.length > 0 && (
-        <>
-          <p className="bd-sub">Tỷ lệ nộp theo {groupLabel}</p>
-          <MeterList threshold={SUBMISSION_ALERT} items={rows} />
-        </>
-      )}
     </Panel>
   );
 }

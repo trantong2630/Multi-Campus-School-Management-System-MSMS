@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from 'antd';
 import { Plus, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { schApi } from '@/features/sch/api';
 import { DataTable } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { message } from '@/shared/lib/antdStatic';
@@ -12,7 +11,6 @@ import { scdApi } from '../api';
 import { AbsenceSessionList } from '../components/AbsenceSessionList';
 import { SubmitLeaveModal } from '../components/AbsenceModals';
 import { LeaveStatusTag } from '../components/LeaveStatusTag';
-import { absenceScopeLabel } from '../labels';
 import type { Absence } from '../types';
 
 /**
@@ -23,7 +21,6 @@ export function MyLeavePage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const list = useQuery({ queryKey: ['scd', 'myAbsences'], queryFn: scdApi.myAbsences });
-  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
   const refresh = () => qc.invalidateQueries({ queryKey: ['scd'] });
 
   const withdraw = (a: Absence) => confirmAction({
@@ -58,7 +55,7 @@ export function MyLeavePage() {
               title: 'Khoảng ngày', key: 'range', width: 190, className: 'tabular',
               render: (_: unknown, a: Absence) => a.fromDate === a.toDate ? formatDate(a.fromDate) : `${formatDate(a.fromDate)} – ${formatDate(a.toDate)}`,
             },
-            { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => absenceScopeLabel(a.slotIds, slots.data) },
+            { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => a.scopeLabel },
             { title: 'Lý do', dataIndex: 'reason', render: (v: string | null) => v ?? <span className="muted">—</span> },
             {
               title: 'Trạng thái', key: 'state', width: 220,

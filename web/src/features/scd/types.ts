@@ -180,7 +180,7 @@ export interface ViewSession extends Omit<MySession, 'status'> {
   status: MySession['status'];
 }
 
-// ---- SCD-04: Phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành) ----
+// ---- SCD-04: Tải giảng dạy, phụ trách chuyên môn của từng giáo viên (tính từ thời khóa biểu đã phát hành) ----
 export interface ResponsibilityItem {
   subjectId: number;
   subjectAbbr: string;
@@ -276,6 +276,8 @@ export interface Absence {
   toDate: string;
   /** Rỗng nghĩa là nghỉ cả ngày. */
   slotIds: number[];
+  /** "Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"… (cùng cách ghi với đơn xin nghỉ của học sinh). */
+  scopeLabel: string;
   reason: string | null;
   createdAt: string;
   /** Requested: chờ Hiệu trưởng duyệt; Approved; Rejected (kèm rejectReason); Withdrawn: giáo viên đã rút. */
@@ -329,6 +331,8 @@ export interface PendingSession {
   absenceReason: string | null;
   absenceFrom: string | null;
   absenceTo: string | null;
+  /** Tiết của đơn nghỉ mà tổ có tổ trưởng: tổ trưởng xử lý, hiệu phó chỉ xem. */
+  awaitingHead: boolean;
 }
 
 /** Một tiết của đơn nghỉ theo tình trạng hiện tại, kể cả khi đã xử lý hay đã qua. */

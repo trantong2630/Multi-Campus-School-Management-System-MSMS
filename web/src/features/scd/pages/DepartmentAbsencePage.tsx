@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Tabs, Tooltip } from 'antd';
 import { ClipboardPen } from 'lucide-react';
 import { useState } from 'react';
-import { schApi } from '@/features/sch/api';
 import { DataTable } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { formatDate, formatTime, sessionOfDayLabel, weekdayOfDate } from '@/shared/lib/format';
@@ -11,7 +10,6 @@ import { ResolveModal } from '../components/AbsenceModals';
 import type { ResolveTarget } from '../components/AbsenceModals';
 import { AbsenceSessionList } from '../components/AbsenceSessionList';
 import { LeaveStatusTag } from '../components/LeaveStatusTag';
-import { absenceScopeLabel } from '../labels';
 import type { Absence, PendingSession } from '../types';
 
 /**
@@ -23,7 +21,6 @@ export function DepartmentAbsencePage() {
   const [resolving, setResolving] = useState<ResolveTarget | null>(null);
   const pending = useQuery({ queryKey: ['scd', 'departmentPending'], queryFn: scdApi.departmentPending });
   const absences = useQuery({ queryKey: ['scd', 'departmentAbsences'], queryFn: scdApi.departmentAbsences });
-  const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list });
   // Không làm mới gợi ý giáo viên: ô chọn trong hộp xử lý vẫn đang mở.
   const refresh = () => qc.invalidateQueries({ queryKey: ['scd'], predicate: (q) => q.queryKey[1] !== 'teacherAvailability' });
 
@@ -91,7 +88,7 @@ export function DepartmentAbsencePage() {
                       title: 'Khoảng ngày', key: 'range', width: 190, className: 'tabular',
                       render: (_: unknown, a: Absence) => a.fromDate === a.toDate ? formatDate(a.fromDate) : `${formatDate(a.fromDate)} – ${formatDate(a.toDate)}`,
                     },
-                    { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => absenceScopeLabel(a.slotIds, slots.data) },
+                    { title: 'Phạm vi', key: 'scope', render: (_: unknown, a: Absence) => a.scopeLabel },
                     { title: 'Lý do', dataIndex: 'reason', render: (v: string | null) => v ?? <span className="muted">—</span> },
                     { title: 'Trạng thái', key: 'state', width: 200, align: 'center', render: (_: unknown, a: Absence) => <LeaveStatusTag a={a} /> },
                   ]}

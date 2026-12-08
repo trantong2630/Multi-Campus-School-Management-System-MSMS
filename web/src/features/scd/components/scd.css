@@ -292,7 +292,7 @@
   margin-top: 8px;
 }
 
-/* Phụ trách chuyên môn (SCD-04): mỗi mục một hộp cùng kiểu với ô tiết, tự xuống dòng. */
+/* Tải giảng dạy (SCD-04): mỗi mục một hộp cùng kiểu với ô tiết, tự xuống dòng. */
 .resp-boxes {
   display: flex;
   flex-wrap: wrap;

@@ -1,16 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Checkbox, DatePicker, Form, Input, Modal, Radio } from 'antd';
-import dayjs from 'dayjs';
-import type { Dayjs } from 'dayjs';
+import { Form, Input, Modal } from 'antd';
 import { useState } from 'react';
 import { schApi } from '@/features/sch/api';
 import { FormModal } from '@/shared/components/FormModal';
 import { InlineAlert } from '@/shared/components/InlineAlert';
+import { emptyLeaveScope, LeaveScopeFields, leaveScopePayload, type LeaveScopeValue } from '@/shared/components/LeaveScopeFields';
 import { getErrorMessage } from '@/app/apiClient';
 import { message } from '@/shared/lib/antdStatic';
-import { toDateString } from '@/shared/lib/format';
 import { scdApi } from '../api';
-import { slotLabel } from '../labels';
 import type { ResolveAction } from '../types';
 import { TeacherSelect } from './TeacherSelect';
 import './scd.css';
@@ -38,29 +35,23 @@ function ResolveChoice({ value, onChange }: { value?: ResolveAction; onChange?: 
 }
 
 // ---------------------------------------------------------------- Giáo viên gửi đơn nghỉ
-type Scope = 'days' | 'slots';
-
 /**
- * Giáo viên gửi đơn nghỉ (BR-16): theo ngày (khoảng ngày, cả ngày) hoặc theo tiết trong một ngày. Lý do bắt buộc.
- * Đơn chờ Hiệu trưởng duyệt; sau khi duyệt, các tiết bị ảnh hưởng chuyển sang Chờ xử lý để tổ trưởng xếp người dạy thay.
+ * Giáo viên gửi đơn nghỉ (BR-16), cùng khung chọn với đơn xin nghỉ của học sinh: cả ngày trong một khoảng ngày, hoặc buổi sáng / buổi chiều /
+ * chọn tiết trong một ngày. Lý do bắt buộc. Đơn chờ Hiệu trưởng duyệt; sau khi duyệt, các tiết bị ảnh hưởng chuyển sang Chờ xử lý để tổ trưởng
+ * xếp người dạy thay.
  */
 export function SubmitLeaveModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const qc = useQueryClient();
-  const [scope, setScope] = useState<Scope>('days');
-  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
-  const [day, setDay] = useState<Dayjs | null>(null);
-  const [slotIds, setSlotIds] = useState<number[]>([]);
+  const [scope, setScope] = useState<LeaveScopeValue>(emptyLeaveScope);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const slots = useQuery({ queryKey: ['sch', 'slots'], queryFn: schApi.periodSlots.list, enabled: open });
-  const activeSlots = (slots.data ?? []).filter((p) => p.isActive)
-    .sort((a, b) => (a.sessionOfDay === b.sessionOfDay ? a.periodNo - b.periodNo : a.sessionOfDay === 'Morning' ? -1 : 1));
+  const payload = leaveScopePayload(scope, slots.data ?? []);
+  const ready = reason.trim().length > 0 && payload !== null;
 
-  const ready = reason.trim().length > 0 && (scope === 'days' ? range !== null : day !== null && slotIds.length > 0);
-
-  const reset = () => { setScope('days'); setRange(null); setDay(null); setSlotIds([]); setReason(''); setError(null); };
+  const reset = () => { setScope(emptyLeaveScope); setReason(''); setError(null); };
   const close = () => { reset(); onClose(); };
 
   const submit = async () => {
@@ -68,12 +59,7 @@ export function SubmitLeaveModal({ open, onClose, onDone }: { open: boolean; onC
     setSubmitting(true);
     setError(null);
     try {
-      const from = scope === 'days' ? range![0] : day!;
-      const to = scope === 'days' ? range![1] : day!;
-      await scdApi.submitLeave({
-        fromDate: toDateString(from), toDate: toDateString(to),
-        slotIds: scope === 'slots' ? slotIds : undefined, reason: reason.trim(),
-      });
+      await scdApi.submitLeave({ ...payload, reason: reason.trim() });
       message.success('Đã gửi đơn nghỉ, chờ Hiệu trưởng duyệt.');
       await qc.invalidateQueries({ queryKey: ['scd'] });
       reset();
@@ -91,34 +77,7 @@ export function SubmitLeaveModal({ open, onClose, onDone }: { open: boolean; onC
       okText="Gửi đơn" cancelText="Đóng" onOk={submit} confirmLoading={submitting} okButtonProps={{ disabled: !ready }}
     >
       <Form layout="vertical" requiredMark={false} onValuesChange={() => setError(null)}>
-        <Form.Item label="Nghỉ theo" required>
-          <Radio.Group
-            value={scope} onChange={(e) => setScope(e.target.value as Scope)} optionType="button" buttonStyle="solid"
-            options={[{ value: 'days', label: 'Ngày (cả ngày)' }, { value: 'slots', label: 'Tiết trong một ngày' }]}
-          />
-        </Form.Item>
-        {scope === 'days' ? (
-          <Form.Item label="Từ ngày – đến ngày" required>
-            <DatePicker.RangePicker
-              format="DD/MM/YYYY" style={{ width: '100%' }} value={range}
-              onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)}
-              disabledDate={(d) => d.isBefore(dayjs(), 'day')}
-            />
-          </Form.Item>
-        ) : (
-          <>
-            <Form.Item label="Ngày" required>
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} value={day} onChange={setDay} disabledDate={(d) => d.isBefore(dayjs(), 'day')} />
-            </Form.Item>
-            <Form.Item label="Các tiết nghỉ" required>
-              <Checkbox.Group
-                value={slotIds} onChange={(v) => setSlotIds(v as number[])}
-                options={activeSlots.map((p) => ({ value: p.periodSlotId, label: slotLabel(p) }))}
-                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}
-              />
-            </Form.Item>
-          </>
-        )}
+        <LeaveScopeFields value={scope} onChange={(v) => { setScope(v); setError(null); }} slots={slots.data ?? []} />
         <Form.Item label="Lý do" required>
           <Input.TextArea rows={3} maxLength={255} showCount value={reason} onChange={(e) => setReason(e.target.value)} />
         </Form.Item>

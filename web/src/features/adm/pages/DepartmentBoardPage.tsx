@@ -5,13 +5,14 @@ import { useAuth } from '@/app/AuthProvider';
 import { isPathAllowed } from '@/app/menu';
 import { admApi } from '../api';
 import { Count, HBars, Panel, Section, Tile, WeekStack } from '../components/BoardKit';
-import { SUBMISSION_ALERT, weekLabel } from '../components/dashboardFormat';
-import { AssignmentPanel, CountTile, RateTile, TrendPanel } from '../components/leadership';
+import { weekLabel } from '../components/dashboardFormat';
+import { CountTile, RateTile } from '../components/leadership';
+import { BandPanel, entryFoot, entryUrgent, filledRate, SubjectRiskPanel, TeacherBooksPanel } from '../components/study';
 import '../components/board.css';
 
 /**
- * Tình hình tổ chuyên môn (tổ trưởng): bốn thẻ số (thầy cô vắng hôm nay, thầy cô chưa giao bài gắn trên thẻ liên quan),
- * nhóm Giảng dạy (tiết bị ảnh hưởng theo tuần, tải dạy) và nhóm Rèn luyện (nộp bài 8 tuần, theo môn).
+ * Tình hình tổ chuyên môn (tổ trưởng): bốn thẻ số (tiết bị ảnh hưởng, tiết chưa điểm danh, nhập điểm của tổ, bài tập về nhà),
+ * nhóm Giảng dạy (tiết bị ảnh hưởng theo tuần, tải dạy) và nhóm Học tập (nhập điểm theo giáo viên, cần chú ý theo lớp; qua hạn nhập thì điểm trung bình môn).
  */
 export function DepartmentBoardPage() {
   const { user } = useAuth();
@@ -26,6 +27,9 @@ export function DepartmentBoardPage() {
   const names = d.departments.map((t) => t.name.replace(/^tổ\s+/i, '')).join(', ');
   const teaching = d.members.filter((m) => m.periodsPerWeek > 0);
   const idle = teaching.filter((m) => m.assignmentCount === 0).length;
+  const study = d.study;
+  const left = study ? study.bookCount - study.completeBooks : 0;
+  const books = go('/grd/gradebook');
 
   return (
     <div className="bd">
@@ -36,11 +40,13 @@ export function DepartmentBoardPage() {
       <div className="bd-tiles">
         <CountTile hue="lilac" label="Tiết bị ảnh hưởng" k={d.affected} unit=" tiết"
           alert={d.absentToday.length ? { text: `Vắng hôm nay: ${d.absentToday.join(', ')}`, onClick: go('/scd/schedule') } : null} />
-        <Tile hue="sun" label="Tiết chưa điểm danh" value={<Count value={d.unmarkedSessions} />} unit=" tiết" onClick={go('/att')} foot="tiết đã qua trong 4 tuần" />
-        <RateTile hue="aqua" label="Nộp bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn"
+        <Tile hue="peach" label="Tiết chưa điểm danh" value={<Count value={d.unmarkedSessions} />} unit=" tiết" onClick={go('/att')} foot="tiết đã qua trong 4 tuần" />
+        <Tile hue="sun" label="Nhập điểm của tổ" onClick={books}
+          value={study ? <Count value={filledRate(study)} digits={1} /> : '—'} unit={study ? '%' : undefined}
+          foot={study ? entryFoot(study) : 'chưa vào học kỳ'}
+          alert={study && left > 0 && entryUrgent(study) ? { text: `${left} sổ chưa đủ điểm`, onClick: books } : null} />
+        <RateTile hue="aqua" label="Bài tập về nhà" k={d.submission} higherIsBetter empty="chưa có bài hết hạn"
           alert={idle ? { text: `${idle} thầy cô chưa giao bài trong 4 tuần` } : null} />
-        <Tile hue="peach" label="Bài đang mở" value={<Count value={d.assignments.open} />} unit=" bài"
-          foot={d.assignments.dueSoon ? `${d.assignments.dueSoon} bài hết hạn trong 7 ngày` : undefined} />
       </div>
 
       <Section title="Giảng dạy" />
@@ -55,12 +61,13 @@ export function DepartmentBoardPage() {
         </Panel>
       </div>
 
-      <Section title="Rèn luyện" />
-      <div className="bd-row bd-row--21">
-        <TrendPanel title="Tỷ lệ nộp bài 8 tuần" meta="môn của tổ · theo tuần hết hạn" weekStarts={d.weekStarts} weekNo={d.weekNo}
-          values={d.submission.weeks} name="Tỷ lệ nộp" threshold={SUBMISSION_ALERT} />
-        <AssignmentPanel a={d.assignments} groupLabel="môn" rows={d.subjects.map((s) => ({ key: String(s.id), label: s.name, value: s.rate }))} />
-      </div>
+      <Section title="Học tập" />
+      {!study ? <Panel title="Học tập"><p className="bd-empty">Năm học hiện hành chưa vào học kỳ nào.</p></Panel> : (
+        <div className="bd-row bd-row--21">
+          {study.closed ? <BandPanel study={study} /> : <TeacherBooksPanel study={study} onOpen={books} />}
+          <SubjectRiskPanel study={study} />
+        </div>
+      )}
     </div>
   );
 }

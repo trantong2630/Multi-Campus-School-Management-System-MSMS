@@ -5,6 +5,11 @@ export const notificationTypeLabel: Record<string, string> = {
   ScheduleChanged: 'Thay đổi lịch',
   AssignmentAssigned: 'Bài tập mới',
   MessageReceived: 'Tin nhắn',
+  GradeDeadlineSoon: 'Hạn nhập điểm',
+  TermResultsReady: 'Kết quả học kỳ',
+  YearResultsReady: 'Kết quả năm học',
+  RetestEntryNeeded: 'Điểm kiểm tra lại',
+  SummerResultsReady: 'Kết quả xét hè',
 };
 
 export const notificationTitle = 'Thông báo';

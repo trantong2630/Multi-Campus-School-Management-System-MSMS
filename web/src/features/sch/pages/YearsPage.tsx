@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, DatePicker, Form, Input, Tag } from 'antd';
+import { Button, Card, DatePicker, Form, Input } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
@@ -24,7 +24,6 @@ import type { AcademicYear, Semester } from '../types';
 import '../components/school.css';
 
 interface YearValues { name: string; range: [Dayjs, Dayjs] }
-interface GradeWindowValues { range: [Dayjs, Dayjs] | null }
 interface SemesterValues { start1: Dayjs; end1: Dayjs; start2: Dayjs; end2: Dayjs }
 
 const DATE_FORMAT = 'DD/MM/YYYY';
@@ -39,8 +38,6 @@ function yearElapsed(start: string, end: string, today: dayjs.Dayjs): number {
 export function YearsPage() {
   const { user } = useAuth();
   const canWrite = user?.accountType === 'SchoolAdmin';
-  // Thời hạn nhập điểm do quản trị trường hoặc nhân viên hành chính đặt (BR-31).
-  const canSetGradeWindow = user?.accountType === 'SchoolAdmin' || user?.accountType === 'OfficeStaff';
   const qc = useQueryClient();
   const { data, isLoading } = useYears();
   const navigate = useNavigate();
@@ -62,8 +59,6 @@ export function YearsPage() {
   const [semForm] = Form.useForm<SemesterValues>();
   const [editing, setEditing] = useState<AcademicYear | 'new' | null>(null);
   const [semesterOf, setSemesterOf] = useState<AcademicYear | null>(null);
-  const [gradeForm] = Form.useForm<GradeWindowValues>();
-  const [gradeOf, setGradeOf] = useState<{ year: AcademicYear; semester: Semester } | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['sch'] });
   const setCurrent = useMutation({
@@ -122,29 +117,6 @@ export function YearsPage() {
     message.success('Đã lưu hai học kỳ.');
   };
 
-  const saveGradeWindow = async (v: GradeWindowValues) => {
-    await schApi.years.setGradeWindow(gradeOf!.year.academicYearId, gradeOf!.semester.semesterId, {
-      from: v.range ? toDateString(v.range[0]) : null, until: v.range ? toDateString(v.range[1]) : null,
-    });
-    await refresh();
-    message.success('Đã lưu thời hạn nhập điểm.');
-  };
-
-  const gradeWindowCell = (y: AcademicYear) => {
-    if (y.semesters.length === 0) return <span className="muted">—</span>;
-    return (
-      <>
-        {y.resultsApprovedAt && <Tag color="green">Đã duyệt kết quả, sổ điểm khóa</Tag>}
-        {[...y.semesters].sort((a, b) => a.semesterNo - b.semesterNo).map((s) => {
-          const text = s.gradeEntryFrom && s.gradeEntryUntil ? `${formatDate(s.gradeEntryFrom)} – ${formatDate(s.gradeEntryUntil)}` : 'Theo ngày học kỳ';
-          return canSetGradeWindow && !y.resultsApprovedAt
-            ? <div key={s.semesterId}><Button type="text" size="small" icon={<Pencil size={14} />} title="Đặt thời hạn nhập điểm" onClick={() => setGradeOf({ year: y, semester: s })}>HK{s.semesterNo}: {text}</Button></div>
-            : <div key={s.semesterId}>HK{s.semesterNo}: {text}</div>;
-        })}
-      </>
-    );
-  };
-
   const sem = (y: AcademicYear, no: number) => y.semesters.find((s) => s.semesterNo === no);
   const semesterCell = (y: AcademicYear, no: number) => {
     const text = semesterText(sem(y, no));
@@ -186,7 +158,6 @@ export function YearsPage() {
             { title: 'Khoảng thời gian', key: 'range', width: 220, className: 'tabular', render: (_: unknown, y: AcademicYear) => `${formatDate(y.startDate)} – ${formatDate(y.endDate)}` },
             { title: 'Học kỳ 1', key: 's1', className: 'tabular', render: (_: unknown, y: AcademicYear) => semesterCell(y, 1) },
             { title: 'Học kỳ 2', key: 's2', className: 'tabular', render: (_: unknown, y: AcademicYear) => semesterCell(y, 2) },
-            { title: 'Hạn nhập điểm', key: 'grade', width: 260, className: 'tabular', render: (_: unknown, y: AcademicYear) => gradeWindowCell(y) },
             {
               title: 'Hiện hành', dataIndex: 'isCurrent', width: 170, align: 'center',
               render: (v: boolean, y: AcademicYear) => v
@@ -225,17 +196,6 @@ export function YearsPage() {
             <DatePicker.RangePicker format={DATE_FORMAT} style={{ width: '100%' }} />
           </Form.Item>
         </div>
-      </FormModal>
-
-      <FormModal<GradeWindowValues>
-        open={gradeOf !== null} title={gradeOf ? `Hạn nhập điểm ${gradeOf.semester.name}, năm học ${gradeOf.year.name}` : ''}
-        form={gradeForm} onClose={() => setGradeOf(null)} onSubmit={saveGradeWindow}
-        initialValues={gradeOf ? { range: gradeOf.semester.gradeEntryFrom && gradeOf.semester.gradeEntryUntil ? range(gradeOf.semester.gradeEntryFrom, gradeOf.semester.gradeEntryUntil) : null } : undefined}
-      >
-        <p className="muted" style={{ marginTop: 0 }}>Giáo viên chỉ nhập, sửa điểm trong khoảng này. Để trống thì theo ngày đầu và ngày cuối học kỳ. Quá hạn thì Hiệu trưởng mở lại sổ cho từng môn của lớp.</p>
-        <Form.Item label="Từ ngày – đến ngày" name="range">
-          <DatePicker.RangePicker format={DATE_FORMAT} style={{ width: '100%' }} allowClear />
-        </Form.Item>
       </FormModal>
 
       <FormModal<SemesterValues>

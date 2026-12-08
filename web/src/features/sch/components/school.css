@@ -628,17 +628,214 @@ button.campus-row__summary:focus-visible { outline: none; box-shadow: inset var(
   .campus-row__numbers { width: 100%; }
 }
 
-/* Xếp lớp: học sinh chờ xếp lớp của hiệu phó, mỗi khối một dòng kèm nút chia tự động */
-.placement-waiting__row {
+/* Xếp lớp › Danh sách lớp: công tắc lớp ngừng hoạt động nằm đầu cột lớp */
+.placement-side__switch {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 6px 4px;
+  padding: 4px 8px 8px;
+  font-size: 12px;
+  color: var(--c-text2);
 }
 
-.placement-classpick.ant-checkbox-group {
+/* Xếp lớp › Chia lớp đầu năm: thẻ tóm tắt mỗi lớp (bấm để lọc) và bảng học sinh chờ xếp lớp */
+.pboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pboard__bar,
+.pboard__auto,
+.pboard__footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pboard__badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fdf0dc;
+  font-size: 11px;
+  color: #c26a0a;
+}
+
+.pboard__summary {
+  color: var(--c-text2);
+}
+
+.pboard__auto {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.pboard__label {
+  font-size: 13px;
+  color: var(--c-text3);
+}
+
+.pboard__sep {
+  width: 1px;
+  height: 24px;
+  background: var(--c-border);
+}
+
+.pboard__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.pboard__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  background: var(--c-surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text3);
+  cursor: pointer;
+}
+
+.pboard__chip:hover {
+  border-color: var(--c-green500);
+}
+
+.pboard__chip.is-on {
+  border-color: var(--c-green500);
+  background: var(--c-green50);
+  color: var(--c-green700);
+}
+
+/* Mỗi tiêu chí một khung riêng, chữ trước công tắc sau, để hai tiêu chí không đọc lẫn vào nhau. */
+.pboard__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--c-text3);
+  cursor: pointer;
+}
+
+.pboard__switch.is-on {
+  border-color: var(--c-green100);
+  background: var(--c-green50);
+  color: var(--c-text1);
+}
+
+.pboard__auto .ant-btn {
+  margin-left: auto;
+}
+
+.pboard__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.pboard__card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.pboard__card:hover {
+  border-color: var(--c-green500);
+}
+
+.pboard__card.is-waiting {
+  background: #fffaf2;
+}
+
+.pboard__card.is-active {
+  border-color: var(--c-green500);
+  background: var(--c-green50);
+}
+
+.pboard__card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.pboard__card-big {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--c-green800);
+}
+
+.pboard__card.is-waiting .pboard__card-big {
+  color: #c26a0a;
+}
+
+.pboard__card-sub {
+  font-size: 12px;
+  color: var(--c-text2);
+}
+
+.pboard__plus {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-green700);
+}
+
+.pboard__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pboard__bulk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: var(--c-green50);
+  font-size: 13px;
+}
+
+.pboard__unplaced .ant-select-selector {
+  border-color: #f0c98a !important;
+  background: #fffaf2 !important;
+}
+
+.pboard__footer {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.pboard__footer .muted {
+  margin-right: auto;
 }
