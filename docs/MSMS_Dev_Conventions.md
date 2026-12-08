@@ -50,13 +50,13 @@ Triển khai thật (VPS Windows + IIS, Docker, CI/CD) **có thể làm sau**, c
 
 School Admin đầu tiên: dữ liệu mẫu `DevSeeder` chỉ chạy ở Development, nên cơ sở dữ liệu trống của môi trường thật chưa có tài khoản nào và không ai tạo được hồ sơ hay tài khoản (các chức năng đó chỉ School Admin gọi được). Đặt `Seed:AdminUsername` và `Seed:AdminPassword` (biến môi trường `Seed__AdminUsername`, `Seed__AdminPassword`, hoặc `dotnet user-secrets`; hai khóa trong `appsettings.json` để trống, không ghi giá trị vào mã nguồn). Khi khởi động, nếu chưa có tài khoản nào thì `AdminSeeder` tạo một School Admin ở trạng thái Chờ đổi mật khẩu; mật khẩu tối thiểu 8 ký tự, ngắn hơn thì ứng dụng không khởi động. Đã có tài khoản thì bỏ qua, nên đăng nhập và đổi mật khẩu xong có thể xóa hai biến.
 
-Seeder cho demo: `DemoSeeder` dựng sẵn trường THCS Lạc Sơn để demo các luồng chính: danh mục nền (thông tin trường, 2 phân hiệu, 3 tổ, 4 môn, 10 khung giờ, năm học 2026-2027 hiện hành và 2027-2028, 2 ngày nghỉ, 9 lớp), 27 cán bộ, 45 học sinh đã xếp lớp, 44 phụ huynh đã liên kết (dữ liệu người ở `DemoSeedData`), tài khoản cho mọi người (`admin123` và các tài khoản khác, cùng mật khẩu `Msms123#`, trạng thái Hoạt động, không bắt đổi mật khẩu) và trách nhiệm (hiệu phó phụ trách phân hiệu, tổ trưởng, chủ nhiệm). Thời khóa biểu không seed, import và phát hành trên giao diện. Ở Development, `Program.cs` chạy `DemoSeeder` thay cho `DevSeeder` khi `Seed:Demo=true`. `appsettings.json` đặt cờ này là `true` (cờ chỉ có tác dụng ở Development), nên máy mới pull về với DB trống ra bản demo; muốn dữ liệu mẫu đầy đủ của `DevSeeder` thì đặt `Seed__Demo=false`. Các test tích hợp tự đặt `Seed:Demo=false` trong `ApiFactory` nên vẫn dùng `DevSeeder` (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng). DB demo dựng bằng `dotnet ef database update --connection "<chuỗi kết nối>"`.
+Seeder cho demo: `DemoSeeder` dựng sẵn trường THCS Lạc Sơn để demo các luồng chính: danh mục nền (thông tin trường, 2 phân hiệu, 4 tổ, 5 môn trong đó Giáo dục thể chất đánh giá bằng nhận xét, 10 khung giờ, năm học 2026-2027 hiện hành và 2027-2028, 11 ngày nghỉ, 9 lớp), 30 cán bộ có bằng cấp (có một nhân viên văn phòng), 45 học sinh đã xếp lớp, 18 học sinh lớp 6 mới chờ xếp lớp có điểm khảo sát, phụ huynh đã liên kết (dữ liệu người ở `DemoSeedData`), tài khoản cho mọi người (`admin123` và các tài khoản khác, cùng mật khẩu `Msms123#`, trạng thái Hoạt động, không bắt đổi mật khẩu) và trách nhiệm (hiệu phó phụ trách phân hiệu, tổ trưởng, chủ nhiệm). Năm hiện hành đang giữa học kỳ I (`DemoSeeder.CurrentYear.cs`, mốc ngày tính theo hôm nay lúc chạy): thời khóa biểu học kỳ I đã phát hành, điểm danh tới hôm qua, điểm thường xuyên và giữa kỳ của 7 lớp (6A1, 6A3 để trống cho demo nhập điểm), đơn nghỉ của học sinh và giáo viên ở các trạng thái; học kỳ II để trống cho demo import thời khóa biểu. Năm cũ 2025-2026 (`DemoSeeder.PastYear.cs`): lớp 6B1, 9B1 của 12 học sinh đủ thời khóa biểu, điểm danh, điểm, rèn luyện cả năm, Hiệu trưởng đã duyệt kết quả (đủ Xuất sắc, Giỏi, lên lớp, kiểm tra lại, rèn luyện hè, ở lại vì nghỉ quá 45 ngày, hoàn thành chương trình), chưa xét hè và chưa kết chuyển. Kết quả năm tính bằng `GradingRules` như khi duyệt thật. Ở Development, `Program.cs` chạy `DemoSeeder` thay cho `DevSeeder` khi `Seed:Demo=true`. `appsettings.json` đặt cờ này là `true` (cờ chỉ có tác dụng ở Development), nên máy mới pull về với DB trống ra bản demo; muốn dữ liệu mẫu đầy đủ của `DevSeeder` thì đặt `Seed__Demo=false`. Các test tích hợp tự đặt `Seed:Demo=false` trong `ApiFactory` nên vẫn dùng `DevSeeder` (hai seeder đều chỉ chạy khi chưa có tài khoản nào, nên chỉ cái chạy trước có tác dụng). DB demo dựng bằng `dotnet ef database update --connection "<chuỗi kết nối>"`.
 
 ### Không dùng
 
 | Bỏ | Lý do |
 | --- | --- |
-| Hangfire / Quartz | Job nền duy nhất (tự nộp bản nháp quá hạn, BR-21) chỉ là một vòng lặp định kỳ nên dùng `BackgroundService` có sẵn của ASP.NET Core; các trạng thái khác vẫn suy lúc đọc |
+| Hangfire / Quartz | Hai job nền (tự nộp bản nháp quá hạn, BR-21; thông báo theo lịch của luồng điểm, BR-26) chỉ là vòng lặp định kỳ nên dùng `BackgroundService` có sẵn của ASP.NET Core; các trạng thái khác vẫn suy lúc đọc. Bộ test tắt job thông báo điểm (`Grd:NotificationJobEnabled`) và gọi lượt quét trực tiếp |
 | ASP.NET Core Identity | Đã có bảng Account riêng, 7 loại tài khoản cố định |
 | Redis | Chưa có nhu cầu cache thật |
 | Thư viện i18n | Chỉ một ngôn ngữ |
@@ -98,7 +98,7 @@ MSMS.Api/
     Auth/            CurrentUser, ScopeResolver, Policies
     Time/            IClock — "hôm nay" theo giờ VN
     Rules/           SessionLockRules, AttendanceRules, AssignmentRules,
-                     EnrollmentRules, LeaveRequestRules, SchoolCalendarRules,
+                     EnrollmentRules, LeaveScope, SchoolCalendarRules,
                      SemesterRules, RolloverRules, QuizRules,
                      EffectivePeriod, PublishedTimetable
     Audit/           AuditWriter
@@ -116,7 +116,7 @@ MSMS.Api/
     Entities/        mỗi file một entity, tên số ít (Campus.cs, TeachingSession.cs)
     DevSeeder.cs     dữ liệu mẫu cho môi trường dev
     AdminSeeder.cs   School Admin đầu tiên từ cấu hình (môi trường thật)
-    DemoSeeder.cs    seeder demo: trường mẫu đầy đủ trừ thời khóa biểu (chạy khi `Seed:Demo=true`); dữ liệu người ở DemoSeedData.cs
+    DemoSeeder.cs    seeder demo (chạy khi `Seed:Demo=true`): phần nền; DemoSeeder.CurrentYear.cs năm hiện hành, DemoSeeder.PastYear.cs năm cũ; dữ liệu người ở DemoSeedData.cs
     TextbookSeeder.cs, Textbooks/   mục lục sách giáo khoa (JSON)
     PersonCodes.cs   sinh mã người
 
@@ -132,7 +132,7 @@ MSMS.Api/
 
 Entities để chung ở `Data/`, không rải vào module — Class, Person, TeachingSession bị gần như mọi module dùng. Cấu hình EF viết trong `MsmsDbContext`, không tách thư mục `Configurations/`.
 
-Thứ chỉ một module dùng và gắn với một cơ chế riêng thì nằm cạnh `Controllers/Services/Dtos` của module đó, không đưa lên `Common`: `Com` giữ `CommunicationHub`, `PresenceTracker`, `NotificationPushInterceptor` (SignalR); `Adm/Ai/` giữ MSMS AI của quản lý: `AiScope` (phạm vi, kỳ, bộ lọc), `AiTools` (các truy vấn chỉ đọc khai báo cho AI), `PersonDirectory` (đổi tên, mã thật sang mã giả HS#, GV# và ngược lại), `AdmAiChatService` (vòng gọi tool, biểu đồ).
+Thứ chỉ một module dùng và gắn với một cơ chế riêng thì nằm cạnh `Controllers/Services/Dtos` của module đó, không đưa lên `Common`: `Com` giữ `CommunicationHub`, `PresenceTracker`, `NotificationPushInterceptor` (SignalR); `Adm/Ai/` giữ MSMS AI của quản lý: `AiScope` (phạm vi, kỳ, bộ lọc), `AiTools` (năm truy vấn chỉ đọc khai báo cho AI: chuyên cần, giáo viên, bài tập về nhà trong `AiTools.cs`, điểm trong `AiTools.Grades.cs`, học sinh trong `AiTools.Students.cs`, khai báo trong `AiTools.Declarations.cs`), `PersonDirectory` (đổi tên, mã thật sang mã giả HS#, GV# và ngược lại), `AdmAiChatService` (vòng gọi tool, biểu đồ).
 
 ### Web
 
@@ -176,7 +176,7 @@ Gọi API chỉ qua `features/<module>/<module>_api.dart` (riêng hộp thư ở
 
 ```
 MSMS.Tests/
-  Rules/           test hàm thuần, không cần DB (AssignmentRulesTests, LeaveRequestRulesTests…)
+  Rules/           test hàm thuần, không cần DB (AssignmentRulesTests, LeaveScopeTests, AbsentDaysTests…)
   Modules/<Module>/ test theo module, tên file <Chủ đề>Tests.cs
   Authorization/   chính sách và phạm vi theo loại tài khoản (hiện mới có Iam); KHÔNG dùng School Admin (spec mục 2.5)
 ```
@@ -312,7 +312,7 @@ Dòng in đậm là quy ước riêng của MSMS, không dịch sát nghĩa:
 
 - **Trách nhiệm** = gán cho tài khoản Teacher hoặc Vice Principal: chủ nhiệm lớp, tổ trưởng, phụ trách phân hiệu (spec mục 2.2).
 
-**Phụ trách chuyên môn** (giáo viên dạy một môn ở một lớp) không có thực thể riêng: tính từ `TimetableEntry` của phiên bản Đã phát hành mới nhất của lớp (spec BR-14). UI hiển thị **"Phụ trách chuyên môn"**.
+**Phụ trách chuyên môn** (giáo viên dạy một môn ở một lớp) không có thực thể riêng: tính từ `TimetableEntry` của phiên bản Đã phát hành mới nhất của lớp (spec BR-14). UI hiển thị **"phụ trách chuyên môn"**; màn hình liệt kê phụ trách chuyên môn và tổng tiết của từng giáo viên (SCD-04) tên là **"Tải giảng dạy"**.
 
 ### 4.3. Cặp từ dễ gọi lẫn — chốt cứng
 
@@ -375,10 +375,10 @@ Sidebar web có menu con, **tối đa 2 cấp**. Tên mục con hiển thị ti�
 | Danh sách học sinh | — |
 | Cơ cấu nhà trường | Thông tin trường · Phân hiệu · Tổ chuyên môn & Môn học · Năm học & Học kỳ · Ngày nghỉ · Khung giờ tiết · Lớp · Xếp lớp · Kết chuyển năm học |
 | Hồ sơ | Cán bộ · Học sinh · Phụ huynh · Trách nhiệm |
-| Thời khóa biểu | Thời khóa biểu · Phụ trách chuyên môn · Lịch dạy · Lịch học · Đơn nghỉ của tôi · Giáo viên vắng · Giáo viên vắng của tổ |
-| Điểm & đánh giá | Sổ điểm · Nhập điểm cuối kỳ · Tổng kết lớp · Kết quả năm học |
+| Thời khóa biểu | Thời khóa biểu · Lịch dạy · Tải giảng dạy · Lịch học · Đơn nghỉ của tôi · Giáo viên vắng · Giáo viên vắng của tổ |
+| Điểm & đánh giá | Thời hạn nhập điểm · Sổ điểm · Rèn luyện · Kết quả học tập · Xét duyệt cuối năm · Kết quả học tập (học sinh, phụ huynh; một mục nên thành cấp 1) |
 | Điểm danh | — |
-| Bài tập về nhà | Kho câu hỏi · Giao bài tập · Bài tập đã giao · Bài tập được giao · Danh sách bài tập · Kết quả của con |
+| Bài tập về nhà | Kho câu hỏi · Giao bài tập · Bài tập đã giao · Bài tập được giao · Danh sách bài tập · Bài tập của con |
 | Phụ huynh | Đơn xin nghỉ · Hộp thư |
 | Bảng tin | Đăng tin · Bảng tin |
 | Báo cáo tuần | — |
@@ -406,25 +406,26 @@ Sidebar web có menu con, **tối đa 2 cấp**. Tên mục con hiển thị ti�
 | Danh sách học sinh | GV (chỉ chủ nhiệm) |
 | Cơ cấu nhà trường › Phân hiệu | SA (sửa), HT (chỉ xem) |
 | Cơ cấu nhà trường › Thông tin trường · Tổ chuyên môn & Môn học · Lớp | SA (sửa), HT, HP (chỉ xem; HP chỉ có số liệu phân hiệu và lớp của phân hiệu mình phụ trách) |
-| Cơ cấu nhà trường › Năm học & Học kỳ | SA (sửa), NVHC (chỉ đặt hạn nhập điểm), HT, HP (chỉ xem) |
+| Cơ cấu nhà trường › Năm học & Học kỳ | SA (sửa), HT, HP (chỉ xem) |
 | Cơ cấu nhà trường › Xếp lớp | HP (xếp lớp, chia tự động cho phân hiệu mình), HT, NVHC (chỉ xem) |
 | Cơ cấu nhà trường › Kết chuyển năm học | NVHC |
 | Cơ cấu nhà trường › Ngày nghỉ · Khung giờ tiết | SA |
 | Hồ sơ › Cán bộ | SA (sửa), HT, HP (chỉ xem) |
 | Hồ sơ › Học sinh · Phụ huynh | NVHC, HT, HP (sửa) |
 | Hồ sơ › Trách nhiệm | HT |
-| Thời khóa biểu › Thời khóa biểu · Phụ trách chuyên môn | HT (chỉ xem), HP |
+| Thời khóa biểu › Thời khóa biểu · Tải giảng dạy | HT (chỉ xem), HP |
 | Thời khóa biểu › Đơn nghỉ của tôi | GV |
-| Thời khóa biểu › Giáo viên vắng | HT (duyệt đơn), HP (xử lý tiết khi tổ không có tổ trưởng) |
+| Thời khóa biểu › Giáo viên vắng | HT (duyệt đơn, xem tiết chờ xử lý). HP không có menu này: xử lý tiết khi tổ không có tổ trưởng trên lưới Điều chỉnh của Lịch dạy |
 | Thời khóa biểu › Giáo viên vắng của tổ | GV (chỉ tổ trưởng) |
-| Điểm & đánh giá › Sổ điểm | HT, HP, NVHC, GV |
-| Điểm & đánh giá › Nhập điểm cuối kỳ | NVHC |
-| Điểm & đánh giá › Tổng kết lớp · Kết quả năm học | HT, HP, NVHC, GV (chỉ chủ nhiệm) |
+| Điểm & đánh giá › Thời hạn nhập điểm | HT, HP (chỉ xem) |
+| Điểm & đánh giá › Sổ điểm | HT (xem, mở lại sổ), HP (xem), GV (nhập sổ mình dạy; chủ nhiệm xem sổ lớp mình) |
+| Điểm & đánh giá › Rèn luyện · Kết quả học tập | HT, HP, GV (chỉ chủ nhiệm). SA và NVHC không có quyền điểm |
+| Điểm & đánh giá › Xét duyệt cuối năm | HT, HP, GV (chủ nhiệm thấy lớp mình; sau khi duyệt, giáo viên bộ môn thấy em phải kiểm tra lại môn mình đã dạy). SA và NVHC không có quyền điểm |
 | Thời khóa biểu › Lịch dạy | HT, HP, GV |
 | Điểm danh | SA, HT, HP, GV, HS, PH |
 | Bài tập về nhà › Kho câu hỏi · Soạn đề · Bài tập đã giao | GV |
 | Bài tập về nhà › Bài tập được giao · Danh sách bài tập | HS |
-| Bài tập về nhà › Kết quả của con | PH |
+| Bài tập về nhà › Bài tập của con | PH |
 | Phụ huynh › Đơn xin nghỉ | GV (chỉ chủ nhiệm), PH |
 | Phụ huynh › Hộp thư | GV, PH |
 | Quản trị › Tài khoản · Nhật ký | SA |

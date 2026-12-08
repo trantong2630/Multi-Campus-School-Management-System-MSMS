@@ -14,7 +14,7 @@ Cột Platform của mỗi Task: `BE` (không có giao diện), `BE + Web`, `BE 
 - 4.7 PAR — Parent Services (Dịch vụ phụ huynh)
 - 4.8 COM — Communication (Truyền thông)
 - 4.9 ADM — Administration & Oversight (Quản trị & Giám sát)
-- 4.10 GRD — Grades & Year Results (Điểm & Kết quả năm học)
+- 4.10 GRD — Grades & Year Results (Điểm & đánh giá)
 
 ---
 
@@ -152,7 +152,7 @@ Xem loại tài khoản, trạng thái và lần đăng nhập gần nhất củ
 
 ## 4.2 SCH — School Setup (Thiết lập trường)
 
-School Admin là người duy nhất ghi dữ liệu của module. Principal có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc; Ngày nghỉ, Khung giờ tiết và Kết chuyển năm học chỉ có màn hình cho School Admin. Vice Principal xem các màn chỉ xem của Principal: thống kê tổ, môn là toàn trường; Thông tin trường liệt kê mọi phân hiệu nhưng số liệu và các lớp chỉ có ở phân hiệu mình phụ trách; Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách; giáo viên chủ nhiệm có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm (4.2.29). Ngoài hai màn đó, Vice Principal và Teacher đọc dữ liệu SCH qua API ngay tại thời khóa biểu, lịch dạy và trang chủ (Vice Principal chỉ đọc dữ liệu của phân hiệu mình phụ trách; Dev_Conventions §4.7).
+School Admin ghi dữ liệu của module, trừ xếp lớp (Vice Principal, phân hiệu mình) và kết chuyển năm học (Nhân viên hành chính). Principal có các màn hình xem Thông tin trường, Phân hiệu, Tổ chuyên môn & Môn học, Năm học & Học kỳ, Lớp và Xếp lớp kèm thống kê cấu trúc; Ngày nghỉ và Khung giờ tiết chỉ có màn hình cho School Admin; Kết chuyển năm học chỉ có màn hình cho Nhân viên hành chính, người này xem thêm màn Xếp lớp. Vice Principal xem các màn chỉ xem của Principal: thống kê tổ, môn là toàn trường; Thông tin trường liệt kê mọi phân hiệu nhưng số liệu và các lớp chỉ có ở phân hiệu mình phụ trách; Lớp và Xếp lớp chỉ có lớp của phân hiệu mình phụ trách; giáo viên chủ nhiệm có màn hình Danh sách học sinh chỉ xem học sinh của lớp mình chủ nhiệm (4.2.29). Ngoài hai màn đó, Vice Principal và Teacher đọc dữ liệu SCH qua API ngay tại thời khóa biểu, lịch dạy và trang chủ (Vice Principal chỉ đọc dữ liệu của phân hiệu mình phụ trách; Dev_Conventions §4.7).
 
 ### SCH-01 Campus (Phân hiệu)
 
@@ -278,11 +278,11 @@ Ngừng dùng lớp mà giữ nguyên dữ liệu đã phát sinh. Bị chặn n
 
 **4.2.29 — Xem danh sách học sinh của lớp / View Class List (Pupils)**  
 `BE + Web + Mobile` · 1 MD · dep: 4.2.26  
-Xem học sinh đang thuộc lớp tại ngày đang xem, kèm ngày bắt đầu xếp lớp. Đọc được: School Admin, Principal, Vice Principal của phân hiệu đó và giáo viên chủ nhiệm lớp. School Admin, Principal và Vice Principal mở từ màn Xếp lớp: cột trái là danh sách lớp của năm học và phân hiệu đang lọc, nhóm theo khối kèm sĩ số và chủ nhiệm (lớp ngừng hoạt động ẩn sau công tắc), bấm một lớp thì cột phải hiện học sinh của lớp đó; giáo viên chủ nhiệm mở từ màn Danh sách học sinh (chỉ xem): đầu màn có khung gồm tên lớp, phân hiệu, năm học, ngày xem, sĩ số, tỉ lệ nam nữ và học sinh có sinh nhật trong tháng; bảng đánh số thứ tự, không chia trang, cột Kết thúc chỉ hiện khi có em đã rời lớp; chủ nhiệm nhiều lớp thì chuyển lớp bằng các nút ở đầu trang; bấm tên một em mở Hồ sơ học sinh (4.3.12). Trên mobile chủ nhiệm có danh sách gọn Học sinh lớp (họ tên, mã, lớp; tìm theo tên hoặc mã, dùng chung danh sách học sinh lớp chủ nhiệm của báo cáo tuần 4.7.13), mở từ Trang chủ; bấm một em mở Hồ sơ học sinh.
+Xem học sinh đang thuộc lớp tại ngày đang xem, kèm ngày bắt đầu xếp lớp. Đọc được: School Admin, Principal, Vice Principal của phân hiệu đó và giáo viên chủ nhiệm lớp. School Admin, Principal và Vice Principal mở từ màn Xếp lớp, tab Danh sách lớp: cột trái là danh sách lớp của năm học và phân hiệu đang lọc, nhóm theo khối kèm sĩ số và chủ nhiệm (lớp ngừng hoạt động ẩn sau công tắc), bấm một lớp thì cột phải hiện học sinh của lớp đó; giáo viên chủ nhiệm mở từ màn Danh sách học sinh (chỉ xem): đầu màn có khung gồm tên lớp, phân hiệu, năm học, ngày xem, sĩ số, tỉ lệ nam nữ và học sinh có sinh nhật trong tháng; bảng đánh số thứ tự, không chia trang, cột Kết thúc chỉ hiện khi có em đã rời lớp; chủ nhiệm nhiều lớp thì chuyển lớp bằng các nút ở đầu trang; bấm tên một em mở Hồ sơ học sinh (4.3.12). Trên mobile chủ nhiệm có danh sách gọn Học sinh lớp (họ tên, mã, lớp; tìm theo tên hoặc mã, dùng chung danh sách học sinh lớp chủ nhiệm của báo cáo tuần 4.7.13), mở từ Trang chủ; bấm một em mở Hồ sơ học sinh.
 
 **4.2.30 — Xếp học sinh vào lớp / Enroll Pupil into Class**  
 `BE + Web` · 1.5 MD · dep: 4.2.29  
-Thêm một hoặc nhiều học sinh Đang học vào lớp với ngày hiệu lực chọn tay, nằm trong năm học; chọn từ danh sách học sinh chưa thuộc lớp nào trong năm đó. Mỗi học sinh chỉ có MỘT lượt xếp lớp đang mở trong một năm học; để trống ngày kết thúc nghĩa là tới hết năm học. Một em không hợp lệ thì không xếp lớp em nào (BR-09).
+Thêm một hoặc nhiều học sinh Đang học vào lớp với ngày hiệu lực chọn tay, nằm trong năm học; chọn từ danh sách học sinh chưa thuộc lớp nào trong năm đó (nút Xếp bổ sung ở tab Danh sách lớp, dùng cho em chuyển đến giữa năm). Đầu năm Vice Principal dùng tab **Chia lớp đầu năm**: chọn khối, mỗi lớp một thẻ tóm tắt (sĩ số, nam nữ, điểm khảo sát trung bình sau khi xếp; bấm để lọc) và bảng học sinh chờ xếp lớp (tìm kiếm, sắp theo điểm, chia trang, đủ mọi em dù hàng nghìn); bấm Chia tự động (sĩ số đều; tùy chọn chia đều học lực, cân bằng nam nữ) rồi chỉnh lớp từng em trên dòng hoặc chọn nhiều em chuyển một lượt, chưa lưu gì cho tới khi Xác nhận. Mỗi học sinh chỉ có MỘT lượt xếp lớp đang mở trong một năm học; để trống ngày kết thúc nghĩa là tới hết năm học. Một em không hợp lệ thì không xếp lớp em nào (BR-09).
 
 **4.2.31 — Chuyển lớp giữa năm học / Transfer Pupil Between Classes**  
 `BE + Web` · 2 MD · dep: 4.2.30  
@@ -316,7 +316,7 @@ Một lớp một lần, một transaction: học sinh lên lớp vào lớp đ�
 
 **4.2.38 — Hoàn tác kết chuyển theo lớp và kiểm thử / Undo Rollover and Tests**  
 `BE + QA` · 1.5 MD · dep: 4.2.37  
-Hoàn tác theo lớp nguồn khi năm học mới chưa bắt đầu; chạy lại không xếp lớp trùng; dữ liệu năm cũ không bị đụng tới; lớp năm mới không mang theo trách nhiệm; chỉ nhân viên hành chính kết chuyển.
+Hoàn tác theo lớp nguồn khi năm học mới chưa bắt đầu; lớp đã kết chuyển thì báo lỗi, không chạy lại; dữ liệu năm cũ không bị đụng tới; lớp năm mới không mang theo trách nhiệm; chỉ nhân viên hành chính kết chuyển.
 
 ### SCH-07 School Profile (Thông tin trường)
 
@@ -352,9 +352,9 @@ Hệ thống sinh mã hồ sơ khi tạo hồ sơ: tiền tố HS / CB / PH cộ
 
 **4.3.2 — Xem danh bạ cán bộ / View Staff Directory**  
 `BE + Web` · 1.5 MD · dep: 4.1.4  
-Xem hồ sơ cán bộ cùng phân hiệu chính, tổ chuyên môn, viết tắt giáo viên, chức danh và loại tài khoản. School Admin và Principal xem toàn trường, Vice Principal chỉ cán bộ trong phạm vi phân hiệu mình phụ trách.
+Xem hồ sơ cán bộ cùng phân hiệu chính, tổ chuyên môn, bằng cấp và chuyên môn giảng dạy, viết tắt giáo viên, chức danh và loại tài khoản. School Admin và Principal xem toàn trường, Vice Principal chỉ cán bộ trong phạm vi phân hiệu mình phụ trách.
 
-Bấm tên một cán bộ mở trang **Hồ sơ cán bộ** (chỉ xem): thông tin cá nhân (ngày sinh, giới tính, số định danh, điện thoại, email, địa chỉ, ngày vào làm, loại tài khoản), trạng thái hồ sơ, và các trách nhiệm đang giữ rồi đã kết thúc (phụ trách phân hiệu, tổ trưởng, chủ nhiệm lớp). Kèm các cặp lớp – môn đang dạy theo thời khóa biểu đã phát hành của học kỳ hiện hành và số tiết mỗi tuần (Vice Principal chỉ lớp của phân hiệu mình phụ trách). Cán bộ ngoài phạm vi báo không tìm thấy. Sửa và ngừng hoạt động vẫn làm ở danh bạ.
+Bấm tên một cán bộ mở trang **Hồ sơ cán bộ** (chỉ xem): thông tin cá nhân (ngày sinh, giới tính, số định danh, điện thoại, email, địa chỉ, ngày vào làm, loại tài khoản), thẻ bằng cấp và chuyên môn (bằng cấp, nơi đào tạo, năm tốt nghiệp, các môn chuyên môn), trạng thái hồ sơ, và các trách nhiệm đang giữ rồi đã kết thúc (phụ trách phân hiệu, tổ trưởng, chủ nhiệm lớp). Kèm các cặp lớp – môn đang dạy theo thời khóa biểu đã phát hành của học kỳ hiện hành và số tiết mỗi tuần (Vice Principal chỉ lớp của phân hiệu mình phụ trách). Cán bộ ngoài phạm vi báo không tìm thấy. Sửa và ngừng hoạt động vẫn làm ở danh bạ.
 
 **4.3.3 — Tìm kiếm và lọc cán bộ / Search and Filter Staff**  
 `BE + Web` · 1 MD · dep: 4.3.2  
@@ -362,11 +362,11 @@ Lọc theo phân hiệu chính, tổ chuyên môn, loại tài khoản, tình tr
 
 **4.3.4 — Tạo hồ sơ cán bộ / Create Staff Profile**  
 `BE + Web` · 1.5 MD · dep: 4.3.1, 4.3.2  
-Khai hồ sơ cán bộ với Họ tên, Ngày sinh (không ở tương lai), Số định danh cá nhân (12 chữ số, duy nhất, không sửa sau khi tạo) và Phân hiệu chính đang hoạt động bắt buộc; giới tính, điện thoại, email, tổ chuyên môn, viết tắt và chức danh không bắt buộc; hệ thống sinh mã hồ sơ. Số định danh là khóa nhận diện khi import (BR-10).
+Khai hồ sơ cán bộ với Họ tên, Ngày sinh (không ở tương lai), Số định danh cá nhân (12 chữ số, duy nhất, không sửa sau khi tạo) và Phân hiệu chính đang hoạt động bắt buộc; giới tính, điện thoại, email, tổ chuyên môn, viết tắt, chức danh, bằng cấp (Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ), chuyên môn giảng dạy (ghi tự do, nhiều môn ngăn bằng dấu phẩy), nơi đào tạo, năm tốt nghiệp (4 chữ số, từ 1950 tới năm hiện tại) và ngày vào làm (không ở tương lai) không bắt buộc, nhưng có thì phải từ khi cán bộ đủ 18 tuổi (năm tốt nghiệp được sau ngày vào làm vì bằng cao nhất có thể học khi đã đi làm); hệ thống sinh mã hồ sơ. Số định danh là khóa nhận diện khi import (BR-10).
 
 **4.3.5 — Cập nhật hồ sơ cán bộ / Update Staff Profile**  
 `BE + Web` · 1 MD · dep: 4.3.4  
-Sửa họ tên, ngày sinh, giới tính, thông tin liên hệ, tổ chuyên môn, phân hiệu chính và chức danh; số định danh không sửa được. Import không bao giờ cập nhật hồ sơ cũ, mọi sửa đổi làm ở đây (BR-11).
+Sửa họ tên, ngày sinh, giới tính, thông tin liên hệ, tổ chuyên môn, phân hiệu chính, chức danh, ngày vào làm, bằng cấp, chuyên môn giảng dạy, nơi đào tạo và năm tốt nghiệp; số định danh không sửa được. Import không bao giờ cập nhật hồ sơ cũ, mọi sửa đổi làm ở đây (BR-11).
 
 **4.3.6 — Gán viết tắt giáo viên / Assign Teacher Short Code**  
 `BE + Web` · 1 MD · dep: 4.3.4  
@@ -378,7 +378,7 @@ Bị chặn nếu người đó còn giữ trách nhiệm (phụ trách phân hi
 
 **4.3.8 — Tải file mẫu import cán bộ / Download Staff Import Template**  
 `BE + Web` · 0.5 MD  
-Tải mẫu Excel cố định của danh bạ cán bộ. Mẫu này không được thêm cột, đổi tên cột hay đổi thứ tự cột (BR-11).
+Tải mẫu Excel cố định của danh bạ cán bộ gồm 14 cột: 9 cột thông tin cá nhân và phân công, cùng 5 cột tùy chọn Bằng cấp, Chuyên môn giảng dạy, Nơi đào tạo, Năm tốt nghiệp, Ngày vào làm. Mẫu này không được thêm cột, đổi tên cột hay đổi thứ tự cột (BR-11).
 
 **4.3.9 — Import cán bộ từ file Excel / Import Staff from Excel**  
 `BE + Web` · 2 MD · dep: 4.3.4, 4.3.8  
@@ -440,7 +440,7 @@ Lớp không tồn tại là lỗi; thiếu hoặc trùng số định danh là 
 
 **4.3.22 — Xem danh bạ phụ huynh / View Guardian Directory**  
 `BE + Web` · 1.5 MD · dep: 4.1.4  
-Xem hồ sơ phụ huynh cùng số điện thoại, email, địa chỉ và các con đang được liên kết; tìm theo họ tên, mã hồ sơ hoặc số điện thoại. Vice Principal chỉ thấy phụ huynh có con thuộc phân hiệu mình phụ trách và chỉ đếm các con đó.
+Xem hồ sơ phụ huynh cùng số điện thoại, email, địa chỉ và các con đang được liên kết; tìm theo họ tên, mã hồ sơ hoặc số điện thoại. Vice Principal chỉ thấy phụ huynh có con thuộc phân hiệu mình phụ trách và chỉ đếm các con đó. Tài khoản Phụ huynh do School Admin cấp ở màn Tài khoản.
 
 **4.3.23 — Tạo hồ sơ phụ huynh / Create Guardian Profile**  
 `BE + Web` · 1 MD · dep: 4.3.22  
@@ -602,11 +602,11 @@ Không thao tác được trên tiết bị khóa; tiết bù trùng khung giờ
 
 ### SCD-03 Teacher Leave & Absence (Đơn nghỉ & Xử lý giáo viên vắng)
 
-Giáo viên có menu Đơn nghỉ của tôi: danh sách đơn đã gửi kèm trạng thái, bấm một đơn đã duyệt thì mở các tiết bị ảnh hưởng và ai đang dạy. Hiệu trưởng có màn Giáo viên vắng với tab Chờ duyệt (Duyệt, Từ chối kèm lý do). Tổ trưởng có menu Giáo viên vắng của tổ: tiết Chờ xử lý của giáo viên thuộc tổ và danh sách đơn đã duyệt của tổ. Vice Principal chỉ xử lý tiết khi tổ không có tổ trưởng (BR-16).
+Giáo viên có menu Đơn nghỉ của tôi: danh sách đơn đã gửi kèm trạng thái, bấm một đơn đã duyệt thì mở các tiết bị ảnh hưởng và ai đang dạy. Hiệu trưởng có màn Giáo viên vắng gồm hai tab (Vice Principal không có màn này). Tab Đơn nghỉ: giáo viên, khoảng ngày, phạm vi, lý do, trạng thái, số tiết Còn chờ / Bỏ lỡ / Đã xử lý (chỉ với đơn đã duyệt), công tắc Hiện cả đơn đã qua, bấm dòng mở các tiết của đơn. mọi đơn toàn trường (số tiết tính trên mọi phân hiệu), ô lọc trạng thái mặc định Chờ duyệt (số đơn chờ hiện cạnh tên tab) và nút Duyệt, Từ chối kèm lý do trên dòng đơn chờ. Tab Tiết chờ xử lý: các tiết còn thiếu giáo viên của phân hiệu, chỉ xem, cột Người xử lý ghi Tổ trưởng hoặc Hiệu phó. Tổ trưởng có menu Giáo viên vắng của tổ: tiết Chờ xử lý của giáo viên thuộc tổ và danh sách đơn đã duyệt của tổ. Vice Principal chỉ xử lý tiết khi tổ không có tổ trưởng (BR-16).
 
 **4.4.25 — Gửi đơn nghỉ / Submit Teacher Leave**  
 `BE + Web` · 2 MD  
-Giáo viên gửi đơn theo ngày (từ ngày – đến ngày) hoặc theo tiết (một ngày, chọn các tiết), lý do bắt buộc. Chỉ từ hôm nay trở đi, tối đa 90 ngày, không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình; Principal nhận thông báo (BR-16).
+Giáo viên gửi đơn bằng cùng khung chọn với đơn xin nghỉ của học sinh (4.7.1): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (trong một ngày), lý do bắt buộc. Chỉ từ hôm nay trở đi, tối đa 90 ngày, không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình; Principal nhận thông báo (BR-16).
 
 **4.4.26 — Duyệt đơn và đưa tiết về Chờ xử lý / Approve Leave and Move Lessons to Pending**  
 `BE + Web` · 2 MD · dep: 4.4.25  
@@ -622,7 +622,7 @@ Teacher đủ điều kiện dạy, cùng tổ chuyên môn với môn của ti�
 
 **4.4.29 — Xử lý tiết chờ bằng cách chọn giáo viên dạy thay / Resolve by Substitute Teacher**  
 `BE + Web` · 2 MD · dep: 4.4.28  
-Tổ trưởng của tổ giáo viên nghỉ chọn giáo viên dạy thay cho từng tiết, có hiệu lực ngay, không qua bước duyệt. Vice Principal làm tương tự trên màn Giáo viên vắng hoặc lưới Điều chỉnh, chỉ khi tổ không có tổ trưởng hoặc tiết trống do khóa tài khoản; tiết của đơn mà tổ có tổ trưởng bị từ chối. Giáo viên dạy thay và học sinh được báo, giáo viên dạy thay nhận email.
+Tổ trưởng của tổ giáo viên nghỉ chọn giáo viên dạy thay cho từng tiết, có hiệu lực ngay, không qua bước duyệt. Vice Principal làm tương tự trên lưới Điều chỉnh của màn Lịch dạy (màn nhắc số tiết đang chờ, ô chọn lớp đánh dấu lớp có tiết chờ, nút tới tiết gần nhất; thông báo tiết chờ mở thẳng màn Lịch dạy), chỉ khi tổ không có tổ trưởng (kể cả khi người nghỉ là tổ trưởng duy nhất của tổ) hoặc tiết trống do khóa tài khoản; tiết của đơn mà tổ có tổ trưởng bị từ chối. Giáo viên dạy thay và học sinh được báo, giáo viên dạy thay nhận email.
 
 **4.4.30 — Xử lý tiết chờ bằng cách hủy / Resolve by Cancelling**  
 `BE + Web` · 0.5 MD · dep: 4.4.27  
@@ -642,21 +642,21 @@ Màn hình Lịch dạy của Vice Principal chỉ xem phân hiệu mình. Khi c
 
 **4.4.34 — Kiểm thử đơn nghỉ và xử lý giáo viên vắng / Leave and Absence Tests**  
 `QA` · 2 MD · dep: 4.4.26, 4.4.29, 4.4.32  
-Gửi đơn kiểm ngày, tiết, trùng đơn, tối đa 90 ngày; chỉ Principal duyệt, từ chối có lý do; duyệt đưa tiết mọi phân hiệu về Chờ xử lý và để trống giáo viên; tổ trưởng chỉ xử lý giáo viên tổ mình; Vice Principal chỉ xử lý khi tổ không có tổ trưởng; tiết đã kết thúc bị khóa; rút đơn; kiểm phân quyền từng điểm cuối.
+Gửi đơn kiểm ngày, tiết, trùng đơn, tối đa 90 ngày; chỉ Principal duyệt, từ chối có lý do; duyệt đưa tiết mọi phân hiệu về Chờ xử lý và để trống giáo viên; tổ trưởng chỉ xử lý giáo viên tổ mình; Vice Principal chỉ xử lý khi tổ không có tổ trưởng khác người nghỉ; tổ trưởng nghỉ thì không tự xử lý tiết của mình; tiết đã kết thúc bị khóa; rút đơn; kiểm phân quyền từng điểm cuối.
 
 **4.4.38 — Từ chối đơn nghỉ kèm lý do / Reject Leave with Reason**  
 `BE + Web` · 1 MD · dep: 4.4.26  
 Principal từ chối đơn Chờ duyệt, lý do bắt buộc tối đa 300 ký tự; giáo viên được báo và thấy lý do; lịch không đổi. Ghi Audit.
 
-### SCD-04 Teaching Responsibility View (Phụ trách chuyên môn)
+### SCD-04 Teaching Load View (Tải giảng dạy)
 
 **4.4.35 — Tính phụ trách chuyên môn từ thời khóa biểu / Derive Subject Responsibility from Timetable**  
 `BE` · 2 MD · dep: 4.4.11  
 Không có bảng riêng, không nhập tay: tính mỗi khi cần. Với mỗi lớp, lấy phiên bản Đã phát hành mới nhất của lớp trong học kỳ hiện hành; lớp không có trong lần Phát hành sau vẫn theo phiên bản trước đó của nó. Giáo viên có tiết của một môn trong phiên bản ấy đang phụ trách chuyên môn môn đó ở lớp đó; số tiết mỗi tuần là số ô của (lớp, môn, giáo viên). Một (lớp, môn) có thể có nhiều giáo viên. Điều chỉnh lịch và dạy thay chỉ đổi lịch dạy nên không đổi kết quả. Là nguồn quyền cho giao bài, xem kết quả bài làm, phân tích bằng AI và hộp thư (BR-14, BR-21, BR-22, BR-23, BR-25).
 
-**4.4.36 — Xem phụ trách chuyên môn toàn trường / View Subject Responsibility**  
+**4.4.36 — Màn hình Tải giảng dạy / Teaching Load View**  
 `BE + Web` · 2.5 MD · dep: 4.4.35  
-Màn hình chỉ đọc của Principal và Vice Principal, nằm dưới menu Thời khóa biểu. Bảng ba cột: Giáo viên, Phụ trách, Tổng tiết. Mỗi giáo viên một dòng; cột Phụ trách là các hộp, mỗi hộp một mục `Môn Lớp — số tiết`, tự xuống dòng, sắp theo môn rồi lớp, không hiện phân hiệu của lớp. Tổng tiết là tổng số tiết mỗi tuần của giáo viên qua mọi phân hiệu. Bộ lọc Phân hiệu (mặc định là phân hiệu đầu tiên xem được), Môn và ô tìm theo giáo viên, môn hoặc lớp (không phân biệt hoa thường và dấu); lọc phân hiệu chỉ chọn giáo viên có tiết ở phân hiệu đó, còn mỗi dòng vẫn hiện đủ mục của giáo viên ở mọi phân hiệu. Không có cảnh báo tải, không xuất Excel (BR-14, mục 2.3).
+Màn hình Tải giảng dạy, chỉ đọc, của Principal và Vice Principal, nằm dưới menu Thời khóa biểu: phụ trách chuyên môn và tổng tiết của từng giáo viên. Bảng ba cột: Giáo viên, Phụ trách, Tổng tiết. Mỗi giáo viên một dòng; cột Phụ trách là các hộp, mỗi hộp một mục `Môn Lớp — số tiết`, tự xuống dòng, sắp theo môn rồi lớp, không hiện phân hiệu của lớp. Tổng tiết là tổng số tiết mỗi tuần của giáo viên qua mọi phân hiệu. Bộ lọc Phân hiệu (mặc định là phân hiệu đầu tiên xem được), Môn và ô tìm theo giáo viên, môn hoặc lớp (không phân biệt hoa thường và dấu); lọc phân hiệu chỉ chọn giáo viên có tiết ở phân hiệu đó, còn mỗi dòng vẫn hiện đủ mục của giáo viên ở mọi phân hiệu. Không có cảnh báo tải, không xuất Excel (BR-14, mục 2.3).
 
 **4.4.37 — Kiểm thử phụ trách chuyên môn / Subject Responsibility Tests**  
 `QA` · 1.5 MD · dep: 4.4.35, 4.4.36  
@@ -706,7 +706,7 @@ Mỗi bản ghi lưu người nhập, thời điểm và cờ nhập bù ngay tr
 
 **4.5.10 — Suy nhãn có phép và không phép / Derive Excused Label**  
 `BE` · 1.5 MD · dep: 4.5.3  
-KHÔNG LƯU, luôn tính lúc đọc: Vắng + có đơn Đã duyệt phủ ngày của tiết và đúng buổi (đơn theo tiết lẻ chỉ phủ các tiết đã chọn) thì là Vắng có phép, còn lại là Vắng không phép. Đơn duyệt muộn tự đổi nhãn các buổi vắng đã ghi, không cần chạy lại gì (BR-18).
+KHÔNG LƯU, luôn tính lúc đọc: Vắng + có đơn Đã duyệt phủ tiết đó (đơn cả ngày phủ mọi tiết trong khoảng ngày; đơn theo buổi hoặc theo tiết chỉ phủ các khung giờ đã chọn) thì là Vắng có phép, còn lại là Vắng không phép. Đơn duyệt muộn tự đổi nhãn các buổi vắng đã ghi, không cần chạy lại gì (BR-18).
 
 **4.5.11 — Xem chuyên cần của mình / View Own Attendance**  
 `BE + Web + Mobile` · 2 MD · dep: 4.5.10  
@@ -850,11 +850,11 @@ Tổng điểm các phần đúng 10 và chia câu không dư thiếu; phần c�
 
 **4.7.1 — Gửi đơn xin nghỉ / Submit Leave Request**  
 `BE + Web + Mobile` · 2 MD · dep: 4.3.25, 4.3.30  
-Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Đơn chọn từ ngày – đến ngày và buổi (cả ngày / sáng / chiều) hoặc một số tiết lẻ (tiết 1–5) của buổi sáng hay chiều, kèm lý do; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Có thể gửi nhiều ngày rời nhau trong một lượt: mỗi ngày thành một đơn riêng với buổi hoặc tiết riêng, cả lượt chỉ được nhận khi mọi ngày hợp lệ. Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
+Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Dùng chung khung chọn phạm vi với đơn nghỉ của giáo viên (4.4.25): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (ba kiểu sau chỉ trong một ngày, lưu là các khung giờ đã chọn), kèm lý do; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Danh sách đơn ghi phạm vi bằng cùng một nhãn ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"). Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
 
 **4.7.2 — Kiểm xung đột đơn theo ngày và buổi / Check Leave Request Overlap**  
 `BE` · 1.5 MD · dep: 4.7.1  
-Hai đơn Chờ duyệt hoặc Đã duyệt của cùng một học sinh xung đột khi chồng ngày VÀ chồng buổi VÀ chồng tiết; một đơn cả ngày chồng với mọi đơn khác, đơn nghỉ cả buổi chồng mọi tiết của buổi đó, hai đơn nghỉ theo tiết chỉ chồng khi có tiết chung. Nhờ vậy xin nghỉ sáng và chiều cùng một ngày bằng hai đơn riêng là hợp lệ (BR-19).
+Hai đơn Chờ duyệt hoặc Đã duyệt của cùng một học sinh xung đột khi chồng ngày VÀ (một bên nghỉ cả ngày hoặc có tiết chung) — cùng quy tắc với đơn nghỉ của giáo viên. Nhờ vậy xin nghỉ sáng và chiều cùng một ngày bằng hai đơn riêng là hợp lệ (BR-19).
 
 **4.7.3 — Xem danh sách đơn đã gửi / View Submitted Leave Requests**  
 `BE + Web + Mobile` · 1 MD · dep: 4.7.1  
@@ -944,7 +944,7 @@ Phụ huynh không tạo được hội thoại với giáo viên không dạy c
 
 **4.8.1 — Phát thông báo theo danh sách sự kiện đóng / Dispatch Event Notifications**  
 `BE` · 2 MD · dep: 4.1.4  
-Thông báo chỉ trong ứng dụng; email báo giáo viên khi lịch dạy của họ đổi là việc riêng ở 4.4.23, không thuộc danh sách này. Danh sách sự kiện là DANH SÁCH ĐÓNG: phát hành thời khóa biểu, tiết bị đổi — hủy — thêm bù — có giáo viên dạy thay — trả lại giáo viên khi xóa khai báo vắng, tiết chuyển Chờ xử lý, bài mới được giao, tin nhắn mới (BR-26).
+Thông báo chỉ trong ứng dụng; email báo giáo viên khi lịch dạy của họ đổi là việc riêng ở 4.4.23, không thuộc danh sách này. Danh sách sự kiện là DANH SÁCH ĐÓNG: phát hành thời khóa biểu, tiết bị đổi — hủy — thêm bù — có giáo viên dạy thay — trả lại giáo viên khi xóa khai báo vắng, tiết chuyển Chờ xử lý, bài mới được giao, tin nhắn mới, và các thông báo của luồng điểm ở 4.10.12 (BR-26).
 
 **4.8.2 — Xem trung tâm thông báo / View Notification Center**  
 `BE + Web + Mobile` · 1.5 MD · dep: 4.8.1  
@@ -1024,15 +1024,15 @@ Chỉ số so 4 tuần gần nhất với 4 tuần liền trước, kèm 8 giá 
 
 **4.9.2 — Tình hình toàn trường, phân hiệu, tổ và lớp / View Situation Boards**  
 `BE + Web` · 5 MD · dep: 4.9.1  
-Mỗi vai trò một màn tổng quan, cùng một khung: bốn thẻ số (việc tồn đọng hiện trên thẻ liên quan), nhóm Chuyên cần (Giảng dạy ở màn tổ) và nhóm Rèn luyện; không có danh sách hay bảng so sánh chi tiết (mục 5.1). Biểu đồ theo tuần chỉ một đường (màn lớp thêm đường xám trung bình khối); so sánh nhiều nhóm dùng thanh ngang một màu. Principal và Vice Principal: đường chuyên cần, cơ cấu điểm danh hoặc danh sách tiết hôm nay, theo phân hiệu, theo khối, theo thứ, đường nộp bài, bài rèn luyện theo khối. Tổ trưởng: tiết bị ảnh hưởng theo tuần, tải dạy, đường nộp bài, bài rèn luyện theo môn. Chủ nhiệm: lớp so với khối, cơ cấu điểm danh, đường nộp bài, bài rèn luyện theo môn. Thiếu dữ liệu thì ẩn mức thay đổi hoặc đường xu hướng. Giáo viên không giữ trách nhiệm nào không có Bảng điều khiển; Trang chủ tách riêng, không hiển thị số liệu.
+Mỗi vai trò một màn tổng quan, cùng một khung: bốn thẻ số (việc tồn đọng hiện trên thẻ liên quan), nhóm Chuyên cần (Giảng dạy ở màn tổ) và nhóm Học tập; bài tập về nhà còn một thẻ; không có danh sách hay bảng so sánh chi tiết (mục 5.1). Biểu đồ theo tuần chỉ một đường (màn lớp thêm đường xám trung bình khối); so sánh nhiều nhóm dùng thanh ngang một màu. Principal và Vice Principal dùng chung một màn: thẻ chuyên cần (kèm vắng không phép), tiết bị ảnh hưởng, nhập điểm, bài tập về nhà; dải cuối năm (duyệt kết quả năm → xét hè → kết chuyển); đường chuyên cần, cơ cấu điểm danh, chuyên cần theo phân hiệu hoặc theo khối; sổ điểm nhập chậm và học sinh cần chú ý trong học kỳ, hết hạn nhập thì phân bố mức học tập, rèn luyện theo khối; Vice Principal thêm số học sinh chờ xếp lớp và tiết chờ xử lý. Chuyên cần chỉ tính tiết hôm nay khi đã điểm danh. Tổ trưởng: tiết bị ảnh hưởng theo tuần, tải dạy; nhập điểm của tổ theo giáo viên và tỷ lệ dưới 5,0 theo lớp từng môn (trong số em đã có điểm giữa kỳ), hết hạn nhập thì phân bố điểm trung bình môn. Chủ nhiệm: lớp so với khối, cơ cấu điểm danh; môn chưa đủ điểm, số em chưa xếp rèn luyện, em cần chú ý có tên, hết hạn nhập thì phân bố học lực, rèn luyện của lớp; dải việc hè khi chưa duyệt sau hè. Thiếu dữ liệu thì ẩn mức thay đổi hoặc đường xu hướng. Giáo viên không giữ trách nhiệm nào không có Bảng điều khiển; Trang chủ tách riêng, không hiển thị số liệu.
 
 **4.9.3 — Hỏi đáp số liệu với MSMS AI / Ask MSMS AI About Figures**  
 `BE + Web` · 4 MD · dep: 4.9.1, 4.9.2  
-Principal, Vice Principal hỏi bằng câu tự do để báo cáo, so sánh, xếp hạng chuyên cần, bài tập về nhà, giáo viên vắng, tải dạy (BR-29). Backend khai báo cho AI bảy truy vấn chỉ đọc (chuyên cần theo phân hiệu, khối, lớp, tuần, thứ, tiết, tính trên tổng lượt cần điểm danh của các tiết đã diễn ra và trả kèm số lượt chưa điểm danh, vắng có phép, vắng không phép; học sinh vắng nhiều, vắng không phép, vắng liền; bài tập theo phân hiệu, khối, lớp, môn, giáo viên giao bài, tuần, mức nhận thức, chủ đề, kèm số bài đã giao và đang mở; xếp hạng học sinh theo điểm, tỷ lệ nộp, chuyên cần kèm điều kiện ghép; tình hình một học sinh; giáo viên vắng và tiết bị ảnh hưởng theo tổ, giáo viên, tuần; tải dạy theo giáo viên, tổ) cùng một lệnh vẽ biểu đồ từ kết quả truy vấn. Mỗi truy vấn chặn phạm vi, lọc phân hiệu, khối, lớp, tổ, môn, kỳ (tuần này, 4 tuần, tháng, học kỳ, tự chọn), so với kỳ trước. Danh mục phân hiệu, lớp, tổ, môn đi kèm lời nhắc hệ thống. Câu hỏi chưa rõ chỉ số, đối tượng hay phạm vi thì AI hỏi lại một câu ngắn thay vì đoán truy vấn; thiếu kỳ thì mặc định 4 tuần qua và kỳ đã dùng hiện ở nhãn phạm vi; mỗi câu hỏi số liệu gọi lại truy vấn, không dùng số của lượt trước. Người chỉ đi ra dưới dạng mã HS#, GV#; tên hoặc mã thật trong câu hỏi đổi thành mã trước khi gửi, mã trong câu trả lời đổi lại thành tên. Vòng gọi truy vấn tối đa 4, vòng cuối buộc AI trả lời; mỗi tài khoản tối đa 6 câu một phút; model chat cấu hình riêng (Ai:ChatModel). Web: bấm avatar trên màn Tình hình thì màn chat chiếm vùng nội dung, câu trả lời dùng hết bề ngang cột chat, theo bố cục cố định (nhãn phạm vi và kỳ do Backend ghi từ đúng các truy vấn đã chạy, không do AI viết, nên người đọc luôn thấy điều đã được hỏi; câu hỏi lại không có nhãn này; câu kết luận, thẻ số chính, bảng xếp hạng đánh số, khung gợi ý) kèm biểu đồ thanh hoặc đường, không có dòng liệt kê truy vấn đã dùng; gõ @ để chọn học sinh, giáo viên trong phạm vi, tên đã chọn hiện thành nhãn xanh dương ngay trong ô nhập và trong câu đã gửi; hội thoại chỉ nằm trong tab, gửi kèm 20 lượt gần nhất.
+Principal, Vice Principal hỏi bằng câu tự do để báo cáo, so sánh, xếp hạng chuyên cần, giáo viên vắng và tải dạy, bài tập về nhà, điểm và xếp loại, học sinh (BR-29). Backend khai báo cho AI năm truy vấn chỉ đọc: **attendance** (tỷ lệ chuyên cần theo phân hiệu, khối, lớp, tuần, thứ, tiết, tính trên tổng lượt cần điểm danh của những ngày trước hôm nay cộng tiết hôm nay đã điểm danh, kèm số lượt chưa điểm danh, vắng có phép, vắng không phép; hoặc học sinh vắng nhiều, vắng không phép, vắng liền); **teaching** (giáo viên vắng và tiết bị ảnh hưởng theo tổ, giáo viên, tuần; hoặc tải dạy theo thời khóa biểu hiện hành, so với trung bình tổ); **homework** (bài tập về nhà theo phân hiệu, khối, lớp, môn, giáo viên giao bài, tuần, mức nhận thức, chủ đề, kèm số bài đã giao và đang mở); **grades** (tiến độ nhập điểm theo lớp, môn, giáo viên, tổ; điểm trung bình môn và số em dưới 5,0, tạm tính giữa học kỳ; số em theo mức học lực, rèn luyện sau hạn nhập điểm, cả năm thêm danh hiệu và lên lớp, ở lại khi năm đã duyệt); **students** (xếp hạng theo một tiêu chí, không có hạng tổng hợp; em cần chú ý kèm lý do; hồ sơ một em với thứ hạng trong lớp ở từng chỉ số) cùng một lệnh vẽ biểu đồ từ kết quả truy vấn. Mỗi truy vấn chặn phạm vi, lọc phân hiệu, khối, lớp, tổ, môn, giáo viên, học sinh; chọn năm học (năm cũ chỉ có số tổng hợp) và kỳ (hôm nay, tuần, 4 tuần, tháng, học kỳ, năm học, tự chọn; điểm theo học kỳ I, II, cả năm), so với kỳ trước. Danh mục năm học, phân hiệu, lớp, tổ, môn đi kèm lời nhắc hệ thống. Câu hỏi chưa rõ chỉ số, đối tượng, tiêu chí xếp hạng hay môn thì AI hỏi lại một câu ngắn thay vì đoán; truy vấn thiếu tham số bắt buộc trả lỗi nói rõ cần hỏi lại điều gì; thiếu kỳ thì dùng mặc định và kỳ đã dùng hiện ở nhãn phạm vi; số trống nói là chưa có số liệu, không viết thành 0; số tạm tính ghi rõ tạm tính; mỗi câu hỏi số liệu gọi lại truy vấn, không dùng số của lượt trước. Người chỉ đi ra dưới dạng mã HS#, GV#; tên hoặc mã thật trong câu hỏi đổi thành mã trước khi gửi, mã trong câu trả lời đổi lại thành tên. Vòng gọi truy vấn tối đa 4, vòng cuối buộc AI trả lời; mỗi tài khoản tối đa 6 câu một phút; model chat cấu hình riêng (Ai:ChatModel). Web: bấm avatar trên màn Tình hình thì màn chat chiếm vùng nội dung, câu trả lời dùng hết bề ngang cột chat, theo bố cục cố định (nhãn phạm vi và kỳ do Backend ghi từ đúng các truy vấn đã chạy, không do AI viết, nên người đọc luôn thấy điều đã được hỏi; câu hỏi lại không có nhãn này; câu kết luận, thẻ số chính, bảng xếp hạng đánh số, khung gợi ý) kèm biểu đồ thanh hoặc đường (không vẽ khi chỉ một dòng hay mọi dòng cùng số), không có dòng liệt kê truy vấn đã dùng; gõ @ để chọn học sinh, giáo viên trong phạm vi, tên đã chọn hiện thành nhãn xanh dương ngay trong ô nhập và trong câu đã gửi; hội thoại chỉ nằm trong tab, gửi kèm 20 lượt gần nhất.
 
 **4.9.4 — Thống kê hệ thống / System Statistics**  
 `BE + Web` · 2 MD · dep: —  
-School Admin xem quy mô trường, tài khoản theo loại, dữ liệu cần bổ sung (học sinh chưa xếp lớp, học sinh chưa liên kết phụ huynh, cán bộ chưa có tài khoản, giáo viên chưa thuộc tổ chuyên môn; chỉ hiện mục lớn hơn 0 và mỗi dòng mở màn hình sửa; không có mục về trách nhiệm vì School Admin không gán trách nhiệm), hoạt động nhật ký 7 ngày gần nhất và tiến độ phát hành thời khóa biểu theo phân hiệu.
+School Admin xem quy mô trường, tài khoản theo loại, dữ liệu cần bổ sung (cán bộ chưa có tài khoản, học sinh đang học chưa có tài khoản, phụ huynh của học sinh đang học chưa có tài khoản, giáo viên chưa thuộc tổ chuyên môn; chỉ hiện mục lớn hơn 0 và mỗi dòng mở màn hình sửa; không có mục về trách nhiệm vì School Admin không gán trách nhiệm), hoạt động nhật ký 7 ngày gần nhất và tiến độ phát hành thời khóa biểu theo phân hiệu.
 
 **4.9.5 — Trang chủ / Home**  
 `Web + Mobile` · 2 MD · dep: 4.2.15, 4.2.17, 4.2.21, 4.2.42, 4.4.15  
@@ -1040,7 +1040,7 @@ Màn đầu tiên của mọi loại tài khoản. Trên web cùng một nội d
 
 **4.9.6 — Kiểm thử phạm vi Bảng điều khiển / Board Scope Tests**  
 `QA` · 1.5 MD · dep: 4.9.2, 4.9.3  
-Vice Principal không xem được số liệu phân hiệu khác (gọi kèm phân hiệu khác bị từ chối) và không có mục lớp chưa có chủ nhiệm; chủ nhiệm chỉ thấy lớp mình, tổ trưởng chỉ thấy tổ mình, người không giữ trách nhiệm bị từ chối; vắng có phép không tính vào vắng không phép; vắng liên tiếp đứt khi có một ngày có mặt; tỷ lệ nộp chỉ tính bài đã hết hạn; tiết bị ảnh hưởng gồm dạy thay, hủy và Chờ xử lý, không gồm tiết hủy vì ngày nghỉ; màn tổ tính tỷ lệ nộp kỳ trước trên đủ 4 tuần. MSMS AI (dùng AI giả): truy vấn phân hiệu khác của Vice Principal bị từ chối; kết quả truy vấn chỉ có mã, không có tên hay mã thật; tên trong câu hỏi và lịch sử đổi thành mã trước khi gửi; mã ngoài phạm vi không đổi thành tên; vòng gọi dừng ở giới hạn; xếp hạng bỏ em dưới 3 bài; tải dạy không so với trung bình tổ khi tổ dưới 3 người; tình hình một em chuyển lớp giữa kỳ vẫn tính phần ở lớp cũ; danh sách vắng không có em đã rời lớp; số tiết chờ người dạy theo đúng giáo viên được hỏi; kỳ chưa tới báo chưa có số liệu; bài tập theo giáo viên tính theo người giao, đếm cả bài chưa tới hạn; biểu đồ lấy đúng số của truy vấn; AI lỗi trả thông báo đọc được; Teacher bị từ chối.
+Vice Principal không xem được số liệu phân hiệu khác (gọi kèm phân hiệu khác bị từ chối) và không có mục lớp chưa có chủ nhiệm; chủ nhiệm chỉ thấy lớp mình, tổ trưởng chỉ thấy tổ mình, người không giữ trách nhiệm bị từ chối; vắng có phép không tính vào vắng không phép; vắng liên tiếp đứt khi có một ngày có mặt; tỷ lệ nộp chỉ tính bài đã hết hạn; tiết bị ảnh hưởng gồm dạy thay, hủy và Chờ xử lý, không gồm tiết hủy vì ngày nghỉ; màn tổ tính tỷ lệ nộp kỳ trước trên đủ 4 tuần. MSMS AI (dùng AI giả): truy vấn phân hiệu khác của Vice Principal bị từ chối; kết quả truy vấn chỉ có mã, không có tên hay mã thật; tên trong câu hỏi và lịch sử đổi thành mã trước khi gửi; mã ngoài phạm vi không đổi thành tên; vòng gọi dừng ở giới hạn; xếp hạng bỏ em dưới 3 bài; xếp hạng không nói tiêu chí và điểm trung bình môn không nói môn trả lỗi để hỏi lại; tiết hôm nay chưa điểm danh không tính vào chuyên cần; mức học lực trước hạn nhập điểm báo chưa có; điểm giữa học kỳ ghi tạm tính; năm học cũ đọc đúng năm đó và kết quả đã duyệt; em dưới 5,0 có trong danh sách cần chú ý kèm môn, em chưa có điểm giữa kỳ thì chưa xét; tải dạy không so với trung bình tổ khi tổ dưới 3 người; tình hình một em chuyển lớp giữa kỳ vẫn tính phần ở lớp cũ; danh sách vắng không có em đã rời lớp; số tiết chờ người dạy theo đúng giáo viên được hỏi; kỳ chưa tới báo chưa có số liệu; bài tập theo giáo viên tính theo người giao, đếm cả bài chưa tới hạn; biểu đồ lấy đúng số của truy vấn, không vẽ khi mọi dòng cùng số; AI lỗi trả thông báo đọc được; Teacher bị từ chối.
 
 ### ADM-02 Audit Log (Nhật ký kiểm toán)
 
@@ -1070,7 +1070,7 @@ Không có API sửa hay xóa nhật ký; quyền CSDL chặn UPDATE và DELETE;
 
 ---
 
-## 4.10 GRD — Grades & Year Results (Điểm & Kết quả năm học)
+## 4.10 GRD — Grades & Year Results (Điểm & đánh giá)
 
 ### GRD-01 Gradebook (Sổ điểm)
 
@@ -1080,42 +1080,52 @@ School Admin đặt môn chấm điểm hoặc chỉ nhận xét và số cột 
 
 **4.10.2 — Đặt thời hạn nhập điểm của học kỳ / Set Grade Entry Window**  
 `BE + Web` · 1 MD · dep: 4.2.15  
-School Admin hoặc nhân viên hành chính đặt từ ngày – đến ngày nhập điểm cho từng học kỳ trên màn Năm học; chưa đặt thì theo ngày đầu và cuối học kỳ (BR-31).
+Màn Thời hạn nhập điểm (menu Điểm & đánh giá): Principal đặt, Vice Principal chỉ xem; School Admin và nhân viên hành chính không có quyền điểm. Mỗi học kỳ một thẻ: khoảng được nhập điểm, trạng thái (Đang mở · còn N ngày / Chưa tới hạn / Đã hết hạn / Khóa hẳn), dải thời gian gồm học kỳ, khoảng nhập điểm và mốc hôm nay; nút Đổi hạn sửa ngay trên thẻ, nút Về theo ngày học kỳ khi đã đặt riêng. Chưa đặt thì theo ngày đầu và cuối học kỳ; bắt đầu không trước ngày đầu học kỳ, kết thúc muộn nhất 30 ngày sau ngày cuối (BR-31). Hạn này khóa cả sổ điểm và rèn luyện của học kỳ.
 
 **4.10.3 — Nhập điểm trên sổ điểm / Enter Scores in Gradebook**  
 `BE + Web` · 3 MD · dep: 4.10.1, 4.10.2  
-Sổ điểm (lớp, môn, học kỳ) dạng lưới: giáo viên đang dạy nhập thường xuyên và giữa kỳ, môn nhận xét nhập cả cuối kỳ (Đạt / Chưa đạt); điểm 0–10 một chữ số thập phân; tính ĐTBmhk và ĐTBmcn theo công thức chung (BR-30). Giáo viên chủ nhiệm xem sổ mọi môn của lớp mình.
+Sổ điểm (lớp, môn, học kỳ) dạng lưới: chỉ giáo viên đang dạy (theo thời khóa biểu đã phát hành) nhập đủ thường xuyên, giữa kỳ, cuối kỳ (môn nhận xét: Đạt / Chưa đạt); điểm 0–10 một chữ số thập phân; tính ĐTBmhk và ĐTBmcn theo công thức chung (BR-30). Principal, Vice Principal (phân hiệu mình) và chủ nhiệm (mọi môn của lớp mình) chỉ xem. Mở thẳng một sổ qua liên kết từ màn Kết quả học tập.
 
 **4.10.4 — Khóa sổ và mở lại sổ điểm / Lock and Reopen Gradebook**  
 `BE + Web` · 2 MD · dep: 4.10.3  
-Ngoài thời hạn, sau khi chốt tổng kết lớp hoặc khi năm học đã duyệt kết quả thì sổ chỉ xem; Principal mở lại một (lớp, môn, học kỳ) tới một ngày, tối đa 30 ngày, ghi Audit (BR-31).
+Ngoài thời hạn hoặc khi năm học đã duyệt kết quả thì sổ tự khóa, chỉ xem; không có bước chốt tay. Principal mở lại một (lớp, môn, học kỳ) tới một ngày, tối đa 30 ngày, kèm lý do, ghi Audit: trên màn Thời hạn nhập điểm (chọn học kỳ, lớp theo khối, môn có trong thời khóa biểu đã phát hành, ngày tự khóa với lối tắt 3 / 7 / 14 / 30 ngày) hoặc ngay trên sổ điểm. Màn Thời hạn nhập điểm liệt kê sổ đang mở (lớp, môn, học kỳ, mở đến, lý do, người mở) và cho đóng sớm; Vice Principal chỉ thấy sổ của phân hiệu mình (BR-31).
 
-### GRD-02 Class Summary (Tổng kết lớp)
+### GRD-02 Conduct and Academic Results (Rèn luyện và Kết quả học tập)
 
-**4.10.5 — Xếp hạnh kiểm và chốt tổng kết lớp / Conduct and Close Class Summary**  
-`BE + Web` · 3 MD · dep: 4.10.3  
-Chủ nhiệm xếp hạnh kiểm và nhận xét; hệ thống xếp mức học tập theo TT22; Principal hoặc Vice Principal (phân hiệu mình) chốt khi đủ dữ liệu và mở lại khi chưa duyệt kết quả năm (BR-32).
+**4.10.5 — Rèn luyện / Conduct**  
+`BE + Web` · 2 MD · dep: 4.10.2  
+Màn Rèn luyện: chủ nhiệm xếp mức Tốt / Khá / Đạt / Chưa đạt (nút bấm một chạm) và nhận xét cho học kỳ I, học kỳ II, cả năm (cả năm hiện kèm mức hai học kỳ để đối chiếu); điền nhanh cho em chưa xếp (Tốt, hoặc cả năm lấy theo học kỳ II). Mở theo thời hạn nhập của học kỳ (cả năm theo học kỳ II), khóa hẳn khi năm học đã duyệt. Principal, Vice Principal (phân hiệu mình) xem (BR-32).
 
-### GRD-03 Year Results (Kết quả năm học)
+**4.10.6 — Kết quả học tập / Academic Results**  
+`BE + Web` · 2 MD · dep: 4.10.3, 4.10.5  
+Màn Kết quả học tập: chọn học kỳ I, II hoặc cả năm và lớp; mỗi học sinh một dòng gồm điểm trung bình hoặc Đ/CĐ từng môn, mức học tập, rèn luyện, số ngày nghỉ, danh hiệu (cả năm); thanh phân bố mức học tập của lớp ở trên. Chỉ xem, tính thẳng từ sổ điểm và rèn luyện; bấm tên môn để mở sổ điểm môn đó; xuất Excel mỗi lớp một sheet. Principal toàn trường, Vice Principal phân hiệu mình, chủ nhiệm lớp mình (BR-32).
 
-**4.10.6 — Duyệt kết quả năm học / Approve Year Results**  
-`BE + Web` · 3 MD · dep: 4.10.5  
-Principal duyệt khi mọi lớp đã chốt hai học kỳ: chụp mức học tập, rèn luyện, số buổi nghỉ, danh hiệu Xuất sắc hoặc Giỏi và quyết định lên lớp, ở lại, kiểm tra lại, rèn luyện hè; nghỉ quá 45 buổi thì ở lại lớp. Hủy duyệt chỉ khi chưa duyệt xét hè và chưa kết chuyển (BR-33).
+### GRD-03 Year-End Review (Xét duyệt cuối năm)
 
-**4.10.7 — Xét hè / Summer Review**  
-`BE + Web` · 2.5 MD · dep: 4.10.6  
-Nhân viên hành chính nhập điểm kiểm tra lại các môn chưa đạt, chủ nhiệm đánh giá rèn luyện hè, Principal duyệt; điểm kiểm tra lại thay kết quả cả năm của môn, ai chưa đủ thì ở lại lớp (BR-33).
+**4.10.7 — Duyệt kết quả năm học / Approve Year Results**  
+`BE + Web` · 3 MD · dep: 4.10.6  
+Màn Xét duyệt cuối năm: trước khi duyệt hiện kết quả dự kiến của từng học sinh và các ô đếm Lên lớp / Kiểm tra lại / Rèn luyện hè / Ở lại lớp / Chưa đủ dữ liệu (bấm ô để lọc danh sách). Principal duyệt khi mọi học sinh đủ điểm và rèn luyện cả năm: chụp mức học tập, rèn luyện, số ngày nghỉ, danh hiệu Xuất sắc hoặc Giỏi và quyết định lên lớp, ở lại, kiểm tra lại, rèn luyện hè vào kết quả năm học; nghỉ quá 45 ngày thì ở lại lớp; sổ điểm và rèn luyện khóa hẳn. Hủy duyệt chỉ khi chưa duyệt sau hè và chưa kết chuyển (BR-33).
 
-**4.10.8 — Xuất kết quả và xem kết quả ở hồ sơ học sinh / Export Results and Student Profile**  
-`BE + Web` · 1.5 MD · dep: 4.10.6  
-Xuất kết quả năm học ra Excel theo bộ lọc; hồ sơ học sinh có thẻ Kết quả học tập các năm đã duyệt.
+**4.10.8 — Xét sau hè / Summer Review**  
+`BE + Web` · 2 MD · dep: 4.10.7  
+Giáo viên đã dạy môn của lớp trong năm (theo thời khóa biểu đã phát hành của học kỳ cuối có xếp môn) nhập điểm kiểm tra lại môn mình, chủ nhiệm đánh giá rèn luyện hè, Principal nhập thay được cả hai rồi duyệt sau hè, chỉ khi đã nhập đủ cho mọi em xét hè; điểm kiểm tra lại thay kết quả cả năm của môn, ai vẫn chưa đạt thì ở lại lớp. Kết quả đã duyệt hiện ở hồ sơ học sinh (người có quyền điểm) và là đầu vào của kết chuyển; nhân viên hành chính kết chuyển chỉ thấy lên lớp / ở lại / hoàn thành chương trình (BR-33, BR-34).
 
-### GRD-04 Final Score Import (Nhập điểm cuối kỳ bằng Excel)
+### GRD-04 Gradebook Excel (Excel của sổ điểm)
 
-**4.10.9 — Import điểm cuối kỳ / Import Final Scores**  
+**4.10.9 — Tải và nhập file Excel của sổ / Gradebook Excel**  
 `BE + Web` · 2.5 MD · dep: 4.10.3  
-Nhân viên hành chính tải mẫu theo lớp và môn, điền điểm cuối kỳ rồi import một bước: validate toàn file, có lỗi thì không ghi gì và trả bảng lỗi theo dòng; thành công ghi Audit (BR-11, BR-30).
+Mỗi sổ một file: Tải file mẫu điền sẵn học sinh, các cột của sổ và điểm đã có (ô được nhập nền trắng, ô khóa nền xám, ĐTB học kỳ tự tính trong file); người chỉ xem dùng cùng file làm bản xuất. Nhập từ Excel (chỉ giáo viên dạy sổ, khi sổ đang mở): kiểm toàn file (đúng sổ, đủ cột, mã học sinh thuộc lớp, không trùng, điểm 0–10 một chữ số thập phân hoặc Đ/CĐ), có lỗi thì không nhận gì và trả bảng lỗi theo dòng; hợp lệ thì các ô có giá trị khác sổ điền vào sổ, tô màu để giáo viên soát rồi bấm Lưu. Ô trống luôn bỏ qua nên nhập từng cột được, dùng lại file cũ không xóa điểm (BR-11, BR-30).
 
 **4.10.10 — Kiểm thử sổ điểm và kết quả năm học / Grading Tests**  
-`QA` · 3 MD · dep: 4.10.4, 4.10.7, 4.10.9  
-Công thức ĐTBmhk, ĐTBmcn, mức học tập, danh hiệu, quyết định cuối năm và sau hè; khóa sổ, mở lại, duyệt và hủy duyệt; phân quyền từng điểm cuối; import điểm cuối kỳ một bước.
+`QA` · 3 MD · dep: 4.10.4, 4.10.8, 4.10.9  
+Công thức ĐTBmhk, ĐTBmcn, mức học tập, danh hiệu, quyết định cuối năm và sau hè; khóa sổ theo hạn, mở lại, kết quả dự kiến, duyệt và hủy duyệt; phân quyền từng điểm cuối (School Admin, nhân viên hành chính bị từ chối); file Excel của sổ đọc lại một bước.
+
+### GRD-05 Pupil Results (Kết quả học tập của em)
+
+**4.10.11 — Học sinh, phụ huynh xem kết quả học tập / Pupil and Parent Results**  
+`BE + Web` · 2 MD · dep: 4.10.6, 4.10.8  
+Màn Kết quả học tập (mục menu cấp 1 của học sinh và phụ huynh): phụ huynh có từ hai con thì chọn con; chọn năm học khi em học nhiều năm; Học kỳ I · Học kỳ II · Cả năm. Đầu phiếu là con dấu Học tập, Rèn luyện và số ngày nghỉ, lời nhận xét của chủ nhiệm, rồi bảng điểm từng môn (thường xuyên, giữa kỳ, cuối kỳ, trung bình môn); cả năm là trung bình hai học kỳ, cả năm, điểm kiểm tra lại, kèm danh hiệu và quyết định. Điểm hiện ngay; mức và nhận xét học kỳ hiện khi học kỳ đã khóa; kết quả năm hiện sau khi Principal duyệt (BR-35). Kiểm thử: học sinh chỉ xem của mình, phụ huynh chỉ con đã liên kết, giáo viên bị từ chối; mức ẩn khi học kỳ còn mở, hiện khi hết hạn; kết quả năm và kiểm tra lại sau duyệt.
+
+**4.10.12 — Thông báo của luồng điểm / Grading Notifications**  
+`BE + Web + Mobile` · 1.5 MD · dep: 4.8.1, 4.10.7, 4.10.11  
+Năm loại thông báo (BR-26). Gắn với bước duyệt, lưu cùng transaction: duyệt kết quả năm báo từng học sinh và phụ huynh kết quả của em, báo giáo viên đã dạy môn có em phải kiểm tra lại (môn, lớp, số em); duyệt sau hè báo kết quả cuối cùng cho em xét hè và phụ huynh. Theo lịch, tác vụ nền quét mỗi giờ: còn 3 ngày tới hạn nhập điểm thì nhắc giáo viên dạy sổ còn thiếu điểm và chủ nhiệm lớp còn em chưa xếp rèn luyện; học kỳ vừa hết hạn (trong 14 ngày) thì báo học sinh và phụ huynh đã có kết quả học kỳ; mỗi người một lần cho mỗi học kỳ. Mở thông báo: học sinh, phụ huynh tới Kết quả học tập; giáo viên tới Sổ điểm, Rèn luyện hoặc Xét duyệt cuối năm. Mobile hiện nhãn và biểu tượng; chưa có màn điểm nên báo xem trên web. Kiểm thử: đúng người nhận, nội dung kết quả, không gửi trùng khi quét lại, đường mở.

@@ -183,7 +183,7 @@ Target: a teacher finishes one class in **under 60 seconds, one-handed**.
 | --- | --- |
 | Sticky header | Subject · class · period slot · date. Below it, four live counts: Có mặt / Muộn / Vắng / Chưa |
 | Bulk action | **"Tất cả có mặt"** button at the top of the list — the common case; the teacher then corrects a few. It fills only students not yet marked, so once some are marked it reads **"Còn lại có mặt (n)"** and never overwrites a choice |
-| Student row | Card radius 18, height 68, 40px avatar left (dropped below 380dp width so long names keep room), name + code, three segmented buttons right. A student with an approved leave shows "Có đơn nghỉ đã duyệt" under the name |
+| Student row | Card radius 18, height 68, 40px avatar left (dropped below 380dp width so long names keep room), name + code, three segmented buttons right. A student not yet marked who has an approved leave opens with Vắng already selected (the teacher can still change it); while Vắng is selected a small info `Pill` "Có phép" sits after the name. The leave reason is never shown |
 | Segmented buttons | C / M / V, height 40, equal width; selected state fills with the matching tint |
 | Note | Pencil icon at the far right opens a bottom sheet for an optional note |
 | Save | Primary button docked to the bottom, showing progress: `"Lưu · 32/32"` |
@@ -211,7 +211,7 @@ Sections with no data render empty with one grey line. **Do not render `0`** —
 
 ### 5.4 Leave request (PAR-01)
 
-Single-screen form, no wizard: select child → from/to date → session (3 chips: Cả ngày / Sáng / Chiều) → reason.
+Single-screen form, no wizard: select child → kind (3 chips: Cả ngày / Buổi sáng / Buổi chiều) → dates (Cả ngày: from/to date; a session: one date) → reason. A session is sent as every active period of that session on that day, the same scope as the web form; the history list shows the server's scope label ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều").
 
 Dates before today are disabled in the picker (BR-19) with an inline explanation of why. The history list uses status badges; a `Chờ duyệt` request exposes a red text button **Rút đơn**.
 
