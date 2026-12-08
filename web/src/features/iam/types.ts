@@ -24,6 +24,11 @@ export interface OwnProfile {
   activeResponsibilities: { kind: string; targetName: string; startDate: string }[];
   /** Phụ huynh không tự sửa số điện thoại vì đó là khóa nhận diện (BR-10). */
   canEditPhone: boolean;
+  /** Chỉ có ở cán bộ: bằng cấp cao nhất (College, Bachelor, Master, Doctor), chuyên môn ngăn bằng dấu phẩy. */
+  qualification: string | null;
+  specialization: string | null;
+  graduatedFrom: string | null;
+  graduationYear: number | null;
 }
 
 export interface AccountScope {

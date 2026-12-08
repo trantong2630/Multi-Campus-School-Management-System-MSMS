@@ -72,6 +72,7 @@ export interface SubjectOption {
   subjectId: number;
   abbr: string;
   name: string;
+  departmentId: number;
 }
 
 export interface DraftOptions {
@@ -171,6 +172,7 @@ export interface TeacherOption {
   teacherId: number;
   name: string;
   abbr: string | null;
+  departmentId: number | null;
 }
 
 export interface StudentClass { className: string; campusName: string }

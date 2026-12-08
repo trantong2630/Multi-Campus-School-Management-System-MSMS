@@ -4,6 +4,7 @@ import { ImageUp, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '@/app/apiClient';
 import { useAuth } from '@/app/AuthProvider';
+import { QUALIFICATIONS } from '@/features/ppl/types';
 import { AddressInput } from '@/shared/components/AddressInput';
 import { FileButton } from '@/shared/components/FileButton';
 import { InlineAlert } from '@/shared/components/InlineAlert';
@@ -126,6 +127,17 @@ export function ProfilePage() {
               </Descriptions>
             )}
           </Card>
+
+          {/* Bằng cấp và chuyên môn của cán bộ — chỉ xem, School Admin cập nhật ở hồ sơ cán bộ */}
+          {profile?.personType === 'Staff' && (
+            <Card title="Bằng cấp & chuyên môn">
+              <Descriptions column={2} styles={{ label: labelStyle }}>
+                <Descriptions.Item label="Bằng cấp">{QUALIFICATIONS.find((q) => q.value === profile.qualification)?.label ?? '—'}</Descriptions.Item>
+                <Descriptions.Item label="Chuyên môn">{profile.specialization || '—'}</Descriptions.Item>
+                <Descriptions.Item label="Nơi đào tạo">{profile.graduatedFrom || '—'}</Descriptions.Item>
+                <Descriptions.Item label="Năm tốt nghiệp"><span className="tabular">{profile.graduationYear ?? '—'}</span></Descriptions.Item>
+              </Descriptions>            </Card>
+          )}
 
           {/* 4.1.28: trường cá nhân được phép sửa */}
           <Card title="Thông tin liên hệ" loading={isLoading}>

@@ -24,6 +24,7 @@ import { formatDate, toDateString } from '@/shared/lib/format';
 import { accountTypeLabel } from '@/shared/lib/labels';
 import type { AccountType } from '@/shared/lib/labels';
 import { pplApi } from '../api';
+import { SpecializationSelect } from '../components/SpecializationSelect';
 import { StaffImportModal } from '../components/StaffImportModal';
 import { QUALIFICATIONS } from '../types';
 import type { Staff } from '../types';
@@ -262,7 +263,10 @@ export function StaffPage() {
             <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
           </Form.Item>
           <Form.Item label="Bằng cấp" name="qualification"><Select allowClear options={QUALIFICATIONS} /></Form.Item>
-          <Form.Item label="Chuyên môn giảng dạy" name="specialization" extra="Nhiều môn ngăn bằng dấu phẩy, ví dụ: Toán, Tin học."><Input maxLength={150} /></Form.Item>
+          <Form.Item label="Chuyên môn giảng dạy" name="specialization" extra="Chọn được nhiều môn."
+            rules={[{ max: 150, message: 'Chọn quá nhiều môn (tối đa 150 ký tự). Bỏ bớt môn.' }]}>
+            <SpecializationSelect />
+          </Form.Item>
           <Form.Item label="Nơi đào tạo" name="graduatedFrom" extra="Ví dụ: ĐH Sư phạm Hà Nội."><Input maxLength={150} /></Form.Item>
           <Form.Item label="Năm tốt nghiệp" name="graduationYear"
             rules={[{ type: 'number', min: 1950, max: dayjs().year(), message: `Năm tốt nghiệp từ 1950 tới ${dayjs().year()}.` }]}>

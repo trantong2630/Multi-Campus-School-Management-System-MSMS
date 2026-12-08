@@ -170,6 +170,7 @@ public sealed class ProfileService(MsmsDbContext db, CurrentUser user, IClock cl
     {
         var p = a.Person;
         var responsibilities = await ResolveResponsibilitiesAsync(a.PersonId, a.AccountType);
+        var staff = await db.StaffProfile.AsNoTracking().FirstOrDefaultAsync(s => s.StaffId == a.PersonId);
         return new OwnProfileDto(
             p.PersonId, p.PersonCode, p.PersonType, p.FullName,
             p.DateOfBirth is { } dob ? Iso(dob) : null,
@@ -177,7 +178,8 @@ public sealed class ProfileService(MsmsDbContext db, CurrentUser user, IClock cl
             p.AvatarPath is not null, p.AvatarPath is not null ? (p.UpdatedAt ?? p.CreatedAt).Ticks : null,
             a.AccountId, a.Username, a.AccountType, a.Status, a.LastLoginAt,
             responsibilities,
-            p.PersonType != ParentType);
+            p.PersonType != ParentType,
+            staff?.Qualification, staff?.Specialization, staff?.GraduatedFrom, staff?.GraduationYear);
     }
 
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");

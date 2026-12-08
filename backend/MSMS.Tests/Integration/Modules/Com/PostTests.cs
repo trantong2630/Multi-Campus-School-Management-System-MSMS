@@ -82,6 +82,16 @@ public class PostTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task COM_08_Office_staff_read_internal_posts()
+    {
+        var t = await TeacherAsync();
+        var internalId = await NewPostAsync(t, "Internal");
+        var office = await f.LoginAsync(w.Office.Username);
+        Assert.Equal(200, (await office.GetAsync($"/api/com/posts/{internalId}")).Status);
+        Assert.Contains($"\"postId\":{internalId},", (await office.GetAsync("/api/com/posts?visibility=Internal&pageSize=50")).Raw);
+    }
+
+    [Fact]
     public async Task COM_09_Only_Principal_Vice_Principal_and_Teacher_write_posts()
     {
         await w.EnsureAsync();

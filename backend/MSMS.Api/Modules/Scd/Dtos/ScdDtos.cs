@@ -21,7 +21,7 @@ public record VersionGridDto(int VersionId, string Status, string CampusName, st
     IReadOnlyList<GridClassDto> Classes, IReadOnlyList<GridRowDto> Rows, IReadOnlyList<TeacherConflictDto> Conflicts, bool CanReset);
 
 // ---- Sửa bản Nháp ----
-public record SubjectOptionDto(int SubjectId, string Abbr, string Name);
+public record SubjectOptionDto(int SubjectId, string Abbr, string Name, int DepartmentId);
 public record DraftOptionsDto(IReadOnlyList<SubjectOptionDto> Subjects, IReadOnlyList<TeacherOptionDto> Teachers);
 public record MoveEntryRequest(int ClassId, int FromDayOfWeek, int FromPeriodSlotId, int ToDayOfWeek, int ToPeriodSlotId);
 public record AddEntryRequest(int ClassId, int DayOfWeek, int PeriodSlotId, int SubjectId, int TeacherId);
@@ -57,7 +57,7 @@ public record DayScheduleDto(DateOnly Date, string? HolidayReason, bool IsHolida
     string? HolidaySessionOfDay = null);
 public record MySessionDto(long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     string ClassName, string CampusName, int SubjectId, string SubjectName, string SubjectAbbr, string Status, string Source);
-public record TeacherOptionDto(int TeacherId, string Name, string? Abbr);
+public record TeacherOptionDto(int TeacherId, string Name, string? Abbr, int? DepartmentId = null);
 public record ViewSessionDto(long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     string ClassName, string CampusName, int SubjectId, string SubjectName, string SubjectAbbr, string? TeacherName, string Status, string Source);
 

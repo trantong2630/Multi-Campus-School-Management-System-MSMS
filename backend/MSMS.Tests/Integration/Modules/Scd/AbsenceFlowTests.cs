@@ -49,6 +49,40 @@ public class AbsenceFlowTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task ADJ_01_A_waiting_request_previews_the_sessions_approval_would_affect()
+    {
+        var x = await SubmittedAsync();
+        var principal = await f.LoginAsync(w.Principal.Username);
+        var url = $"/api/scd/absences/requests/{x.AbsenceId}/sessions";
+        var rows = (await principal.GetAsync(url)).Body!.AsArray();
+        Assert.Equal(new[] { x.SessA1, x.SessA2, x.SessB1 }.Order(), rows.Select(r => r!["sessionId"]!.GetValue<long>()).Order());
+        Assert.All(rows, r => Assert.Equal("Scheduled", r!["status"]!.GetValue<string>()));
+        Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{x.AbsenceId}/reject", new { reason = "Trùng lịch thi" })).Status);
+        Assert.Empty((await principal.GetAsync(url)).Body!.AsArray());
+    }
+
+    [Fact]
+    public async Task ADJ_01_Leave_notifications_open_for_the_principal_and_the_requesting_teacher()
+    {
+        var x = await SubmittedAsync();
+        var principal = await f.LoginAsync(w.Principal.Username);
+
+        async Task<string?> OpenLatestAsync(ApiClient client, int personId)
+        {
+            var id = await f.WithDbAsync(db => db.Notification
+                .Where(n => n.RecipientPersonId == personId && n.RefEntityType == "TeacherAbsence" && n.RefEntityId == x.AbsenceId)
+                .OrderByDescending(n => n.NotificationId).Select(n => n.NotificationId).FirstAsync());
+            var r = await client.PostAsync($"/api/com/notifications/{id}/open");
+            Assert.True(r.Body!["canAccess"]!.GetValue<bool>(), r.Raw);
+            return r.Body["targetRoute"]!.GetValue<string>();
+        }
+
+        Assert.Equal("/scd/absences", await OpenLatestAsync(principal, w.Principal.PersonId));
+        Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{x.AbsenceId}/approve")).Status);
+        Assert.Equal("/scd/my-leave", await OpenLatestAsync(x.Teacher, x.S.Absent.PersonId));
+    }
+
+    [Fact]
     public async Task ADJ_05_Only_teachers_submit_and_only_the_principal_decides()
     {
         var x = await SubmittedAsync();

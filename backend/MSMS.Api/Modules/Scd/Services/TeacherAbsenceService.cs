@@ -96,15 +96,9 @@ public sealed class TeacherAbsenceService(
         if (absence.ToDate < clock.Today) throw ApiException.BadRequest("Các ngày xin nghỉ đã qua nên không duyệt được nữa. Từ chối đơn kèm lý do.");
         var name = absence.Teacher.Staff.FullName;
         var slotIds = AbsenceQueries.ParseSlots(absence.SlotIds);
-        var start = absence.FromDate < clock.Today ? clock.Today : absence.FromDate;
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var sessions = await db.TeachingSession.Include(s => s.Class)
-            .Where(support.NotEnded())
-            .Where(s => s.TeacherId == absence.TeacherId && s.Status == "Scheduled" && s.SessionDate >= start && s.SessionDate <= absence.ToDate
-                        && !s.AttendanceRecord.Any()
-                        && (slotIds.Count == 0 || slotIds.Contains(s.PeriodSlotId)))
-            .ToListAsync();
+        var sessions = await AffectedByApproval(db.TeachingSession.Include(s => s.Class), absence).ToListAsync();
 
         absence.Status = Approved;
         absence.DecidedByPersonId = user.PersonId;
@@ -139,6 +133,17 @@ public sealed class TeacherAbsenceService(
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return new AbsenceStateDto(absenceId, Approved, sessions.Count);
+    }
+
+    /// <summary>Các tiết bị ảnh hưởng khi duyệt đơn: Đã xếp lịch, chưa kết thúc, chưa điểm danh, trong khoảng ngày và đúng các tiết xin nghỉ.</summary>
+    private IQueryable<TeachingSession> AffectedByApproval(IQueryable<TeachingSession> query, TeacherAbsence absence)
+    {
+        var slotIds = AbsenceQueries.ParseSlots(absence.SlotIds);
+        var start = absence.FromDate < clock.Today ? clock.Today : absence.FromDate;
+        return query.Where(support.NotEnded())
+            .Where(s => s.TeacherId == absence.TeacherId && s.Status == "Scheduled" && s.SessionDate >= start && s.SessionDate <= absence.ToDate
+                        && !s.AttendanceRecord.Any()
+                        && (slotIds.Count == 0 || slotIds.Contains(s.PeriodSlotId)));
     }
 
     /// <summary>Hiệu trưởng từ chối đơn kèm lý do bắt buộc; giáo viên được báo và thấy lý do. Lịch dạy không đổi.</summary>
@@ -178,14 +183,20 @@ public sealed class TeacherAbsenceService(
             .Where(s => s.TeacherAbsenceId == absenceId && s.Class.CampusId == campusId));
     }
 
-    /// <summary>Các tiết của một đơn ở mọi phân hiệu: giáo viên xem đơn của mình, Hiệu trưởng xem mọi đơn.</summary>
+    /// <summary>
+    /// Các tiết của một đơn ở mọi phân hiệu: giáo viên xem đơn của mình, Hiệu trưởng xem mọi đơn.
+    /// Đơn chờ duyệt chưa gắn tiết nào nên trả các tiết sẽ chuyển Chờ xử lý nếu duyệt lúc này, để Hiệu trưởng xem trước khi quyết định.
+    /// </summary>
     public async Task<List<AbsenceSessionDto>> SessionsOfRequestAsync(int absenceId)
     {
-        var teacherId = await db.TeacherAbsence.AsNoTracking().Where(a => a.AbsenceId == absenceId).Select(a => (int?)a.TeacherId).FirstOrDefaultAsync()
-                        ?? throw ApiException.NotFound("Không tìm thấy đơn nghỉ.");
-        if (user.AccountType != AccountTypes.Principal && teacherId != user.PersonId)
+        var absence = await db.TeacherAbsence.AsNoTracking().FirstOrDefaultAsync(a => a.AbsenceId == absenceId)
+                      ?? throw ApiException.NotFound("Không tìm thấy đơn nghỉ.");
+        if (user.AccountType != AccountTypes.Principal && absence.TeacherId != user.PersonId)
             throw ApiException.Forbidden("Không xem được đơn nghỉ của giáo viên khác.");
-        return await ProjectAbsenceSessions(db.TeachingSession.AsNoTracking().Where(s => s.TeacherAbsenceId == absenceId));
+        var sessions = db.TeachingSession.AsNoTracking();
+        return await ProjectAbsenceSessions(absence.Status == Requested
+            ? AffectedByApproval(sessions, absence)
+            : sessions.Where(s => s.TeacherAbsenceId == absenceId));
     }
 
     // ---------------------------------------------------------------- Tổ trưởng
