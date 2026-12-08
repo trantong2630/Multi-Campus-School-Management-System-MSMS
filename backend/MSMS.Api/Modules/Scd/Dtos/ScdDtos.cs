@@ -64,7 +64,7 @@ public record ViewSessionDto(long SessionId, DateOnly Date, int PeriodSlotId, st
 /// <summary>Lớp học sinh đang học (hoặc gần nhất) và phân hiệu của lớp, để hiện đầu trang lịch học kể cả tuần không có tiết.</summary>
 public record StudentClassDto(string ClassName, string CampusName);
 
-// ---- SCD-04: Phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành, BR-14) ----
+// ---- SCD-04: Tải giảng dạy, phụ trách chuyên môn của từng giáo viên (tính từ thời khóa biểu đã phát hành, BR-14) ----
 public record ResponsibilityItemDto(int SubjectId, string SubjectAbbr, string SubjectName, int ClassId, string ClassName, int PeriodsPerWeek, int GradeLevel);
 public record ResponsibilityTeacherDto(int TeacherId, string TeacherName, string? TeacherAbbr, int TotalPeriods, IReadOnlyList<ResponsibilityItemDto> Items);
 public record ResponsibilityDto(string? SemesterName, IReadOnlyList<ResponsibilityTeacherDto> Teachers);
@@ -91,14 +91,15 @@ public record TeacherAvailabilityDto(int TeacherId, string Name, string? Abbr, s
 
 // ---- SCD-03: Đơn nghỉ của giáo viên (BR-16) ----
 /// <summary>
-/// Một đơn nghỉ của giáo viên. SlotIds trống nghĩa là nghỉ cả ngày; có thì chỉ nghỉ các tiết đó và FromDate = ToDate.
+/// Một đơn nghỉ của giáo viên. SlotIds trống nghĩa là nghỉ cả ngày; có thì chỉ nghỉ các tiết đó và FromDate = ToDate. ScopeLabel: "Cả ngày",
+/// "Buổi sáng", "Tiết 2, 3 chiều"… (LeaveScope, như đơn xin nghỉ của học sinh).
 /// Status: Requested (chờ Hiệu trưởng duyệt) / Approved / Rejected (kèm RejectReason) / Withdrawn. PendingCount chỉ tính tiết Chờ xử lý chưa kết thúc;
 /// MissedCount là tiết Chờ xử lý đã kết thúc mà không ai xử lý. IsPast: các ngày nghỉ đã qua, chỉ để tra cứu.
 /// CanDecide: Hiệu trưởng duyệt hoặc từ chối được. CanWithdraw: giáo viên rút được.
 /// </summary>
 public record AbsenceDto(
     int AbsenceId, int TeacherId, string TeacherName, string? TeacherAbbr, string? DepartmentName, DateOnly FromDate, DateOnly ToDate, IReadOnlyList<int> SlotIds,
-    string? Reason, DateTime CreatedAt, string Status, string? DecidedByName, DateTime? DecidedAt, string? RejectReason,
+    string ScopeLabel, string? Reason, DateTime CreatedAt, string Status, string? DecidedByName, DateTime? DecidedAt, string? RejectReason,
     int PendingCount, int HandledCount, int MissedCount, bool IsPast, bool CanDecide, bool CanWithdraw);
 /// <summary>
 /// Một tiết của đơn nghỉ, theo tình trạng HIỆN TẠI. Status: Pending (còn chờ), Scheduled (có người dạy, TeacherName) hoặc Cancelled (đã hủy).
@@ -118,6 +119,7 @@ public record PendingSessionDto(
     long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     int ClassId, string ClassName, int SubjectId, string SubjectName, string SubjectAbbr,
     int? AbsenceId, string? AbsentTeacherName, string? Note, string CampusName,
-    string? AbsenceReason, DateOnly? AbsenceFrom, DateOnly? AbsenceTo);
+    string? AbsenceReason, DateOnly? AbsenceFrom, DateOnly? AbsenceTo,
+    bool AwaitingHead = false);   // tiết của đơn nghỉ mà tổ có tổ trưởng: tổ trưởng xử lý, hiệu phó chỉ xem (BR-16)
 /// <summary>Action: Substitute (chọn giáo viên dạy thay) hoặc Cancel (hủy).</summary>
 public record ResolvePendingRequest(string Action, int? TeacherId);

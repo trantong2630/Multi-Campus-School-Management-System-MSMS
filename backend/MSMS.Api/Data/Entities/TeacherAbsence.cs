@@ -13,7 +13,7 @@ public partial class TeacherAbsence
 
     public DateOnly ToDate { get; set; }
 
-    /// <summary>Các tiết vắng, cách nhau bằng dấu phẩy (mã khung giờ). Trống nghĩa là vắng cả ngày.</summary>
+    /// <summary>Mã khung giờ các tiết vắng, cách nhau bằng dấu phẩy, chỉ khi FromDate = ToDate. Trống nghĩa là vắng cả ngày (LeaveScope, như đơn xin nghỉ của học sinh).</summary>
     public string? SlotIds { get; set; }
 
     public string? Reason { get; set; }

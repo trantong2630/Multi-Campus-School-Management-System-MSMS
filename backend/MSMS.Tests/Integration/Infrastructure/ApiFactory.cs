@@ -55,7 +55,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:Default"] = connectionString,
             ["Cloudinary:CloudName"] = "test", ["Cloudinary:ApiKey"] = "test", ["Cloudinary:ApiSecret"] = "test",
             ["Ai:ApiKey"] = "test-key",
-            ["Seed:Demo"] = "false",   // test cần DevSeeder, không phải bản demo chỉ có một admin
+            ["Seed:Demo"] = "false",
+            ["Grd:NotificationJobEnabled"] = "false",   // test gọi GradeNotifier.SweepAsync trực tiếp   // test cần DevSeeder, không phải bản demo chỉ có một admin
             ["Serilog:MinimumLevel:Default"] = "Warning",
             ["Logging:LogLevel:Default"] = "Warning",
         }));

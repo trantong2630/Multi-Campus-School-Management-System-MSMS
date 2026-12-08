@@ -54,12 +54,9 @@ public static class AuditActions
     public const string CorrectAttendance = "Nhập bù hoặc sửa điểm danh";
 
     public const string UnlockGradebook = "Mở lại sổ điểm";
-    public const string ImportFinalScores = "Import điểm cuối kỳ";
-    public const string CloseClassReview = "Chốt tổng kết lớp";
-    public const string ReopenClassReview = "Mở lại tổng kết lớp";
     public const string ApproveYearResults = "Duyệt kết quả năm học";
     public const string CancelYearResults = "Hủy duyệt kết quả năm học";
-    public const string ApproveSummerResults = "Duyệt kết quả xét hè";
+    public const string ApproveSummerResults = "Duyệt kết quả sau hè";
 }
 
 /// <summary>Nhãn tiếng Việt cho các mã dùng trong nội dung nhật ký, để bản ghi không chứa mã tiếng Anh.</summary>

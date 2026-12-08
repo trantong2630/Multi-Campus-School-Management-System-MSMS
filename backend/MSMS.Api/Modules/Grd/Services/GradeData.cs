@@ -76,17 +76,34 @@ public sealed class GradeData(MsmsDbContext db)
     }
 
     /// <summary>
-    /// Số buổi nghỉ của từng học sinh trong khoảng ngày (BR-33): buổi (sáng/chiều một ngày) mà mọi tiết đã điểm danh của em đều Vắng,
-    /// có phép hay không phép đều tính.
+    /// Số ngày nghỉ của từng học sinh trong khoảng ngày (BR-33, cách đếm ở <see cref="GradingRules.AbsentDays"/>), có phép hay không phép đều tính.
     /// </summary>
-    public async Task<Dictionary<int, int>> AbsentSessionsAsync(IReadOnlyCollection<int> studentIds, DateOnly from, DateOnly to)
+    public async Task<Dictionary<int, decimal>> AbsentDaysAsync(IReadOnlyCollection<int> studentIds, DateOnly from, DateOnly to)
     {
         var rows = await db.AttendanceRecord.AsNoTracking()
             .Where(a => studentIds.Contains(a.StudentId) && a.Session.SessionDate >= from && a.Session.SessionDate <= to && a.Session.Status == "Scheduled")
             .Select(a => new { a.StudentId, a.Session.SessionDate, a.Session.PeriodSlot.SessionOfDay, Absent = a.Status == AttendanceStatuses.Absent })
             .ToListAsync();
         return rows.GroupBy(r => r.StudentId)
-            .ToDictionary(g => g.Key, g => GradingRules.AbsentSessions(g.Select(r => (r.SessionDate, r.SessionOfDay, r.Absent))));
+            .ToDictionary(g => g.Key, g => GradingRules.AbsentDays(g.Select(r => (r.SessionDate, r.SessionOfDay, r.Absent))));
+    }
+
+    /// <summary>
+    /// Giáo viên phụ trách từng lớp × môn trong cả năm học (BR-33): người dạy môn đó của lớp theo thời khóa biểu đã phát hành của học kỳ
+    /// cuối cùng có xếp môn cho lớp (thường là học kỳ II). Dùng cho quyền nhập điểm kiểm tra lại và thông báo cần nhập.
+    /// </summary>
+    public static async Task<Dictionary<(int ClassId, int SubjectId), HashSet<int>>> YearTeachersAsync(MsmsDbContext db, IReadOnlyList<Semester> semesters,
+        IReadOnlyCollection<int> classIds)
+    {
+        var result = new Dictionary<(int, int), HashSet<int>>();
+        foreach (var s in semesters.OrderByDescending(x => x.SemesterNo))
+        {
+            var entries = await PublishedTimetable.LatestEntries(db, s.SemesterId).Where(e => classIds.Contains(e.ClassId))
+                .Select(e => new { e.ClassId, e.SubjectId, e.TeacherId }).Distinct().ToListAsync();
+            foreach (var g in entries.GroupBy(e => (e.ClassId, e.SubjectId)).Where(g => !result.ContainsKey(g.Key)))
+                result[g.Key] = g.Select(e => e.TeacherId).ToHashSet();
+        }
+        return result;
     }
 
     public Task<List<Semester>> SemestersAsync(int yearId) =>

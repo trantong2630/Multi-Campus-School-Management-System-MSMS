@@ -19,11 +19,17 @@ public partial class StaffProfile
 
     public DateOnly? HireDate { get; set; }
 
-    /// <summary>Trình độ đào tạo: College / Bachelor / Master / Doctor (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ).</summary>
+    /// <summary>Bằng cấp cao nhất: College / Bachelor / Master / Doctor (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ).</summary>
     public string? Qualification { get; set; }
 
-    /// <summary>Chuyên ngành đào tạo, ví dụ "Sư phạm Toán".</summary>
+    /// <summary>Chuyên môn giảng dạy, ghi tự do, nhiều môn ngăn bằng dấu phẩy, ví dụ "Toán, Tin học".</summary>
     public string? Specialization { get; set; }
+
+    /// <summary>Nơi đào tạo của bằng cấp cao nhất, ví dụ "ĐH Sư phạm Hà Nội".</summary>
+    public string? GraduatedFrom { get; set; }
+
+    /// <summary>Năm tốt nghiệp của bằng cấp cao nhất.</summary>
+    public short? GraduationYear { get; set; }
 
     public virtual ICollection<CampusLeadership> CampusLeadership { get; set; } = new List<CampusLeadership>();
 

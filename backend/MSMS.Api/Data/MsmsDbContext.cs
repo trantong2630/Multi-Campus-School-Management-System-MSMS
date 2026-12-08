@@ -83,8 +83,6 @@ public partial class MsmsDbContext : DbContext
 
     public virtual DbSet<GradeUnlock> GradeUnlock { get; set; }
 
-    public virtual DbSet<ClassReview> ClassReview { get; set; }
-
     public virtual DbSet<ConductResult> ConductResult { get; set; }
 
     public virtual DbSet<YearResult> YearResult { get; set; }
@@ -531,7 +529,6 @@ public partial class MsmsDbContext : DbContext
             entity.Property(e => e.DecidedAt).HasPrecision(0);
             entity.Property(e => e.DecisionNote).HasMaxLength(255);
             entity.Property(e => e.Reason).HasMaxLength(500);
-            entity.Property(e => e.SessionOfDay).HasMaxLength(10);
             entity.Property(e => e.SlotIds).HasMaxLength(100);
             entity.Property(e => e.Status)
                 .HasMaxLength(15)
@@ -860,7 +857,8 @@ public partial class MsmsDbContext : DbContext
             entity.Property(e => e.Position).HasMaxLength(100);
             entity.Property(e => e.TeacherAbbr).HasMaxLength(10);
             entity.Property(e => e.Qualification).HasMaxLength(10);
-            entity.Property(e => e.Specialization).HasMaxLength(100);
+            entity.Property(e => e.Specialization).HasMaxLength(150);
+            entity.Property(e => e.GraduatedFrom).HasMaxLength(150);
             entity.ToTable(t => t.HasCheckConstraint("CK_StaffProfile_Qualification",
                 "[Qualification] IS NULL OR [Qualification] IN (N'College', N'Bachelor', N'Master', N'Doctor')"));
 
@@ -1214,15 +1212,6 @@ public partial class MsmsDbContext : DbContext
             entity.HasOne<Person>().WithMany().HasForeignKey(d => d.UnlockedByPersonId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_GradeUnlock_By");
         });
 
-        modelBuilder.Entity<ClassReview>(entity =>
-        {
-            entity.HasIndex(e => new { e.ClassId, e.Term }, "UQ_ClassReview").IsUnique();
-            entity.Property(e => e.ClosedAt).HasPrecision(0);
-            entity.ToTable(t => t.HasCheckConstraint("CK_ClassReview_Term", "[Term] IN (1, 2)"));
-            entity.HasOne(d => d.Class).WithMany().HasForeignKey(d => d.ClassId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_ClassReview_Class");
-            entity.HasOne<Person>().WithMany().HasForeignKey(d => d.ClosedByPersonId).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_ClassReview_By");
-        });
-
         modelBuilder.Entity<ConductResult>(entity =>
         {
             entity.Property(e => e.StudentId).HasColumnName("PupilId");
@@ -1249,6 +1238,7 @@ public partial class MsmsDbContext : DbContext
             entity.HasIndex(e => e.ClassId, "IX_YearResult_Class");
             entity.Property(e => e.AcademicLevel).HasMaxLength(10);
             entity.Property(e => e.Conduct).HasMaxLength(10);
+            entity.Property(e => e.AbsentDays).HasPrecision(4, 1);
             entity.Property(e => e.Title).HasMaxLength(15);
             entity.Property(e => e.RetestAcademicLevel).HasMaxLength(10);
             entity.Property(e => e.Outcome).HasMaxLength(10);

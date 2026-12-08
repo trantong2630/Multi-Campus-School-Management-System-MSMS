@@ -2,6 +2,7 @@ using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Adm.Services;
+using MSMS.Api.Modules.Grd.Services;
 using MSMS.Api.Modules.Scd.Services;
 using MSMS.Tests.Modules.Iam;
 
@@ -13,11 +14,17 @@ public class DashboardScopeTests
     private static DashboardService Leadership(AccountTestFixture f, string role, int personId)
     {
         var user = AccountTestFixture.User(role, personId);
-        return new DashboardService(f.Db, user, new ScopeResolver(f.Db, user, f.Clock), f.Clock);
+        return new DashboardService(f.Db, user, new ScopeResolver(f.Db, user, f.Clock), f.Clock, Grades(f));
+    }
+
+    internal static LeadershipGradeBoard Grades(AccountTestFixture f)
+    {
+        var data = new GradeData(f.Db);
+        return new LeadershipGradeBoard(f.Db, f.Clock, new ClassSummaryService(f.Db, f.Clock, null!, data), data);
     }
 
     private static HomeroomOverviewService Homeroom(AccountTestFixture f, int personId) =>
-        new(f.Db, AccountTestFixture.User(AccountTypes.Teacher, personId), f.Clock);
+        new(f.Db, AccountTestFixture.User(AccountTypes.Teacher, personId), f.Clock, Grades(f));
 
     private static void Enroll(AccountTestFixture f, int studentId, int classId)
     {
@@ -39,7 +46,7 @@ public class DashboardScopeTests
     private static void AddLeave(AccountTestFixture f, int studentId, int classId, string status = "Pending")
     {
         f.Db.LeaveRequest.Add(new LeaveRequest { StudentId = studentId, ParentId = 900, ClassId = classId, FromDate = f.Clock.Today,
-            ToDate = f.Clock.Today, SessionOfDay = "AllDay", Status = status, CreatedAt = f.Clock.Now });
+            ToDate = f.Clock.Today, Status = status, CreatedAt = f.Clock.Now });
         f.Db.SaveChanges();
     }
 
@@ -109,7 +116,7 @@ public class DashboardScopeTests
         AddAssignment(f, 1, 1, 6, -1, [100], [100]);
 
         DepartmentBoardService Board(int personId) => new(f.Db, AccountTestFixture.User(AccountTypes.Teacher, personId), f.Clock,
-            new SubjectResponsibilityService(f.Db, f.Clock));
+            new SubjectResponsibilityService(f.Db, f.Clock), Grades(f));
 
         var d = await Board(5).GetAsync();
         var member = Assert.Single(d.Members, m => m.StaffId == 6);
@@ -265,7 +272,7 @@ public class DashboardScopeTests
         f.Db.SaveChanges();
 
         var d = await new DepartmentBoardService(f.Db, AccountTestFixture.User(AccountTypes.Teacher, 5), f.Clock,
-            new SubjectResponsibilityService(f.Db, f.Clock)).GetAsync();
+            new SubjectResponsibilityService(f.Db, f.Clock), Grades(f)).GetAsync();
 
         Assert.Equal(100, d.Submission.Previous);
     }
@@ -284,7 +291,7 @@ public class DashboardScopeTests
         foreach (var (student, status) in new[] { (100, "Present"), (101, "Absent"), (102, "Absent") })
             Mark(f, marked, student, status);
         f.Db.LeaveRequest.Add(new LeaveRequest { StudentId = 102, ParentId = 900, ClassId = 1, FromDate = f.Clock.Today.AddDays(-2),
-            ToDate = f.Clock.Today.AddDays(-2), SessionOfDay = "AllDay", Status = "Approved", CreatedAt = f.Clock.Now });
+            ToDate = f.Clock.Today.AddDays(-2), Status = "Approved", CreatedAt = f.Clock.Now });
         f.Db.SaveChanges();
 
         var d = await Leadership(f, AccountTypes.Principal, 2).GetAsync(1);
@@ -309,12 +316,18 @@ public class DashboardScopeTests
         f.AddAccount(900, AccountTypes.SchoolAdmin);
         f.AddAccount(5);
         f.AddPerson(7);          // cán bộ chưa có tài khoản
-        f.AddPerson(100, "Student");   // học sinh chưa ghi danh, chưa có phụ huynh
+        f.AddPerson(100, "Student");   // học sinh chưa có tài khoản
+        f.AddAccount(101, AccountTypes.Student);
+        f.AddPerson(200, "Parent");    // phụ huynh của em đang học, chưa có tài khoản
+        f.AddPerson(201, "Parent");    // chưa liên kết em nào: không tính
+        f.Db.ParentStudentLink.Add(new ParentStudentLink { ParentId = 200, StudentId = 100, Relationship = "Mẹ", IsPrimary = true, CreatedAt = f.Clock.Now });
+        f.Db.SaveChanges();
 
         var d = await new AdminDashboardService(f.Db, f.Clock).GetAsync();
         int Gap(string key) => d.Gaps.Single(g => g.Key == key).Count;
-        Assert.Equal(1, Gap(AdminDashboardService.GapKeys.StudentsWithoutClass));
-        Assert.Equal(1, Gap(AdminDashboardService.GapKeys.StudentsWithoutParent));
+        Assert.DoesNotContain(d.Gaps, g => g.Key is "StudentsWithoutClass" or "StudentsWithoutParent");   // việc của hiệu phó, nhân viên hành chính
+        Assert.Equal(1, Gap(AdminDashboardService.GapKeys.StudentsWithoutAccount));
+        Assert.Equal(1, Gap(AdminDashboardService.GapKeys.ParentsWithoutAccount));
         Assert.Equal(1, Gap(AdminDashboardService.GapKeys.StaffWithoutAccount));
         Assert.Equal(1, Gap(AdminDashboardService.GapKeys.TeachersWithoutDepartment));
         Assert.Equal(1, d.Accounts.Single(a => a.AccountType == AccountTypes.Teacher).Total);

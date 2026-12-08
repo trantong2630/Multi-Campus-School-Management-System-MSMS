@@ -25,8 +25,8 @@ public class CalendarController(CalendarService service) : ControllerBase
     [HttpPut("academic-years/{id:int}/semesters"), Authorize(Policy = Policies.SchoolAdmin)]
     public Task<AcademicYearDto> ConfigureSemesters(int id, SemestersRequest r) => service.ConfigureSemestersAsync(id, r);
 
-    // BR-31: thời hạn nhập điểm từng học kỳ (School Admin, nhân viên hành chính).
-    [HttpPut("academic-years/{id:int}/semesters/{semesterId:int}/grade-window"), Authorize(Policy = Policies.AcademicCalendarManager)]
+    // BR-31: thời hạn nhập điểm từng học kỳ (Hiệu trưởng, ở màn Thời hạn nhập điểm).
+    [HttpPut("academic-years/{id:int}/semesters/{semesterId:int}/grade-window"), Authorize(Policy = Policies.GradeWindowManager)]
     public Task<AcademicYearDto> SetGradeWindow(int id, int semesterId, GradeWindowRequest r) => service.SetGradeWindowAsync(id, semesterId, r);
 
     [HttpDelete("academic-years/{id:int}"), Authorize(Policy = Policies.SchoolAdmin)]

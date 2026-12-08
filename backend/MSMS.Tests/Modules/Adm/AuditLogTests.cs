@@ -267,9 +267,9 @@ public class AuditLogTests
             .Select(t => t.Name).Order();
 
         // CalendarService: khai ngày nghỉ hủy các tiết chưa khóa trong ngày, thuộc nhóm Điều chỉnh lịch.
-        // Nhóm Điểm & đánh giá: sổ điểm, tổng kết lớp, kết quả năm, nhập điểm cuối kỳ.
-        Assert.Equal(["AccountService", "AttendanceService", "CalendarService", "ClassSummaryService", "EnrollmentService", "GradebookService",
-            "GradeExcelService", "ResponsibilityService", "ScheduleAdjustmentService", "TeacherAbsenceService", "TimetablePublishService",
+        // Nhóm Điểm & đánh giá: mở lại sổ điểm (màn Thời hạn nhập điểm), duyệt và hủy duyệt kết quả năm, duyệt sau hè.
+        Assert.Equal(["AccountService", "AttendanceService", "CalendarService", "EnrollmentService", "GradeWindowService",
+            "ResponsibilityService", "ScheduleAdjustmentService", "TeacherAbsenceService", "TimetablePublishService",
             "YearResultService"], writers);
     }
 }

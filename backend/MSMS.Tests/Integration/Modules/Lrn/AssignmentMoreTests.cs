@@ -386,9 +386,9 @@ public partial class AssignmentTests
         Assert.Equal(1, await Count(c.S.Absent.PersonId, "MessageReceived"));
         Assert.Equal(0, await Count(parent.PersonId, "MessageReceived"));
         Assert.Equal(0, await Count(bystander.PersonId, "MessageReceived"));
-        // đơn xin nghỉ không sinh thông báo nào (danh sách đóng 5 loại, BR-26)
+        // không loại thông báo nào nằm ngoài danh sách đóng (BR-26)
         var types = await f.WithDbAsync(db => db.Notification.Select(n => n.NotificationType).Distinct().ToListAsync());
-        Assert.All(types, t => Assert.Contains(t, new[] { "TimetablePublished", "SessionPending", "ScheduleChanged", "AssignmentAssigned", "MessageReceived" }));
+        Assert.All(types, t => Assert.Contains(t, MSMS.Api.Common.Notifications.NotificationTypes.All));
     }
 
     [Fact]
@@ -421,7 +421,7 @@ public partial class AssignmentTests
             return n.NotificationId;
         });
         var vice = await f.LoginAsync(w.ViceA.Username);
-        Assert.Equal("/scd/absences", (await vice.PostAsync($"/api/com/notifications/{await Make(w.ViceA.PersonId)}/open")).Body!["targetRoute"]!.GetValue<string>());
+        Assert.Equal("/scd/schedule", (await vice.PostAsync($"/api/com/notifications/{await Make(w.ViceA.PersonId)}/open")).Body!["targetRoute"]!.GetValue<string>());
         var head = await f.LoginAsync(c.S.Head.Username);
         Assert.Equal("/scd/department-absences", (await head.PostAsync($"/api/com/notifications/{await Make(c.S.Head.PersonId)}/open")).Body!["targetRoute"]!.GetValue<string>());
         var other = await head.PostAsync($"/api/com/notifications/{await Make(c.S.Head.PersonId)}/open");   // vẫn là tổ trưởng nên được; dùng giáo viên thường để kiểm từ chối

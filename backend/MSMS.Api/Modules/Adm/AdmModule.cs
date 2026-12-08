@@ -24,6 +24,7 @@ public static class AdmModule
         }));
         return s
             .AddScoped<DashboardService>()
+            .AddScoped<LeadershipGradeBoard>()
             .AddScoped<AdminDashboardService>()
             .AddScoped<HomeroomOverviewService>()
             .AddScoped<DepartmentBoardService>()

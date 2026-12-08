@@ -3,7 +3,7 @@ using MSMS.Tests.Integration.Infrastructure;
 
 namespace MSMS.Tests.Integration.Modules.Par;
 
-/// <summary>LEV-06: gửi nhiều ngày một lần; LEV-09: phụ huynh rút đơn đang chờ.</summary>
+/// <summary>LEV-06: phạm vi nghỉ (cả ngày trong khoảng ngày, buổi / tiết trong một ngày); LEV-09: phụ huynh rút đơn đang chờ.</summary>
 [Collection("api")]
 public class LeaveMoreTests(ApiFactory f)
 {
@@ -26,30 +26,35 @@ public class LeaveMoreTests(ApiFactory f)
         return (cls, student, parent, hr);
     }
 
-    private static object Day(DateOnly d) => new { date = World.Iso(d), sessionOfDay = "AllDay", slotIds = (int[]?)null };
+    private static object Day(int studentId, DateOnly d) => new { studentId, reason = "Ốm", fromDate = World.Iso(d), toDate = World.Iso(d), slotIds = (int[]?)null };
 
     [Fact]
-    public async Task LEV_06_Bulk_submission_for_selected_days_is_all_or_nothing()
+    public async Task LEV_06_All_day_range_and_half_day_only_within_one_day()
     {
         var fam = await FamilyAsync();
         var p = await f.LoginAsync(fam.Parent.Username);
         var d = w.NextMonday();
-        Func<object[], Task<ApiResult>> send = days => p.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days });
-        Assert.Equal(200, (await send([Day(d), Day(d.AddDays(1)), Day(d.AddDays(2))])).Status);
-        Assert.Equal(3, await f.WithDbAsync(db => db.LeaveRequest.CountAsync(l => l.StudentId == fam.Student.PersonId)));
-        var past = f.Clock.Today.AddDays(-1);
-        var rPast = await send([Day(d.AddDays(7)), Day(past)]);
-        Assert.Equal(400, rPast.Status);
-        Assert.Equal($"Ngày {past:dd/MM/yyyy} đã qua, không thể xin nghỉ.", rPast.Message);
-        var rDup = await send([Day(d.AddDays(8)), Day(d.AddDays(8))]);
-        Assert.Equal(400, rDup.Status);
-        Assert.Contains("xung đột với đơn xin nghỉ đã có hoặc với dòng khác trong đơn.", rDup.Message);
-        var rOld = await send([Day(d.AddDays(9)), Day(d)]);
-        Assert.Equal(400, rOld.Status);
-        Assert.Contains("xung đột với đơn xin nghỉ đã có", rOld.Message);
-        var empty = await send([]);
-        Assert.Equal(400, empty.Status);
-        Assert.Equal("Chọn ít nhất một ngày nghỉ.", empty.Message);
+        var morning = await w.SessionSlotsAsync("Morning");
+        var afternoon = await w.SessionSlotsAsync("Afternoon");
+        object Range(DateOnly from, DateOnly to, int[]? slots) => new { studentId = fam.Student.PersonId, reason = "Ốm", fromDate = World.Iso(from), toDate = World.Iso(to), slotIds = slots };
+
+        // Cả ngày trong một khoảng: một đơn.
+        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests", Range(d, d.AddDays(2), null))).Status);
+        Assert.Equal(1, await f.WithDbAsync(db => db.LeaveRequest.CountAsync(l => l.StudentId == fam.Student.PersonId)));
+        // Theo buổi chỉ trong một ngày.
+        var multi = await p.PostAsync("/api/par/leave-requests", Range(d.AddDays(7), d.AddDays(8), morning));
+        Assert.Equal(400, multi.Status);
+        Assert.Equal("Nghỉ theo buổi hoặc theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin cả ngày.", multi.Message);
+        // Buổi sáng của một ngày nằm trong khoảng đã xin cả ngày: chồng.
+        Assert.Equal(400, (await p.PostAsync("/api/par/leave-requests", Range(d.AddDays(1), d.AddDays(1), morning))).Status);
+        // Sáng và chiều cùng ngày bằng hai đơn: được; cả ngày đó nữa thì chồng.
+        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests", Range(d.AddDays(7), d.AddDays(7), morning))).Status);
+        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests", Range(d.AddDays(7), d.AddDays(7), afternoon))).Status);
+        Assert.Equal(400, (await p.PostAsync("/api/par/leave-requests", Range(d.AddDays(7), d.AddDays(7), null))).Status);
+
+        var labels = (await p.GetAsync($"/api/par/leave-requests/student/{fam.Student.PersonId}")).Body!["items"]!.AsArray()
+            .Select(x => x!["scopeLabel"]!.GetValue<string>()).ToList();
+        Assert.Equal(["Buổi chiều", "Buổi sáng", "Cả ngày"], labels);
         Assert.Equal(3, await f.WithDbAsync(db => db.LeaveRequest.CountAsync(l => l.StudentId == fam.Student.PersonId)));   // các lần lỗi không tạo đơn nào
     }
 
@@ -59,7 +64,7 @@ public class LeaveMoreTests(ApiFactory f)
         var fam = await FamilyAsync();
         var p = await f.LoginAsync(fam.Parent.Username);
         var d = f.Clock.Today.AddDays(1);
-        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { Day(d) } })).Status);
+        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests", Day(fam.Student.PersonId, d))).Status);
         var id = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == fam.Student.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         var hr = await f.LoginAsync(fam.Homeroom.Username);
         Assert.Contains(id.ToString(), (await hr.GetAsync($"/api/par/leave-requests/homeroom?classId={fam.ClassId}")).Raw);
@@ -68,6 +73,6 @@ public class LeaveMoreTests(ApiFactory f)
         var inbox = (await hr.GetAsync($"/api/par/leave-requests/homeroom?classId={fam.ClassId}")).Body!["items"]!.AsArray().Single(x => x!["leaveRequestId"]!.GetValue<int>() == id)!;
         Assert.Equal("Withdrawn", inbox["status"]!.GetValue<string>());   // hành vi thật: đơn rút vẫn nằm trong hộp thư với trạng thái Đã rút, không còn chờ duyệt
         // đơn đã rút không còn xung đột: gửi lại đúng ngày đó được
-        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { Day(d) } })).Status);
+        Assert.Equal(200, (await p.PostAsync("/api/par/leave-requests", Day(fam.Student.PersonId, d))).Status);
     }
 }

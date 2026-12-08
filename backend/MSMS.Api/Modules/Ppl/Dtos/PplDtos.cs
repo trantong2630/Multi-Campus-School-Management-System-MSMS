@@ -9,7 +9,8 @@ public record StaffDto(
     int PrimaryCampusId, string PrimaryCampusName, int? DepartmentId, string? DepartmentName,
     string? TeacherAbbr, string? Position, bool IsActive,
     int? AccountId, string? AccountType, string? AccountStatus,
-    string? Qualification = null, string? Specialization = null);
+    string? Qualification = null, string? Specialization = null, string? GraduatedFrom = null, short? GraduationYear = null,
+    DateOnly? HireDate = null);
 
 // PPL-01 Hồ sơ cán bộ (4.3.2), chỉ xem.
 public record StaffDetailDto(
@@ -23,11 +24,15 @@ public record StaffResponsibilityDto(string Kind, string TargetName, string? Tar
 /// <summary>Một cặp lớp – môn cán bộ đang dạy theo thời khóa biểu đã phát hành của học kỳ hiện hành, kèm số tiết mỗi tuần.</summary>
 public record StaffTeachingDto(int ClassId, string ClassName, string CampusName, int SubjectId, string SubjectName, int PeriodsPerWeek);
 
-/// <summary>Qualification: trình độ đào tạo cao nhất (College, Bachelor, Master, Doctor); Specialization: chuyên ngành đào tạo.</summary>
+/// <summary>
+/// Qualification: bằng cấp cao nhất (College, Bachelor, Master, Doctor); Specialization: chuyên môn giảng dạy;
+/// GraduatedFrom, GraduationYear: nơi đào tạo và năm tốt nghiệp của bằng cấp đó. HireDate: ngày vào làm, không ở tương lai.
+/// </summary>
 public record StaffRequest(
     string FullName, DateOnly? DateOfBirth, string? NationalId, string? Gender, string? PhoneNumber, string? Email,
     int PrimaryCampusId, int? DepartmentId, string? TeacherAbbr, string? Position,
-    string? Qualification = null, string? Specialization = null);
+    string? Qualification = null, string? Specialization = null, string? GraduatedFrom = null, short? GraduationYear = null,
+    DateOnly? HireDate = null);
 
 public record StaffImportSkipped(int Row, string FullName, string Reason, string? PersonCode = null);
 

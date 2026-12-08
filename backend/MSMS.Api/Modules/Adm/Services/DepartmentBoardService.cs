@@ -9,10 +9,12 @@ using MSMS.Api.Modules.Scd.Services;
 namespace MSMS.Api.Modules.Adm.Services;
 
 /// <summary>
-/// Tình hình tổ chuyên môn cho tổ trưởng: tải dạy, vắng và điểm danh của thầy cô, tiết của tổ bị ảnh hưởng, giao bài rèn luyện và tỷ lệ nộp theo môn.
+/// Tình hình tổ chuyên môn cho tổ trưởng: tải dạy, vắng và điểm danh của thầy cô, tiết của tổ bị ảnh hưởng, giao bài rèn luyện và tỷ lệ nộp theo môn,
+/// tiến độ nhập điểm theo giáo viên và tỷ lệ học sinh cần chú ý theo lớp ở từng môn của tổ.
 /// Phạm vi là các tổ người gọi đang làm tổ trưởng tại hôm nay (BR-09); thầy cô tính là thành viên khi thuộc tổ hoặc đang dạy môn của tổ.
 /// </summary>
-public sealed class DepartmentBoardService(MsmsDbContext db, CurrentUser user, IClock clock, SubjectResponsibilityService responsibility)
+public sealed class DepartmentBoardService(MsmsDbContext db, CurrentUser user, IClock clock, SubjectResponsibilityService responsibility,
+    LeadershipGradeBoard grades)
 {
     public async Task<DepartmentBoardDto> GetAsync()
     {
@@ -78,6 +80,6 @@ public sealed class DepartmentBoardService(MsmsDbContext db, CurrentUser user, I
             OperationsSupport.SubmissionKpi(assignments, today, now, weekStarts),
             members.Where(m => m.AbsentToday).Select(m => m.Name).ToList(),
             OperationsSupport.AbsenceWeeks(affected, weekStarts), subjectRates,
-            OperationsSupport.Summary(assignments, today, now), members);
+            OperationsSupport.Summary(assignments, today, now), members, await grades.DepartmentAsync(term.YearId, subjectIds));
     }
 }

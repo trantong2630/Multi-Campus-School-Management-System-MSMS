@@ -90,7 +90,7 @@ public class FlowTests(ApiFactory f)
         var session = await w.NewSessionAsync(fam.ClassId, s.SubjectId, s.Absent.PersonId, day, 1);
         var parent = await f.LoginAsync(fam.Parent.Username);
         var hr = await f.LoginAsync(fam.Homeroom.Username);
-        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(day), sessionOfDay = "Morning", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, reason = "Ốm", fromDate = World.Iso(day), toDate = World.Iso(day), slotIds = await w.SessionSlotsAsync("Morning") })).Status);
         var inbox = await hr.GetAsync($"/api/par/leave-requests/homeroom?classId={fam.ClassId}");
         var leaveId = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == fam.Student.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         Assert.Contains(leaveId.ToString(), inbox.Raw);
@@ -157,7 +157,7 @@ public class FlowTests(ApiFactory f)
         var fam = await FamilyAsync();
         var newHr = await w.NewStaffAsync("GVCN mới E2E " + U(), "Teacher", w.CampusAId, null);
         var parent = await f.LoginAsync(fam.Parent.Username);
-        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(f.Clock.Today.AddDays(2)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, reason = "Ốm", fromDate = World.Iso(f.Clock.Today.AddDays(2)), toDate = World.Iso(f.Clock.Today.AddDays(2)), slotIds = (int[]?)null })).Status);
         var leaveId = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == fam.Student.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         var principal = await f.LoginAsync(w.Principal.Username);
         Assert.Equal(204, (await principal.PostAsync("/api/ppl/responsibilities/assign", new { kind = "homeroom", targetId = fam.ClassId, staffId = newHr.PersonId, startDate = World.Iso(f.Clock.Today) })).Status);
@@ -221,14 +221,14 @@ public class FlowTests(ApiFactory f)
         Assert.StartsWith("Chỉ chuyển lớp trong cùng khối", (await admin.PostAsync($"/api/sch/enrollments/{await f.WithDbAsync(db => db.Enrollment.Where(e => e.StudentId == fam.Student.PersonId && e.ClassId == cls2).Select(e => e.EnrollmentId).SingleAsync())}/transfer", new { toClassId = g7, effectiveDate = World.Iso(d.AddDays(5)) })).Message);
         var parent = await f.LoginAsync(fam.Parent.Username);
         f.Clock.Set(At(d, 8, 0));   // từ ngày chuyển lớp trở đi đơn nghỉ thuộc lớp mới
-        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(d.AddDays(1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await parent.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, reason = "Ốm", fromDate = World.Iso(d.AddDays(1)), toDate = World.Iso(d.AddDays(1)), slotIds = (int[]?)null })).Status);
         var newInbox = await (await f.LoginAsync(hr2.Username)).GetAsync("/api/par/leave-requests/homeroom");
         Assert.Contains(fam.Student.FullName, newInbox.Raw);
         // rời trường
         var left = await office.PostAsync("/api/ppl/students/leave", new { studentIds = new[] { fam.Student.PersonId }, reason = "SchoolTransfer" });
         Assert.Equal(204, left.Status);
         f.Clock.Set(At(d.AddDays(1), 8, 0));   // ngày rời trường vẫn là ngày cuối còn trong lớp; từ ngày hôm sau học sinh không còn lớp
-        var after = await parent.PostAsync("/api/par/leave-requests/bulk", new { studentId = fam.Student.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(d.AddDays(30)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var after = await parent.PostAsync("/api/par/leave-requests", new { studentId = fam.Student.PersonId, reason = "Ốm", fromDate = World.Iso(d.AddDays(30)), toDate = World.Iso(d.AddDays(30)), slotIds = (int[]?)null });
         Assert.Equal(400, after.Status);
         Assert.Equal("Học sinh hiện không thuộc lớp nào. Không thể tạo đơn xin nghỉ.", after.Message);
         f.Clock.Reset();

@@ -64,7 +64,7 @@ public class EnrollmentEffectsTests(ApiFactory f)
             await db.SaveChangesAsync();
         });
         var day = f.Clock.Today.AddDays(2);
-        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests/bulk", new { studentId = s1.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(day), sessionOfDay = "AllDay", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests", new { studentId = s1.PersonId, reason = "Ốm", fromDate = World.Iso(day), toDate = World.Iso(day), slotIds = (int[]?)null })).Status);
         var id = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == s1.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         // S_1 chuyển sang lớp B từ hôm nay
         await f.WithDbAsync(async db =>

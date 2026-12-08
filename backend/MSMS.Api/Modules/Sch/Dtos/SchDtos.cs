@@ -60,10 +60,18 @@ public record RosterItemDto(int EnrollmentId, int StudentId, string PersonCode, 
     string? Gender, DateOnly StartDate, DateOnly? EndDate, string? Reason);
 public record RosterDto(int ClassId, string ClassName, DateOnly Date, IReadOnlyList<RosterItemDto> Students);
 public record StudentCandidateDto(int StudentId, string PersonCode, string FullName, DateOnly? DateOfBirth, string? Gender = null,
-    byte? PendingGradeLevel = null, decimal? EntranceScore = null);
+    byte? PendingGradeLevel = null, decimal? EntranceScore = null, bool Retained = false);
 /// <summary>Chia tự động danh sách chờ xếp lớp của một khối, một phân hiệu vào các lớp được chọn (SCH-05).</summary>
-public record AutoPlacementRequest(int YearId, int CampusId, byte GradeLevel, List<int> ClassIds);
-public record PlacementPupilDto(int StudentId, string PersonCode, string FullName, string? Gender, decimal? EntranceScore);
+/// <summary>BalanceScore: chia đều học lực theo điểm khảo sát; BalanceGender: cân bằng nam nữ. Cả hai mặc định bật.</summary>
+public record AutoPlacementRequest(int YearId, int CampusId, byte GradeLevel, List<int> ClassIds, bool BalanceScore = true, bool BalanceGender = true);
+/// <summary>Một lớp trên bảng chia lớp: sĩ số, số nam nữ, tổng điểm khảo sát và số em có điểm của học sinh đang học trong lớp.</summary>
+public record PlacementBoardClassDto(int ClassId, string ClassName, int Existing, int Male, int Female, decimal ScoreSum, int Scored);
+/// <summary>Bảng chia lớp đầu năm của một khối tại một phân hiệu: các lớp đang hoạt động và học sinh chờ xếp lớp.</summary>
+/// <summary>Số học sinh chờ xếp lớp của một khối tại một phân hiệu.</summary>
+public record WaitingCountDto(int CampusId, byte GradeLevel, int Count);
+public record PlacementBoardDto(IReadOnlyList<PlacementBoardClassDto> Classes, IReadOnlyList<PlacementPupilDto> Waiting);
+/// <summary>Một em chờ xếp lớp; <c>Retained</c>: kết quả năm học gần nhất của em là ở lại lớp.</summary>
+public record PlacementPupilDto(int StudentId, string PersonCode, string FullName, string? Gender, decimal? EntranceScore, bool Retained);
 public record PlacementClassDto(int ClassId, string ClassName, int Existing, int Male, int Female, IReadOnlyList<PlacementPupilDto> Added);
 public record PlacementItem(int StudentId, int ClassId);
 public record PlacementApplyRequest(List<PlacementItem> Items, DateOnly StartDate);

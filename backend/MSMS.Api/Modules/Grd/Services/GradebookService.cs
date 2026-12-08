@@ -10,10 +10,10 @@ using MSMS.Api.Modules.Grd.Dtos;
 namespace MSMS.Api.Modules.Grd.Services;
 
 /// <summary>
-/// GRD-01 Sổ điểm một lớp × môn × học kỳ (BR-30, BR-31). Giáo viên bộ môn nhập thường xuyên và giữa kỳ (môn nhận xét thì nhập cả cuối kỳ);
-/// điểm cuối kỳ môn chấm điểm do nhân viên hành chính nhập hoặc import. Hiệu trưởng mở lại sổ đã khóa tới một ngày, có ghi nhật ký.
+/// GRD-01 Sổ điểm một lớp × môn × học kỳ (BR-30, BR-31). Giáo viên dạy sổ nhập đủ thường xuyên, giữa kỳ, cuối kỳ (gõ tay hoặc từ file Excel
+/// của sổ); Hiệu trưởng, hiệu phó và chủ nhiệm chỉ xem. Hiệu trưởng mở lại sổ đã khóa tới một ngày, có ghi nhật ký.
 /// </summary>
-public sealed class GradebookService(MsmsDbContext db, IClock clock, GradeAccess access, GradeData data, AuditWriter audit)
+public sealed class GradebookService(MsmsDbContext db, IClock clock, GradeAccess access, GradeData data, GradeWindowService windows)
 {
     /// <summary>Các sổ điểm mở được trong học kỳ: giáo viên thấy sổ mình dạy và mọi môn của lớp mình chủ nhiệm; quản lý thấy theo phạm vi.</summary>
     public async Task<List<GradebookOptionDto>> OptionsAsync(int semesterId)
@@ -124,30 +124,16 @@ public sealed class GradebookService(MsmsDbContext db, IClock clock, GradeAccess
         return await GetAsync(r.ClassId, r.SubjectId, r.SemesterId);
     }
 
-    /// <summary>Hiệu trưởng mở lại sổ (lớp × môn × học kỳ) tới một ngày để sửa điểm sau hạn hoặc sau khi chốt tổng kết; ghi nhật ký (BR-31).</summary>
+    /// <summary>Hiệu trưởng mở lại sổ (lớp × môn × học kỳ) tới một ngày để sửa điểm sau hạn; ghi nhật ký (BR-31).</summary>
     public async Task<GradebookDto> UnlockAsync(UnlockGradebookRequest r)
     {
         if (!access.IsPrincipal) throw ApiException.Forbidden("Chỉ Hiệu trưởng mở lại sổ điểm.");
-        var ctx = await LoadAsync(r.ClassId, r.SubjectId, r.SemesterId);
-        if (ctx.Lock.State == "YearApproved") throw ApiException.BadRequest(ctx.Lock.Message!);
-        var today = clock.Today;
-        if (r.Until < today) throw ApiException.BadRequest("Ngày hết hạn mở sổ phải từ hôm nay trở đi.");
-        if (r.Until > today.AddDays(30)) throw ApiException.BadRequest("Chỉ mở lại sổ tối đa 30 ngày.");
-        var reason = Guard.Required(r.Reason, "Lý do mở lại sổ", 255);
-
-        var row = await db.GradeUnlock.FirstOrDefaultAsync(u => u.ClassId == r.ClassId && u.SubjectId == r.SubjectId && u.SemesterId == r.SemesterId);
-        if (row is null) db.GradeUnlock.Add(row = new GradeUnlock { ClassId = r.ClassId, SubjectId = r.SubjectId, SemesterId = r.SemesterId });
-        row.Until = r.Until;
-        row.Reason = reason;
-        row.UnlockedByPersonId = access.PersonId;
-        row.UnlockedAt = clock.Now;
-        audit.Add(AuditCategories.Grades, AuditActions.UnlockGradebook, [r.ClassId],
-            ("Lớp", r.ClassId), ("Môn", r.SubjectId), ("Học kỳ", r.SemesterId), ("Mở tới ngày", r.Until), ("Lý do", reason));
-        await db.SaveChangesAsync();
+        await LoadAsync(r.ClassId, r.SubjectId, r.SemesterId);   // kiểm phạm vi đọc sổ
+        await windows.SaveUnlockAsync(r);                          // cùng quy tắc với màn Thời hạn nhập điểm
         return await GetAsync(r.ClassId, r.SubjectId, r.SemesterId);
     }
 
-    private sealed record Ctx(Class Class, Subject Subject, Semester Semester, AcademicYear Year, DateOnly On, GradeLockState Lock, bool Teaches, bool OfficeStaff);
+    private sealed record Ctx(Class Class, Subject Subject, Semester Semester, AcademicYear Year, DateOnly On, GradeLockState Lock, bool Teaches);
 
     private async Task<Ctx> LoadAsync(int classId, int subjectId, int semesterId)
     {
@@ -165,18 +151,17 @@ public sealed class GradebookService(MsmsDbContext db, IClock clock, GradeAccess
             throw ApiException.BadRequest($"Lớp {cls.Name} không học môn {subject.Name} trong {semester.Name} theo thời khóa biểu đã phát hành.");
 
         var lockState = await access.LockAsync(classId, subjectId, semester, semester.AcademicYear);
-        return new Ctx(cls, subject, semester, semester.AcademicYear, on, lockState, teaches, access.IsOfficeStaff);
+        return new Ctx(cls, subject, semester, semester.AcademicYear, on, lockState, teaches);
     }
 
-    /// <summary>Cột của sổ và ai nhập: giáo viên dạy sổ nhập thường xuyên, giữa kỳ (và cuối kỳ nếu môn nhận xét); NVHC nhập cuối kỳ môn chấm điểm.</summary>
+    /// <summary>Cột của sổ: thường xuyên TX1..TXn, giữa kỳ, cuối kỳ. Chỉ giáo viên dạy sổ nhập, và chỉ khi sổ đang mở.</summary>
     private static IEnumerable<GradebookColumnDto> Columns(Ctx ctx)
     {
-        var isScore = ctx.Subject.AssessmentType == Grading.Score;
-        var open = ctx.Lock.Editable;
+        var editable = ctx.Lock.Editable && ctx.Teaches;
         for (byte i = 1; i <= ctx.Subject.RegularScoreCount; i++)
-            yield return new GradebookColumnDto(Grading.Regular, i, $"TX{i}", open && ctx.Teaches);
-        yield return new GradebookColumnDto(Grading.Midterm, 1, "Giữa kỳ", open && ctx.Teaches);
-        yield return new GradebookColumnDto(Grading.Final, 1, "Cuối kỳ", open && (isScore ? ctx.OfficeStaff : ctx.Teaches));
+            yield return new GradebookColumnDto(Grading.Regular, i, $"TX{i}", editable);
+        yield return new GradebookColumnDto(Grading.Midterm, 1, "Giữa kỳ", editable);
+        yield return new GradebookColumnDto(Grading.Final, 1, "Cuối kỳ", editable);
     }
 
     private static DateOnly Clamp(DateOnly d, DateOnly min, DateOnly max) => d < min ? min : d > max ? max : d;

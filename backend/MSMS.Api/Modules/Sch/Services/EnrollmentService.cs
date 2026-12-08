@@ -36,7 +36,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
 
     /// <summary>
     /// Học sinh đang học chưa có ghi danh còn hiệu lực trong năm học. Có khối và phân hiệu thì là danh sách chờ xếp lớp của khối đó
-    /// tại phân hiệu đó (học sinh mới tiếp nhận, học sinh ở lại lớp sau kết chuyển); không có thì tìm theo tên, mã, số định danh.
+    /// tại phân hiệu đó (học sinh mới tiếp nhận, học sinh ở lại lớp sau kết chuyển), lấy ĐỦ mọi em để chia lớp không sót ai;
+    /// không có thì tìm theo tên, mã, số định danh, tối đa <paramref name="limit"/> kết quả.
     /// </summary>
     public async Task<List<StudentCandidateDto>> FindCandidatesAsync(int yearId, string? search, int limit = 30, byte? gradeLevel = null, int? campusId = null)
     {
@@ -50,15 +51,17 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
             await scope.EnsureCanManagePupilsAsync(campusId.Value);
             query = query.Where(s => s.PendingGradeLevel == gradeLevel && s.PendingCampusId == campusId);
         }
-        return await query
+        var ordered = query
             .Where(s => s.Status == Studying)
             .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
             .Where(s => q == "" || SearchCollation.Fold(s.Student.FullName)!.Contains(SearchCollation.Fold(q)!) || s.Student.PersonCode.Contains(q)
                         || (s.Student.NationalId != null && s.Student.NationalId.Contains(q)))
-            .OrderBy(s => s.Student.FullName)
-            .Take(limit)
+            .OrderBy(s => s.Student.FullName);
+        return await (gradeLevel is null ? ordered.Take(limit) : ordered)
             .Select(s => new StudentCandidateDto(s.StudentId, s.Student.PersonCode, s.Student.FullName, s.Student.DateOfBirth, s.Student.Gender,
-                s.PendingGradeLevel, s.EntranceScore))
+                s.PendingGradeLevel, s.EntranceScore,
+                db.YearResult.Where(r => r.StudentId == s.StudentId).OrderByDescending(r => r.AcademicYear.StartDate)
+                    .Select(r => r.Outcome).FirstOrDefault() == Grading.Retained))
             .ToListAsync();
     }
 
@@ -90,17 +93,58 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
                 var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
                 return new PlacementClass(c.ClassId, rows.Count, rows.Count(x => x.Gender == "Male"), rows.Count(x => x.Gender == "Female"),
                     rows.Sum(x => x.EntranceScore ?? 0));
-            }));
+            }), r.BalanceScore, r.BalanceGender);
         var byId = waiting.ToDictionary(w => w.StudentId);
         return classes.OrderBy(c => c.Name).Select(c =>
         {
             var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
             var added = plan.Where(p => p.ClassId == c.ClassId).Select(p => byId[p.StudentId])
-                .Select(w => new PlacementPupilDto(w.StudentId, w.PersonCode, w.FullName, w.Gender, w.EntranceScore)).ToList();
+                .Select(w => new PlacementPupilDto(w.StudentId, w.PersonCode, w.FullName, w.Gender, w.EntranceScore, w.Retained)).ToList();
             return new PlacementClassDto(c.ClassId, c.Name, rows.Count,
                 rows.Count(x => x.Gender == "Male") + added.Count(a => a.Gender == "Male"),
                 rows.Count(x => x.Gender == "Female") + added.Count(a => a.Gender == "Female"), added);
         }).ToList();
+    }
+
+    /// <summary>Số học sinh chờ xếp lớp trong năm học theo phân hiệu và khối, trong phạm vi hiệu phó (số trên tab và nút chọn khối).</summary>
+    public async Task<List<WaitingCountDto>> WaitingCountsAsync(int yearId)
+    {
+        var today = clock.Today;
+        var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
+        return await query
+            .Where(s => s.Status == Studying && s.PendingGradeLevel != null && s.PendingCampusId != null)
+            .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
+            .GroupBy(s => new { CampusId = s.PendingCampusId!.Value, GradeLevel = s.PendingGradeLevel!.Value })
+            .Select(g => new WaitingCountDto(g.Key.CampusId, g.Key.GradeLevel, g.Count()))
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Bảng chia lớp đầu năm: các lớp đang hoạt động của khối tại phân hiệu trong năm học (kèm sĩ số, nam nữ, điểm khảo sát của học sinh đang học)
+    /// và học sinh chờ xếp lớp của khối đó. Hiệu phó kéo thả hoặc chia tự động trên bảng rồi xác nhận bằng <see cref="ApplyPlacementAsync"/>.
+    /// </summary>
+    public async Task<PlacementBoardDto> BoardAsync(int yearId, int campusId, byte gradeLevel)
+    {
+        await scope.EnsureCanManagePupilsAsync(campusId);
+        var year = await db.AcademicYear.AsNoTracking().FirstOrDefaultAsync(y => y.AcademicYearId == yearId)
+                   ?? throw ApiException.NotFound("Không tìm thấy năm học.");
+        var classes = await db.Class.AsNoTracking()
+            .Where(c => c.AcademicYearId == yearId && c.CampusId == campusId && c.GradeLevel == gradeLevel && c.IsActive)
+            .OrderBy(c => c.Name).Select(c => new { c.ClassId, c.Name }).ToListAsync();
+        var classIds = classes.Select(c => c.ClassId).ToList();
+        var on = EnrollmentRules.DefaultViewDate(clock.Today, year.StartDate);
+        var current = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(on)).Where(e => classIds.Contains(e.ClassId))
+            .Select(e => new { e.ClassId, e.Student.Student.Gender, e.Student.EntranceScore }).ToListAsync();
+        var waiting = await FindCandidatesAsync(yearId, null, 500, gradeLevel, campusId);
+        return new PlacementBoardDto(
+            classes.Select(c =>
+            {
+                var rows = current.Where(x => x.ClassId == c.ClassId).ToList();
+                return new PlacementBoardClassDto(c.ClassId, c.Name, rows.Count, rows.Count(x => x.Gender == "Male"), rows.Count(x => x.Gender == "Female"),
+                    rows.Sum(x => x.EntranceScore ?? 0), rows.Count(x => x.EntranceScore != null));
+            }).ToList(),
+            waiting.OrderByDescending(w => w.EntranceScore ?? -1).ThenBy(w => w.FullName)
+                .Select(w => new PlacementPupilDto(w.StudentId, w.PersonCode, w.FullName, w.Gender, w.EntranceScore, w.Retained)).ToList());
     }
 
     /// <summary>Xác nhận chia lớp: ghi danh mọi học sinh vào lớp đã chọn trong một transaction; một em lỗi thì không ghi em nào.</summary>

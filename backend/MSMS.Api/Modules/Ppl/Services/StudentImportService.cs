@@ -2,6 +2,7 @@ using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
+using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Excel;
 using MSMS.Api.Common.Text;
@@ -51,7 +52,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock, ScopeRe
             "Mỗi dòng là một học sinh MỚI kèm phụ huynh đại diện. Khai Năm học và Phân hiệu ở hai ô meta bên dưới — mỗi file một phân hiệu. "
             + "KHÔNG có cột mã: hệ thống tự sinh mã HS, mã PH và tên đăng nhập. Cột Tên lớp có giá trị thì xếp lớp luôn, hiệu lực từ ngày bắt đầu năm học; "
             + "lớp phải được tạo trước. Để trống Tên lớp thì điền Khối (6–9): học sinh vào danh sách chờ xếp lớp, hiệu phó phân hiệu chia lớp sau; "
-            + "Điểm khảo sát (tổng điểm đầu vào, 0–100) giúp chia lớp đều trình độ. Phụ huynh nhận diện theo số điện thoại — cùng số thì dùng chung một hồ sơ và liên kết nhiều con. "
+            + "Điểm khảo sát (tổng ba môn Toán, Tiếng Việt, Tiếng Anh, 0–30) giúp chia lớp đều trình độ. Phụ huynh nhận diện theo số điện thoại — cùng số thì dùng chung một hồ sơ và liên kết nhiều con. "
             + "Học sinh nhận diện theo Số định danh (12 chữ số, duy nhất toàn trường, cột định dạng Text để giữ số 0 đầu); đã có thì bỏ qua cả dòng. Ô tô cam là cột bắt buộc.",
             last, 40);
 
@@ -211,9 +212,9 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock, ScopeRe
                 var entranceText = ws.Cell(row, ColEntrance).Text().Replace(',', '.');
                 if (entranceText.Length > 0)
                 {
-                    if (decimal.TryParse(entranceText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var e) && e is >= 0 and <= 100)
+                    if (decimal.TryParse(entranceText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var e) && e is >= 0 and <= PlacementRules.MaxEntranceScore)
                         entrance = Math.Round(e, 2);
-                    else Err(ColEntrance, "Điểm khảo sát phải là số từ 0 đến 100.");
+                    else Err(ColEntrance, "Điểm khảo sát phải là số từ 0 đến 30 (tổng ba môn Toán, Tiếng Việt, Tiếng Anh).");
                 }
 
                 var parentName = ws.Cell(row, ColParentName).Text();

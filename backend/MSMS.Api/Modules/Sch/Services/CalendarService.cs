@@ -359,8 +359,8 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
         SemesterRules.LatestEnd(1, y.EndDate), SemesterRules.LatestEnd(2, y.EndDate), y.ResultsApprovedAt);
 
     /// <summary>
-    /// Thời hạn nhập điểm của một học kỳ (BR-31), do School Admin hoặc nhân viên hành chính đặt. Ngoài thời hạn thì sổ điểm khóa, Hiệu trưởng
-    /// mở lại từng sổ khi cần. Để trống cả hai ngày là theo đúng ngày đầu, ngày cuối học kỳ.
+    /// Thời hạn nhập điểm của một học kỳ (BR-31), Hiệu trưởng đặt ở màn Thời hạn nhập điểm.
+    /// Ngoài thời hạn thì sổ điểm khóa; Hiệu trưởng mở lại từng sổ khi cần. Để trống cả hai ngày là theo đúng ngày đầu, ngày cuối học kỳ.
     /// </summary>
     public async Task<AcademicYearDto> SetGradeWindowAsync(int yearId, int semesterId, GradeWindowRequest r)
     {

@@ -81,7 +81,7 @@ public class InputAbuseTests(ApiFactory f)
         // đơn nghỉ: gửi thừa studentId của người khác trong nội dung không đổi chủ sở hữu
         var parent = await w.NewAccountAsync("PH SEC035 " + U(), "Parent", "Parent", "Active");
         var pc = await f.LoginAsync(parent.Username);
-        var forged = await pc.PostAsync("/api/par/leave-requests/bulk", new { studentId = w.SchoolAdmin.PersonId, reason = "x", days = new[] { new { date = World.Iso(f.Clock.Today.AddDays(1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } }, parentId = w.SchoolAdmin.PersonId });
+        var forged = await pc.PostAsync("/api/par/leave-requests", new { studentId = w.SchoolAdmin.PersonId, reason = "x", fromDate = World.Iso(f.Clock.Today.AddDays(1)), toDate = World.Iso(f.Clock.Today.AddDays(1)), slotIds = (int[]?)null, parentId = w.SchoolAdmin.PersonId });
         Assert.True(forged.Status is 400 or 403 or 404, "đơn cho người không phải con: " + forged.Status);
     }
 
@@ -115,7 +115,7 @@ public class InputAbuseTests(ApiFactory f)
         });
         var pc = await f.LoginAsync(parent.Username);
         var day = World.Iso(f.Clock.Today.AddDays(2));
-        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => pc.PostAsync("/api/par/leave-requests/bulk", new { studentId = child.PersonId, reason = "Ốm", days = new[] { new { date = day, sessionOfDay = "AllDay", slotIds = (int[]?)null } } })));
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => pc.PostAsync("/api/par/leave-requests", new { studentId = child.PersonId, reason = "Ốm", fromDate = day, toDate = day, slotIds = (int[]?)null })));
         Assert.Equal(1, results.Count(r => r.Status == 200));
         Assert.All(results.Where(r => r.Status != 200), r => Assert.True(r.Status is 400 or 409, "trạng thái " + r.Status));
         Assert.Equal(1, await f.WithDbAsync(db => db.LeaveRequest.CountAsync(l => l.StudentId == child.PersonId)));   // không bản ghi trùng

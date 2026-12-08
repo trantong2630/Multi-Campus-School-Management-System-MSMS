@@ -168,6 +168,10 @@ public sealed class World(ApiFactory f)
         return s.SessionId;
     });
 
+    /// <summary>Mã khung giờ đang dùng của một buổi, theo thứ tự tiết (đơn nghỉ một buổi = mọi tiết của buổi đó).</summary>
+    public Task<int[]> SessionSlotsAsync(string session) => f.WithDbAsync(db =>
+        db.PeriodSlot.Where(p => p.SessionOfDay == session && p.IsActive).OrderBy(p => p.PeriodNo).Select(p => p.PeriodSlotId).ToArrayAsync());
+
     public Task<TeachingSession> SessionAsync(long id) => f.WithDbAsync(db => db.TeachingSession.AsNoTracking().SingleAsync(s => s.SessionId == id));
 
     /// <summary>Thứ Hai tuần sau, nằm trong năm học hiện hành.</summary>

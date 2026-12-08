@@ -21,13 +21,14 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
     private static readonly string[] Headers =
     [
         "Họ và tên", "Ngày sinh", "Giới tính", "Số điện thoại", "Email",
-        "Tổ chuyên môn", "Phân hiệu chính", "Viết tắt GV", "Số định danh", "Trình độ đào tạo", "Chuyên ngành",
+        "Tổ chuyên môn", "Phân hiệu chính", "Viết tắt GV", "Số định danh", "Bằng cấp", "Chuyên môn giảng dạy",
+        "Nơi đào tạo", "Năm tốt nghiệp", "Ngày vào làm",
     ];
     private static readonly int[] RequiredColumns = [1, 2, 5, 7, 9];
 
     private const string SheetName = "02_Can_bo";
     private const int InputRows = 200;
-    private static readonly double[] ColumnWidths = [26, 13, 10, 15, 26, 20, 18, 12, 16, 16, 24];
+    private static readonly double[] ColumnWidths = [26, 13, 10, 15, 26, 20, 18, 12, 16, 14, 24, 26, 14, 14];
 
     /// <summary>Mẫu cố định, bố cục và kiểu dáng khớp sheet 02_Can_bo của MSMS_Excel_Import_Templates.xlsx.</summary>
     public FileContentResult BuildTemplate()
@@ -40,9 +41,10 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
         ws.WriteTitle("MSMS — MẪU IMPORT CÁN BỘ", last);
         ws.WriteNote(2,
             "Bắt buộc (ô tô cam): Họ và tên, Ngày sinh, Email, Phân hiệu chính, Số định danh. Tùy chọn: Giới tính, Số điện thoại, Tổ chuyên môn, Viết tắt GV, "
-            + "Trình độ đào tạo (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ), Chuyên ngành. "
+            + "Bằng cấp (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ), Chuyên môn giảng dạy (nhiều môn ngăn bằng dấu phẩy, ví dụ Toán, Tin học), "
+            + "Nơi đào tạo, Năm tốt nghiệp (4 chữ số) — ghi theo bằng cấp cao nhất, Ngày vào làm. "
             + "KHÔNG có cột mã hồ sơ — hệ thống tự sinh mã CB và tên đăng nhập. Viết tắt GV chỉ điền cho giáo viên, duy nhất toàn trường, chỉ chữ và số. "
-            + "Số định danh là 12 chữ số, duy nhất toàn trường, dùng để nhận diện người đã có (nên định dạng cột là Text để giữ số 0 đầu). Người đã có thì bỏ qua cả dòng. Ngày sinh dd/mm/yyyy. Import chỉ tạo hồ sơ, không tạo tài khoản.",
+            + "Số định danh là 12 chữ số, duy nhất toàn trường, dùng để nhận diện người đã có (nên định dạng cột là Text để giữ số 0 đầu). Người đã có thì bỏ qua cả dòng. Ngày sinh và Ngày vào làm dd/mm/yyyy. Import chỉ tạo hồ sơ, không tạo tài khoản.",
             last, 40);
 
         for (var i = 0; i < Headers.Length; i++)
@@ -103,7 +105,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
 
             var skipped = new List<StaffImportSkipped>();
             var valid = new List<(int Row, string Name, DateOnly Dob, string NationalId, string? Gender, string? Phone, string? Email, int? DeptId, int CampusId, string? Abbr,
-                string? Qualification, string? Specialization)>();
+                string? Qualification, string? Specialization, string? GraduatedFrom, short? GraduationYear, DateOnly? HireDate)>();
             var fileIds = new Dictionary<string, int>();
             var fileAbbrs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
@@ -189,13 +191,35 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 }
 
                 var qualification = StaffService.ParseQualification(ws.Cell(row, 10).Text());
-                if (qualification == "?") Err(10, "Trình độ đào tạo chỉ gồm Cao đẳng, Đại học, Thạc sĩ hoặc Tiến sĩ.");
+                if (qualification == "?") Err(10, "Bằng cấp chỉ gồm Cao đẳng, Đại học, Thạc sĩ hoặc Tiến sĩ.");
                 var specialization = ws.Cell(row, 11).Text();
-                if (specialization.Length > 100) Err(11, "Chuyên ngành tối đa 100 ký tự.");
+                if (specialization.Length > 150) Err(11, "Chuyên môn giảng dạy tối đa 150 ký tự.");
+                var graduatedFrom = ws.Cell(row, 12).Text();
+                if (graduatedFrom.Length > 150) Err(12, "Nơi đào tạo tối đa 150 ký tự.");
+                short? graduationYear = null;
+                var yearText = ws.Cell(row, 13).Text();
+                if (yearText.Length > 0)
+                {
+                    if (yearText.Length == 4 && short.TryParse(yearText, out var y) && y >= StaffService.MinGraduationYear && y <= clock.Today.Year)
+                    {
+                        if (dob != default && StaffService.GraduationYearAgeError(dob, y) is { } e) Err(13, e);
+                        else graduationYear = y;
+                    }
+                    else Err(13, StaffService.GraduationYearMessage(clock.Today.Year));
+                }
+                DateOnly? hireDate = null;
+                if (!ws.Cell(row, 14).IsEmpty())
+                {
+                    if (!ws.Cell(row, 14).TryReadDate(out var hd)) Err(14, "Ngày vào làm sai định dạng. Điền theo dạng dd/mm/yyyy.");
+                    else if (hd > clock.Today) Err(14, "Ngày vào làm không được ở tương lai.");
+                    else if (dob != default && StaffService.HireDateAgeError(dob, hd) is { } e) Err(14, e);
+                    else hireDate = hd;
+                }
 
                 if (errors.Count == rowErrors)
                     valid.Add((row, name, dob, nationalId, gender, phone.Length > 0 ? phone : null, email, deptId, campusId, abbr,
-                        qualification, specialization.Length > 0 ? specialization : null));
+                        qualification, specialization.Length > 0 ? specialization : null,
+                        graduatedFrom.Length > 0 ? graduatedFrom : null, graduationYear, hireDate));
             }
 
             if (errors.Count > 0) return Rejected(errors, skipped);
@@ -214,6 +238,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 {
                     Staff = person, PrimaryCampusId = v.CampusId, DepartmentId = v.DeptId, TeacherAbbr = v.Abbr, IsActive = true,
                     Qualification = v.Qualification, Specialization = v.Specialization,
+                    GraduatedFrom = v.GraduatedFrom, GraduationYear = v.GraduationYear, HireDate = v.HireDate,
                 });
                 await db.SaveChangesAsync();   // mỗi người một lần lưu để mã hồ sơ tăng đúng thứ tự dòng
             }

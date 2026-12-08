@@ -230,7 +230,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         var leaves = await ApprovedLeavesAsync([studentId], from, to);
         return sessions.Select(s => new StudentAttendanceItemDto(
             s.SessionId, s.SessionDate, s.PeriodSlotId, s.SessionOfDay, s.PeriodNo, s.ClassName, s.SubjectId, s.SubjectName, s.TeacherName,
-            AttendanceRules.Label(s.Record?.Status, AttendanceRules.IsExcused(studentId, s.SessionDate, s.SessionOfDay, s.PeriodNo, leaves)),
+            AttendanceRules.Label(s.Record?.Status, AttendanceRules.IsExcused(studentId, s.SessionDate, s.PeriodSlotId, leaves)),
             s.Record?.Note)).ToList();
     }
 
@@ -269,7 +269,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
                 if (!enrollments.Any(e => e.StudentId == p.PersonId && e.Start <= s.Date && e.End >= s.Date)) continue;
                 recordMap.TryGetValue((s.SessionId, p.PersonId), out var status);
                 labels[s.SessionId] = AttendanceRules.Label(status,
-                    AttendanceRules.IsExcused(p.PersonId, s.Date, s.SessionOfDay, s.PeriodNo, leaves));
+                    AttendanceRules.IsExcused(p.PersonId, s.Date, s.PeriodSlotId, leaves));
             }
             var counted = sessions.Where(s => s.Date <= today && labels.ContainsKey(s.SessionId)).Select(s => labels[s.SessionId]);
             return new ClassAttendanceStudentDto(p.PersonId, p.PersonCode, p.FullName, Count(counted), labels);
@@ -299,7 +299,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         var rows = students.Select(s =>
         {
             records.TryGetValue(s.StudentId, out var rec);
-            var onLeave = AttendanceRules.IsExcused(s.StudentId, session.SessionDate, slot.SessionOfDay, slot.PeriodNo, leaves);
+            var onLeave = AttendanceRules.IsExcused(s.StudentId, session.SessionDate, session.PeriodSlotId, leaves);
             var label = AttendanceRules.Label(rec?.Status, onLeave);
             return new AttendanceSheetRowDto(s.StudentId, s.PersonCode, s.FullName, rec?.Status, label, rec?.Note, rec?.IsBackfilled ?? false,
                 rec?.RecordedBy, rec?.RecordedAt, rec?.UpdatedBy, rec?.UpdatedAt, onLeave);
@@ -361,7 +361,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         if (studentIds.Count == 0) return [];
         return await db.LeaveRequest.AsNoTracking()
             .Where(l => l.Status == AttendanceRules.LeaveApproved && studentIds.Contains(l.StudentId) && l.FromDate <= to && l.ToDate >= from)
-            .Select(l => new ApprovedLeave(l.StudentId, l.FromDate, l.ToDate, l.SessionOfDay, l.SlotIds))
+            .Select(l => new ApprovedLeave(l.StudentId, l.FromDate, l.ToDate, l.SlotIds))
             .ToListAsync();
     }
 

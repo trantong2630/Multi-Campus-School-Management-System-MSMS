@@ -9,10 +9,10 @@ using MSMS.Api.Modules.Adm.Dtos;
 namespace MSMS.Api.Modules.Adm.Services;
 
 /// <summary>
-/// Tình hình lớp chủ nhiệm: sĩ số hôm nay, chuyên cần của lớp so với khối, đơn nghỉ chờ duyệt và nộp bài rèn luyện theo môn.
-/// Chỉ số liệu tổng hợp, không có bài nộp hay điểm của từng em. Quyền tính theo trách nhiệm chủ nhiệm còn hiệu lực hôm nay (BR-09).
+/// Tình hình lớp chủ nhiệm: sĩ số hôm nay, chuyên cần của lớp so với khối, đơn nghỉ chờ duyệt, nộp bài rèn luyện, học tập của lớp (tiến độ nhập điểm,
+/// em cần chú ý có tên) và việc hè. Quyền tính theo trách nhiệm chủ nhiệm còn hiệu lực hôm nay (BR-09).
 /// </summary>
-public sealed class HomeroomOverviewService(MsmsDbContext db, CurrentUser user, IClock clock)
+public sealed class HomeroomOverviewService(MsmsDbContext db, CurrentUser user, IClock clock, LeadershipGradeBoard grades)
 {
     public async Task<HomeroomOverviewDto> GetAsync(int? classId)
     {
@@ -70,6 +70,7 @@ public sealed class HomeroomOverviewService(MsmsDbContext db, CurrentUser user, 
             AttendanceSupport.Rate(gradeDays.Where(d => d.Date >= current)),
             OperationsSupport.SubmissionKpi(assignments, today, now, weekStarts), AttendanceSupport.Mix(days.Where(d => d.Date >= current)),
             weekStarts, AttendanceSupport.Weekly(gradeDays, weekStarts, AttendanceSupport.Rate),
-            OperationsSupport.Summary(assignments, today, now), bySubject);
+            OperationsSupport.Summary(assignments, today, now), bySubject,
+            await grades.HomeroomAsync(cls.AcademicYearId, cls.ClassId, cls.Name, cls.GradeLevel), await grades.HomeroomSummerAsync(user.PersonId));
     }
 }

@@ -22,8 +22,8 @@ public static class AttendanceLabels
     public const string NotMarked = "NotMarked";
 }
 
-/// <summary>Đơn nghỉ đã duyệt, rút gọn đủ để suy nhãn có phép (BR-18).</summary>
-public sealed record ApprovedLeave(int StudentId, DateOnly FromDate, DateOnly ToDate, string SessionOfDay, string? SlotIds);
+/// <summary>Đơn nghỉ đã duyệt, rút gọn đủ để suy nhãn có phép (BR-18). SlotIds trống = cả ngày; có thì là mã khung giờ (LeaveScope).</summary>
+public sealed record ApprovedLeave(int StudentId, DateOnly FromDate, DateOnly ToDate, string? SlotIds);
 
 /// <summary>
 /// Quy tắc điểm danh dùng chung (BR-17, BR-18). Mọi màn hình và thống kê điểm danh đi qua đây, không tự viết lại điều kiện (spec 6.2).
@@ -32,7 +32,6 @@ public static class AttendanceRules
 {
     public const string SessionScheduled = "Scheduled";
     public const string LeaveApproved = "Approved";
-    private const string AllDay = "AllDay";
 
     /// <summary>Giáo viên của tiết được mở bảng điểm danh sớm nhất bao nhiêu phút trước giờ bắt đầu tiết (BR-17.1).</summary>
     public const int OpenEarlyMinutes = 10;
@@ -64,14 +63,11 @@ public static class AttendanceRules
     }
 
     /// <summary>
-    /// BR-18: Vắng + có đơn Đã duyệt phủ ngày của tiết và đúng buổi ("cả ngày" = mọi tiết) → có phép.
-    /// Đơn theo tiết (PAR-01, SlotIds = số tiết trong buổi) chỉ phủ các tiết đã chọn; đơn để trống tiết phủ cả buổi.
+    /// BR-18: Vắng + có đơn Đã duyệt phủ tiết đó → có phép. Đơn cả ngày phủ mọi tiết trong khoảng ngày; đơn theo buổi hoặc theo tiết (PAR-01)
+    /// chỉ phủ các khung giờ đã chọn của ngày đó (LeaveScope.Covers).
     /// </summary>
-    public static bool IsExcused(int studentId, DateOnly date, string sessionOfDay, int periodNo, IEnumerable<ApprovedLeave> leaves) =>
-        leaves.Any(l => l.StudentId == studentId
-            && l.FromDate <= date && l.ToDate >= date
-            && (l.SessionOfDay == AllDay || l.SessionOfDay == sessionOfDay)
-            && (string.IsNullOrEmpty(l.SlotIds) || l.SlotIds.Split(',').Contains(periodNo.ToString())));
+    public static bool IsExcused(int studentId, DateOnly date, int periodSlotId, IEnumerable<ApprovedLeave> leaves) =>
+        leaves.Any(l => l.StudentId == studentId && LeaveScope.Covers(l.FromDate, l.ToDate, l.SlotIds, date, periodSlotId));
 
     /// <summary>Nhãn cuối của một học sinh ở một tiết: không có bản ghi → Chưa điểm danh.</summary>
     public static string Label(string? status, bool excused) => status switch

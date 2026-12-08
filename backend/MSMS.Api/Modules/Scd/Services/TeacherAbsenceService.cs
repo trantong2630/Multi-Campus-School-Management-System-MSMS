@@ -3,6 +3,7 @@ using MSMS.Api.Common.Audit;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
 using MSMS.Api.Common.Notifications;
+using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
@@ -29,8 +30,8 @@ public sealed class TeacherAbsenceService(
         await BuildAbsencesAsync(db.TeacherAbsence.AsNoTracking().Where(a => a.TeacherId == user.PersonId), null);
 
     /// <summary>
-    /// Giáo viên gửi đơn nghỉ: theo ngày (khoảng ngày, cả ngày) hoặc theo tiết (một ngày, các tiết đã chọn). Chỉ từ hôm nay trở đi, tối đa 90 ngày,
-    /// không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình. Đơn chưa đổi lịch dạy; Hiệu trưởng được báo để duyệt.
+    /// Giáo viên gửi đơn nghỉ, cùng phạm vi với đơn xin nghỉ của học sinh (LeaveScope): cả ngày trong một khoảng ngày, hoặc buổi / tiết của một
+    /// ngày. Chỉ từ hôm nay trở đi, tối đa 90 ngày, không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình. Đơn chưa đổi lịch dạy; Hiệu trưởng được báo để duyệt.
     /// </summary>
     public async Task<AbsenceStateDto> SubmitAsync(SubmitLeaveRequest r)
     {
@@ -38,22 +39,14 @@ public sealed class TeacherAbsenceService(
                           .FirstOrDefaultAsync(t => t.StaffId == user.PersonId)
                       ?? throw ApiException.Forbidden("Chỉ giáo viên có hồ sơ cán bộ mới gửi được đơn nghỉ.");
         var reason = Guard.Required(r.Reason, "Lý do", 255);
-        var slotIds = (r.SlotIds ?? []).Distinct().ToList();
-        if (r.ToDate < r.FromDate) throw ApiException.BadRequest("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
-        if (r.FromDate < clock.Today) throw ApiException.BadRequest("Chỉ xin nghỉ từ hôm nay trở đi.");
+        var slotIds = LeaveScope.Validate(r.FromDate, r.ToDate, r.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db));
         if (r.ToDate.DayNumber - r.FromDate.DayNumber + 1 > MaxDays) throw ApiException.BadRequest($"Một đơn tối đa {MaxDays} ngày. Chia thành nhiều đơn.");
-        if (slotIds.Count > 0)
-        {
-            if (r.FromDate != r.ToDate) throw ApiException.BadRequest("Xin nghỉ theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin theo ngày.");
-            if (await db.PeriodSlot.CountAsync(p => slotIds.Contains(p.PeriodSlotId) && p.IsActive) != slotIds.Count)
-                throw ApiException.BadRequest("Có tiết không tồn tại hoặc đã ngừng dùng.");
-        }
 
         var overlaps = await db.TeacherAbsence.AsNoTracking()
             .Where(a => a.TeacherId == user.PersonId && (a.Status == Requested || a.Status == Approved)
                         && a.FromDate <= r.ToDate && a.ToDate >= r.FromDate)
             .Select(a => new { a.FromDate, a.ToDate, a.SlotIds }).ToListAsync();
-        if (overlaps.Any(o => o.SlotIds == null || slotIds.Count == 0 || AbsenceQueries.ParseSlots(o.SlotIds).Intersect(slotIds).Any()))
+        if (overlaps.Any(o => LeaveScope.Overlaps(r.FromDate, r.ToDate, slotIds, o.FromDate, o.ToDate, o.SlotIds)))
             throw ApiException.BadRequest("Đã có đơn nghỉ chờ duyệt hoặc đã duyệt trùng ngày, trùng tiết. Rút đơn cũ hoặc chọn ngày khác.");
 
         var absence = new TeacherAbsence
@@ -238,23 +231,28 @@ public sealed class TeacherAbsenceService(
         return await ProjectAbsenceSessions(db.TeachingSession.AsNoTracking().Where(s => s.TeacherAbsenceId == absenceId));
     }
 
-    /// <summary>Tiết Chờ xử lý, chưa kết thúc, của đơn nghỉ đã duyệt của giáo viên thuộc tổ mình, ở mọi phân hiệu — tổ trưởng xử lý từng tiết.</summary>
+    /// <summary>
+    /// Tiết Chờ xử lý, chưa kết thúc, của đơn nghỉ đã duyệt của giáo viên thuộc tổ mình, ở mọi phân hiệu — tổ trưởng xử lý từng tiết.
+    /// Tiết của chính tổ trưởng nghỉ không có ở đây: hiệu phó (hoặc tổ trưởng khác của tổ) xử lý.
+    /// </summary>
     public async Task<List<PendingSessionDto>> ListPendingForDepartmentAsync()
     {
         var departments = await RequireHeadAsync();
         return await ProjectPending(db.TeachingSession.AsNoTracking().Where(support.NotEnded())
             .Where(s => s.Status == "Pending" && s.TeacherAbsence != null && s.TeacherAbsence.Teacher.DepartmentId != null
-                        && departments.Contains(s.TeacherAbsence.Teacher.DepartmentId.Value)));
+                        && departments.Contains(s.TeacherAbsence.Teacher.DepartmentId.Value) && s.TeacherAbsence.TeacherId != user.PersonId));
     }
 
     private async Task<TeachingSession> LoadDepartmentSessionAsync(long sessionId)
     {
         var departments = await RequireHeadAsync();
         var s = await support.LoadSessionAsync(sessionId);
-        var absentDepartment = s.TeacherAbsenceId is { } id
-            ? await db.TeacherAbsence.AsNoTracking().Where(a => a.AbsenceId == id).Select(a => a.Teacher.DepartmentId).FirstOrDefaultAsync()
+        var absent = s.TeacherAbsenceId is { } id
+            ? await db.TeacherAbsence.AsNoTracking().Where(a => a.AbsenceId == id).Select(a => new { a.TeacherId, a.Teacher.DepartmentId }).FirstOrDefaultAsync()
             : null;
-        if (absentDepartment is not { } d || !departments.Contains(d))
+        if (absent?.TeacherId == user.PersonId)
+            throw ApiException.Forbidden("Tiết trong đơn nghỉ của chính bạn do hiệu phó phân hiệu xử lý.");
+        if (absent?.DepartmentId is not { } d || !departments.Contains(d))
             throw ApiException.Forbidden("Chỉ xử lý tiết của giáo viên thuộc tổ mình làm tổ trưởng.");
         return s;
     }
@@ -276,7 +274,12 @@ public sealed class TeacherAbsenceService(
         if (from is { } f) query = query.Where(s => s.SessionDate >= f);
         if (to is { } t) query = query.Where(s => s.SessionDate <= t);
         if (classId is { } c) query = query.Where(s => s.ClassId == c);
-        return await ProjectPending(query);
+        var sessions = await ProjectPending(query);
+        // Tiết tổ trưởng đang lo (BR-16): vẫn liệt kê để theo dõi nhưng hiệu phó không xử lý.
+        var ids = sessions.Select(s => s.SessionId).ToList();
+        var awaitingHead = (await db.TeachingSession.AsNoTracking().Where(s => ids.Contains(s.SessionId))
+            .Where(support.AwaitingHead()).Select(s => s.SessionId).ToListAsync()).ToHashSet();
+        return sessions.Select(s => awaitingHead.Contains(s.SessionId) ? s with { AwaitingHead = true } : s).ToList();
     }
 
     public async Task<List<TeacherAvailabilityDto>> SuggestionsAsync(long sessionId) =>
@@ -380,6 +383,7 @@ public sealed class TeacherAbsenceService(
                 .ToListAsync())
             .ToLookup(s => s.Id);
         var canDecide = user.AccountType == AccountTypes.Principal;
+        var slots = await LeaveScope.SlotsAsync(db);
 
         return rows.Select(a =>
         {
@@ -391,7 +395,8 @@ public sealed class TeacherAbsenceService(
             var handled = here.Count(s => s.Status != "Pending");
             var isPast = a.ToDate < clock.Today || (all.Count > 0 && all.All(s => Ended(s.SessionDate, s.PeriodSlot)));
             return new AbsenceDto(
-                a.AbsenceId, a.TeacherId, a.TeacherName, a.TeacherAbbr, a.DepartmentName, a.FromDate, a.ToDate, AbsenceQueries.ParseSlots(a.SlotIds), a.Reason,
+                a.AbsenceId, a.TeacherId, a.TeacherName, a.TeacherAbbr, a.DepartmentName, a.FromDate, a.ToDate, AbsenceQueries.ParseSlots(a.SlotIds),
+                LeaveScope.Label(a.SlotIds, slots), a.Reason,
                 a.CreatedAt, a.Status, a.DecidedBy, a.DecidedAt, a.RejectReason, pending, handled, missed, isPast,
                 canDecide && a.Status == Requested && a.ToDate >= clock.Today,
                 a.TeacherId == user.PersonId && a.Status == Requested);

@@ -182,9 +182,10 @@ public class RolloverTests(ApiFactory f)
         Assert.Null(await f.WithDbAsync(db => db.Enrollment.Where(e => e.EnrollmentId == e1).Select(e => e.EndDate).SingleAsync()));   // ghi danh cũ nguyên vẹn
         var stay = await f.WithDbAsync(db => db.StudentProfile.Where(p => p.StudentId == s3.PersonId).Select(p => new { p.PendingGradeLevel, p.PendingCampusId }).SingleAsync());
         Assert.Equal((byte)6, stay.PendingGradeLevel); Assert.Equal(w.CampusAId, stay.PendingCampusId);
-        // chạy lại không tạo trùng
+        // lớp đã kết chuyển: báo lỗi, không chạy lại
         var again = await office.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = src, targetClassId = dst } } });
-        Assert.Equal(0, again.Body!["promoted"]!.GetValue<int>());
+        Assert.Equal(400, again.Status);
+        Assert.Equal("Lớp 6B1 đã kết chuyển.", again.Message);
         Assert.Equal(2, (await f.WithDbAsync(db => db.Enrollment.CountAsync(e => e.ClassId == dst))));
     }
 
@@ -254,7 +255,7 @@ public class RolloverTests(ApiFactory f)
         });
         var p = await f.LoginAsync(parent.Username);
         var day = World.Iso(f.Clock.Today.AddDays(1));
-        var r = await p.PostAsync("/api/par/leave-requests/bulk", new { studentId = kid.PersonId, reason = "Ốm", days = new[] { new { date = day, sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var r = await p.PostAsync("/api/par/leave-requests", new { studentId = kid.PersonId, reason = "Ốm", fromDate = day, toDate = day, slotIds = (int[]?)null });
         Assert.Equal(400, r.Status);
         Assert.Equal("Học sinh hiện không thuộc lớp nào. Không thể tạo đơn xin nghỉ.", r.Message);
         Assert.NotNull(admin);

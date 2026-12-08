@@ -7,18 +7,27 @@ public sealed record PlacementPupil(int StudentId, string FullName, string? Gend
 public sealed record PlacementClass(int ClassId, int Count, int Male, int Female, decimal ScoreSum);
 
 /// <summary>
-/// Chia lớp tự động cho danh sách chờ xếp lớp (SCH-05). Xét học sinh theo điểm khảo sát từ cao xuống thấp; mỗi em vào lớp đang ít học sinh nhất,
-/// hòa thì lớp ít bạn cùng giới hơn, hòa nữa thì lớp có tổng điểm thấp hơn. Kết quả: sĩ số chênh nhau không quá một, nam nữ và trình độ
-/// rải đều (tương đương chia "zic-zắc" theo điểm). Chỉ là đề xuất, hiệu phó xem lại rồi mới xác nhận.
+/// Chia lớp tự động cho danh sách chờ xếp lớp (SCH-05). Mỗi em vào lớp đang ít học sinh nhất nên sĩ số chênh nhau không quá một. Hai tiêu chí bật tắt được:
+/// <list type="bullet">
+/// <item>Chia đều học lực: xét học sinh theo điểm khảo sát từ cao xuống thấp, hòa thì vào lớp có tổng điểm thấp hơn (tương đương chia "zic-zắc" theo điểm).
+/// Tắt thì xét theo họ tên, không nhìn điểm.</item>
+/// <item>Cân bằng nam nữ: hòa sĩ số thì vào lớp ít bạn cùng giới hơn. Tắt thì bỏ qua giới tính.</item>
+/// </list>
+/// Chỉ là đề xuất, hiệu phó xem lại rồi mới xác nhận.
 /// </summary>
 public static class PlacementRules
 {
-    public static List<(int StudentId, int ClassId)> Distribute(IEnumerable<PlacementPupil> pupils, IEnumerable<PlacementClass> classes)
+    /// <summary>Điểm khảo sát đầu vào lớp 6 là tổng ba môn Toán, Tiếng Việt, Tiếng Anh, mỗi môn thang 10.</summary>
+    public const decimal MaxEntranceScore = 30m;
+
+    public static List<(int StudentId, int ClassId)> Distribute(IEnumerable<PlacementPupil> pupils, IEnumerable<PlacementClass> classes,
+        bool balanceScore = true, bool balanceGender = true)
     {
         var state = classes.Select(c => new State(c.ClassId, c.Count, c.Male, c.Female, c.ScoreSum)).ToList();
         if (state.Count == 0) return [];
 
-        var ordered = pupils.OrderByDescending(p => p.EntranceScore ?? -1).ThenBy(p => p.FullName, StringComparer.Ordinal).ThenBy(p => p.StudentId);
+        var ordered = (balanceScore ? pupils.OrderByDescending(p => p.EntranceScore ?? -1) : pupils.OrderBy(_ => 0))
+            .ThenBy(p => p.FullName, StringComparer.Ordinal).ThenBy(p => p.StudentId);
         var result = new List<(int, int)>();
         foreach (var p in ordered)
         {
@@ -26,8 +35,8 @@ public static class PlacementRules
             var female = p.Gender == "Female";
             var target = state
                 .OrderBy(c => c.Count)
-                .ThenBy(c => male ? c.Male : female ? c.Female : 0)
-                .ThenBy(c => c.ScoreSum)
+                .ThenBy(c => !balanceGender ? 0 : male ? c.Male : female ? c.Female : 0)
+                .ThenBy(c => balanceScore ? c.ScoreSum : 0)
                 .ThenBy(c => c.ClassId)
                 .First();
             target.Count++;

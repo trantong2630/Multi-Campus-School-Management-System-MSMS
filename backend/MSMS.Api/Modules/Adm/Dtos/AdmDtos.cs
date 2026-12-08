@@ -69,7 +69,40 @@ public sealed record DashboardDto(
     LeadershipAlerts Alerts, Kpi Attendance, Kpi Unexcused, Kpi Affected, Kpi Submission, AttendanceMix Mix,
     List<RateRow> Campuses, List<RateRow> Grades, List<double?> Weekdays, List<RateRow> SubmissionGrades, AssignmentSummary Assignments,
     List<AffectedSessionRow> Today, List<LeadershipClassRow> Classes, List<LeadershipDepartmentRow> Departments,
-    List<LeadershipTeacherRow> Teachers, List<int> GradeOptions, int? GradeLevel = null);
+    List<LeadershipTeacherRow> Teachers, List<int> GradeOptions, int? GradeLevel = null,
+    GradeBoardDto? Study = null, YearStageDto? Stage = null, ViceTasksDto? Vice = null);
+
+/// <summary>Một sổ điểm (lớp × môn) của học kỳ: số ô đã nhập trên số ô cần nhập của mọi học sinh trong lớp; Rate là phần trăm.</summary>
+public sealed record GradeBookRow(int ClassId, string ClassName, string SubjectName, string? Teachers, int Filled, int Required, double Rate);
+
+/// <summary>Số học sinh theo mức (học tập hoặc rèn luyện) của một khối; Pending là em chưa đủ dữ liệu để xếp.</summary>
+public sealed record LevelRow(int GradeLevel, int Good, int Fair, int Pass, int Fail, int Pending);
+
+/// <summary>Số học sinh cần chú ý của một khối.</summary>
+public sealed record GradeCountRow(int GradeLevel, int Count);
+
+/// <summary>
+/// Khu Học tập của màn Tình hình (BR-30 – BR-32). Học kỳ đang học (hoặc vừa qua nếu đang giữa hai học kỳ); EntryUntil là hạn nhập điểm.
+/// Filled / Required: ô điểm đã nhập trên ô cần nhập (mỗi em mỗi môn: số cột thường xuyên theo cấu hình môn, giữa kỳ, cuối kỳ).
+/// Slowest: các sổ chưa đủ, nhập chậm nhất trước. AtRisk: em có ít nhất một môn điểm trung bình các bài đã chấm (theo trọng số) dưới 5,0
+/// hoặc môn nhận xét có lần Chưa đạt. Closed (đã qua hạn nhập): Academic, Conduct là phân bố mức học tập, rèn luyện học kỳ theo khối.
+/// </summary>
+public sealed record GradeBoardDto(
+    int SemesterId, string SemesterName, DateOnly EntryUntil, bool Closed, int BookCount, int CompleteBooks, int Filled, int Required,
+    List<GradeBookRow> Slowest, int AtRiskTotal, List<GradeCountRow> AtRisk, List<LevelRow> Academic, List<LevelRow> Conduct);
+
+/// <summary>
+/// Dải cuối năm của năm học vừa kết thúc mà chưa kết chuyển xong (BR-33, BR-34): đã duyệt kết quả năm chưa, còn bao nhiêu em chờ xét hè và bao nhiêu
+/// em còn thiếu điểm kiểm tra lại hoặc rèn luyện hè, đã duyệt sau hè chưa, bao nhiêu lớp đã kết chuyển xong.
+/// </summary>
+public sealed record YearStageDto(
+    int YearId, string YearName, DateTime? ApprovedAt, int Undecided, int SummerMissing, DateTime? SummerApprovedAt, int ClassCount, int RolledClasses);
+
+/// <summary>Việc riêng của hiệu phó trong phạm vi: học sinh chờ xếp lớp (trong đó em ở lại lớp) và tiết Chờ xử lý do hiệu phó lo (BR-16, BR-34).</summary>
+public sealed record ViceTasksDto(int Waiting, int Retained, int PendingSessions);
+
+/// <summary>Số học sinh theo mức của một nhóm có tên (Học lực, Rèn luyện của lớp; hoặc mốc điểm trung bình của một môn); Pending là em chưa đủ dữ liệu.</summary>
+public sealed record LevelGroup(string Name, int Good, int Fair, int Pass, int Fail, int Pending);
 
 // ---------- School Admin ----------
 
@@ -104,7 +137,24 @@ public sealed record HomeroomOverviewDto(
     int ClassId, string ClassName, int GradeLevel, int? WeekNo, List<NamedId> Classes,
     int StudentCount, int? PresentToday, int TodaySessions, int TodayMarkedSessions, int PendingLeave, int StreakStudents,
     Kpi Attendance, double? GradeRate, Kpi Submission, AttendanceMix Mix,
-    List<DateOnly> WeekStarts, List<double?> GradeWeeks, AssignmentSummary Assignments, List<SubjectSubmissionRow> Subjects);
+    List<DateOnly> WeekStarts, List<double?> GradeWeeks, AssignmentSummary Assignments, List<SubjectSubmissionRow> Subjects,
+    HomeroomStudyDto? Study = null, SummerTasksDto? Summer = null);
+
+/// <summary>Một môn của em cần chú ý: điểm trung bình các bài đã chấm (theo trọng số); trống với môn nhận xét có lần Chưa đạt.</summary>
+public sealed record RiskMark(string SubjectName, decimal? Average);
+
+public sealed record RiskPupilRow(int StudentId, string Name, List<RiskMark> Marks);
+
+/// <summary>
+/// Học tập của lớp chủ nhiệm trong học kỳ đang đọc: ô điểm đã nhập trên ô cần nhập, số môn, các môn chưa đủ điểm (chậm nhất trước), em cần chú ý,
+/// số em chưa được xếp rèn luyện học kỳ. Closed (qua hạn nhập): Results là phân bố Học lực và Rèn luyện của lớp.
+/// </summary>
+public sealed record HomeroomStudyDto(
+    string SemesterName, DateOnly EntryUntil, bool Closed, int Filled, int Required, int SubjectCount, List<GradeBookRow> Incomplete,
+    List<RiskPupilRow> AtRisk, int ConductMissing, List<LevelGroup> Results);
+
+/// <summary>Việc hè của chủ nhiệm (BR-33): số em phải kiểm tra lại, phải rèn luyện hè, và rèn luyện hè chưa được đánh giá.</summary>
+public sealed record SummerTasksDto(string YearName, int Retest, int Summer, int SummerMissing);
 
 // ---------- Tình hình tổ chuyên môn ----------
 
@@ -123,4 +173,19 @@ public sealed record DepartmentMemberRow(
 public sealed record DepartmentBoardDto(
     List<NamedId> Departments, int? WeekNo, List<DateOnly> WeekStarts,
     double? AveragePeriods, Kpi Affected, int UnmarkedSessions, Kpi Submission, List<string> AbsentToday,
-    List<AbsenceWeek> AbsenceWeeks, List<RateRow> Subjects, AssignmentSummary Assignments, List<DepartmentMemberRow> Members);
+    List<AbsenceWeek> AbsenceWeeks, List<RateRow> Subjects, AssignmentSummary Assignments, List<DepartmentMemberRow> Members,
+    DepartmentStudyDto? Study = null);
+
+/// <summary>Tiến độ nhập điểm của một giáo viên với các sổ môn của tổ: số sổ, số sổ chưa đủ, phần trăm ô đã nhập.</summary>
+public sealed record TeacherBooksRow(int StaffId, string Name, int Books, int Incomplete, double Rate);
+
+/// <summary>Một môn của tổ: phần trăm học sinh cần chú ý theo lớp (trong số em đã có điểm môn đó).</summary>
+public sealed record SubjectRiskRow(int SubjectId, string SubjectName, bool Comment, List<RateRow> Classes);
+
+/// <summary>
+/// Học tập của tổ chuyên môn trong học kỳ đang đọc: sổ điểm các môn của tổ, tiến độ theo giáo viên, tỷ lệ cần chú ý theo lớp ở từng môn.
+/// Closed (qua hạn nhập): Bands là phân bố điểm trung bình môn học kỳ của môn tính điểm (Good từ 8,0; Fair từ 6,5; Pass từ 5,0; Fail dưới 5,0).
+/// </summary>
+public sealed record DepartmentStudyDto(
+    string SemesterName, DateOnly EntryUntil, bool Closed, int BookCount, int CompleteBooks, int Filled, int Required,
+    List<TeacherBooksRow> Teachers, List<SubjectRiskRow> Subjects, List<LevelGroup> Bands);

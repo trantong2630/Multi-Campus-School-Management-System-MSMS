@@ -11,22 +11,21 @@ namespace MSMS.Api.Modules.Par.Services;
 
 public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentUser currentUser)
 {
+    /// <summary>
+    /// PAR-01: phụ huynh xin nghỉ cho con. Phạm vi như đơn nghỉ của giáo viên (LeaveScope, BR-19): cả ngày trong một khoảng ngày, hoặc buổi / tiết
+    /// của một ngày; chỉ từ hôm nay trở đi và không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của học sinh.
+    /// </summary>
     public async Task<LeaveRequest> SubmitAsync(CreateLeaveRequestDto dto)
     {
         var classId = await RequireEnrolledClassIdAsync(dto.StudentId);
+        var slotIds = LeaveScope.Validate(dto.FromDate, dto.ToDate, dto.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db));
 
-        // BR-19: FromDate >= clock.Today (không cho xin nghỉ ngày đã qua)
-        if (dto.FromDate < clock.Today)
-            throw ApiException.BadRequest("Ngày bắt đầu không được ở quá khứ.");
-
-        // Validate ToDate >= FromDate
-        if (dto.ToDate < dto.FromDate)
-            throw ApiException.BadRequest("Ngày kết thúc phải >= ngày bắt đầu.");
-
-        var slotIds = ValidateDay(new LeaveDayItemDto(dto.FromDate, dto.SessionOfDay, dto.SlotIds));
-
-        var existingLeaves = await LoadActiveLeavesAsync(dto.StudentId);
-        if (LeaveRequestRules.HasConflict(dto.FromDate, dto.ToDate, dto.SessionOfDay, slotIds, existingLeaves))
+        var existing = await db.LeaveRequest.AsNoTracking()
+            .Where(lr => lr.StudentId == dto.StudentId && (lr.Status == "Pending" || lr.Status == "Approved")
+                         && lr.FromDate <= dto.ToDate && lr.ToDate >= dto.FromDate)
+            .Select(lr => new { lr.FromDate, lr.ToDate, lr.SlotIds })
+            .ToListAsync();
+        if (existing.Any(e => LeaveScope.Overlaps(dto.FromDate, dto.ToDate, slotIds, e.FromDate, e.ToDate, e.SlotIds)))
             throw ApiException.BadRequest("Có xung đột với đơn xin nghỉ đã tồn tại của học sinh này.");
 
         var leaveRequest = new LeaveRequest
@@ -36,9 +35,8 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
             ClassId = classId,
             FromDate = dto.FromDate,
             ToDate = dto.ToDate,
-            SessionOfDay = dto.SessionOfDay,
-            SlotIds = slotIds,
-            Reason = dto.Reason,
+            SlotIds = LeaveScope.Join(slotIds),
+            Reason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim(),
             Status = "Pending",
             CreatedAt = clock.Now,
         };
@@ -47,57 +45,6 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
         await db.SaveChangesAsync();
 
         return leaveRequest;
-    }
-
-    /// <summary>
-    /// PAR-01: mỗi ngày (hoặc tiết lẻ) trong đơn thành một LeaveRequest riêng (FromDate = ToDate).
-    /// Mọi dòng được kiểm tra xung đột với đơn đã có lẫn với các dòng khác trong cùng đơn trước khi lưu.
-    /// </summary>
-    public async Task<IReadOnlyList<LeaveRequest>> SubmitBulkAsync(BulkCreateLeaveRequestDto dto)
-    {
-        var classId = await RequireEnrolledClassIdAsync(dto.StudentId);
-
-        if (dto.Days.Count == 0)
-            throw ApiException.BadRequest("Chọn ít nhất một ngày nghỉ.");
-
-        var taken = await LoadActiveLeavesAsync(dto.StudentId);
-        var reason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim();
-        var now = clock.Now;
-        var leaves = new List<LeaveRequest>();
-
-        foreach (var day in dto.Days)
-        {
-            // BR-19: Ngày nghỉ >= clock.Today
-            if (day.Date < clock.Today)
-                throw ApiException.BadRequest($"Ngày {day.Date:dd/MM/yyyy} đã qua, không thể xin nghỉ.");
-
-            var slotIds = ValidateDay(day);
-
-            if (LeaveRequestRules.HasConflict(day.Date, day.Date, day.SessionOfDay, slotIds, taken))
-                throw ApiException.BadRequest($"Ngày {day.Date:dd/MM/yyyy} xung đột với đơn xin nghỉ đã có hoặc với dòng khác trong đơn.");
-
-            taken.Add((day.Date, day.Date, day.SessionOfDay, slotIds));
-            leaves.Add(new LeaveRequest
-            {
-                StudentId = dto.StudentId,
-                ParentId = currentUser.PersonId,
-                ClassId = classId,
-                FromDate = day.Date,
-                ToDate = day.Date,
-                SessionOfDay = day.SessionOfDay,
-                SlotIds = slotIds,
-                Reason = reason,
-                Status = "Pending",
-                CreatedAt = now,
-            });
-        }
-
-        await using var tx = await db.Database.BeginTransactionAsync();
-        db.LeaveRequest.AddRange(leaves);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-
-        return leaves;
     }
 
     public async Task<PagedResult<ParentLeaveItemDto>> GetParentLeavesAsync(int studentId, int page = 1, int pageSize = 10)
@@ -110,12 +57,12 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
         if (link is null)
             throw ApiException.Forbidden("Bạn không có quyền xem danh sách xin nghỉ của học sinh này.");
 
-        return await db.LeaveRequest
+        var result = await db.LeaveRequest
             .AsNoTracking()
             .Where(lr => lr.StudentId == studentId)
             .OrderByDescending(lr => lr.CreatedAt)
             .ThenByDescending(lr => lr.LeaveRequestId)
-            .Select(lr => new ParentLeaveItemDto(
+            .Select(lr => new { lr.SlotIds, Item = new ParentLeaveItemDto(
                 lr.LeaveRequestId,
                 lr.StudentId,
                 lr.Student.Student.FullName,
@@ -123,16 +70,19 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
                 lr.Class.Name,
                 lr.FromDate,
                 lr.ToDate,
-                lr.SessionOfDay,
-                lr.SlotIds,
+                Array.Empty<int>(),
+                "",
                 lr.Reason,
                 lr.Status,
                 lr.CreatedAt,
                 lr.DecidedByPersonId,
                 lr.DecidedByPerson == null ? null : lr.DecidedByPerson.FullName,
                 lr.DecidedAt,
-                lr.DecisionNote))
+                lr.DecisionNote) })
             .ToPagedAsync(page, pageSize);
+        var slots = await LeaveScope.SlotsAsync(db);
+        return new PagedResult<ParentLeaveItemDto>(
+            result.Items.Select(x => x.Item with { SlotIds = LeaveScope.Parse(x.SlotIds), ScopeLabel = LeaveScope.Label(x.SlotIds, slots) }).ToList(), result.Total);
     }
 
     public async Task WithdrawAsync(int leaveRequestId)
@@ -190,33 +140,5 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
             throw ApiException.BadRequest("Học sinh hiện không thuộc lớp nào. Không thể tạo đơn xin nghỉ.");
 
         return enrollment.ClassId;
-    }
-
-    private async Task<List<(DateOnly From, DateOnly To, string Session, string? SlotIds)>> LoadActiveLeavesAsync(int studentId)
-    {
-        var rows = await db.LeaveRequest
-            .Where(lr => lr.StudentId == studentId && (lr.Status == "Pending" || lr.Status == "Approved"))
-            .Select(lr => new { lr.FromDate, lr.ToDate, lr.SessionOfDay, lr.SlotIds })
-            .ToListAsync();
-
-        return rows.Select(lr => (lr.FromDate, lr.ToDate, lr.SessionOfDay, lr.SlotIds)).ToList();
-    }
-
-    /// <summary>Kiểm tra buổi và tiết của một dòng; trả về chuỗi SlotIds đã chuẩn hóa (null nếu nghỉ cả buổi).</summary>
-    private static string? ValidateDay(LeaveDayItemDto day)
-    {
-        if (day.SessionOfDay is not ("AllDay" or "Morning" or "Afternoon"))
-            throw ApiException.BadRequest("Buổi nghỉ không hợp lệ.");
-
-        if (day.SlotIds is null || day.SlotIds.Count == 0)
-            return null;
-
-        if (day.SessionOfDay == "AllDay")
-            throw ApiException.BadRequest("Nghỉ theo tiết chỉ áp dụng cho buổi sáng hoặc buổi chiều.");
-
-        if (day.SlotIds.Any(s => s is < 1 or > 5) || day.SlotIds.Distinct().Count() != day.SlotIds.Count)
-            throw ApiException.BadRequest("Số tiết không hợp lệ hoặc bị trùng (tiết từ 1 đến 5).");
-
-        return string.Join(',', day.SlotIds.Order());
     }
 }

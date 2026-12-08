@@ -54,7 +54,7 @@ public class AccountMoreTests(ApiFactory f)
             db.ParentStudentLink.Add(new ParentStudentLink { ParentId = parent.PersonId, StudentId = pupil.PersonId, Relationship = "Phụ huynh", IsPrimary = true, CreatedAt = f.Clock.Now });
             await db.SaveChangesAsync();
         });
-        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests/bulk", new { studentId = pupil.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(f.Clock.Today.AddDays(1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } })).Status);
+        Assert.Equal(200, (await (await f.LoginAsync(parent.Username)).PostAsync("/api/par/leave-requests", new { studentId = pupil.PersonId, reason = "Ốm", fromDate = World.Iso(f.Clock.Today.AddDays(1)), toDate = World.Iso(f.Clock.Today.AddDays(1)), slotIds = (int[]?)null })).Status);
         var id = await f.WithDbAsync(db => db.LeaveRequest.Where(l => l.StudentId == pupil.PersonId).Select(l => l.LeaveRequestId).SingleAsync());
         Assert.Equal(204, (await (await f.LoginAsync(t.Username)).PostAsync("/api/auth/change-password", new { currentPassword = ApiFactory.Password, newPassword = "Mat-khau-moi-1" })).Status);
         var acc = await AccountIdOf(t.PersonId);

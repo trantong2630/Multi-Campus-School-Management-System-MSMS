@@ -27,14 +27,14 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
     public Expression<Func<TeachingSession, bool>> NotEnded() => SessionLockRules.NotEnded(clock);
 
     /// <summary>
-    /// Điều kiện truy vấn: tiết Chờ xử lý do tổ trưởng lo (BR-16) — thuộc đơn nghỉ đã duyệt của giáo viên mà tổ của giáo viên đang có tổ trưởng.
-    /// Hiệu phó không xử lý các tiết này; tổ không có tổ trưởng đương nhiệm thì hiệu phó xử lý như thường.
+    /// Điều kiện truy vấn: tiết Chờ xử lý do tổ trưởng lo (BR-16) — thuộc đơn nghỉ đã duyệt của giáo viên mà tổ của giáo viên đang có tổ trưởng
+    /// khác chính người nghỉ. Hiệu phó không xử lý các tiết này; tổ không có tổ trưởng nào khác người nghỉ thì hiệu phó xử lý như thường.
     /// </summary>
     public Expression<Func<TeachingSession, bool>> AwaitingHead()
     {
         var heads = db.DepartmentHead.Where(EffectivePeriod.CurrentResponsibility<DepartmentHead>(clock.Today));
         return s => s.Status == "Pending" && s.TeacherAbsence != null
-                    && heads.Any(h => h.DepartmentId == s.TeacherAbsence.Teacher.DepartmentId);
+                    && heads.Any(h => h.DepartmentId == s.TeacherAbsence.Teacher.DepartmentId && h.StaffId != s.TeacherAbsence.TeacherId);
     }
 
     /// <summary>Tổ trưởng đương nhiệm của một tổ (BR-09).</summary>
@@ -192,9 +192,7 @@ public static class AbsenceQueries
     public static IQueryable<TeacherAbsence> Covering(this IQueryable<TeacherAbsence> q, DateOnly date, int slotId) =>
         q.Where(a => a.Status == "Approved" && a.FromDate <= date && a.ToDate >= date && (a.SlotIds == null || ("," + a.SlotIds + ",").Contains("," + slotId + ",")));
 
-    public static List<int> ParseSlots(string? slotIds) =>
-        string.IsNullOrEmpty(slotIds) ? [] : slotIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+    public static List<int> ParseSlots(string? slotIds) => LeaveScope.Parse(slotIds);
 
-    public static string? JoinSlots(IEnumerable<int> slotIds) =>
-        slotIds.Distinct().OrderBy(i => i).ToList() is { Count: > 0 } list ? string.Join(',', list) : null;
+    public static string? JoinSlots(IEnumerable<int> slotIds) => LeaveScope.Join(slotIds);
 }

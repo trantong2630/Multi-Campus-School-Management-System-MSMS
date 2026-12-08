@@ -21,6 +21,13 @@ public class EnrollmentsController(EnrollmentService service) : ControllerBase
         [FromQuery] byte? gradeLevel, [FromQuery] int? campusId)
         => service.FindCandidatesAsync(yearId, search, limit ?? 30, gradeLevel, campusId);
 
+    [HttpGet("enrollments/waiting-counts"), Authorize(Policy = Policies.ClassPlacementManager)]
+    public Task<List<WaitingCountDto>> WaitingCounts([FromQuery] int yearId) => service.WaitingCountsAsync(yearId);
+
+    [HttpGet("enrollments/placement-board"), Authorize(Policy = Policies.ClassPlacementManager)]
+    public Task<PlacementBoardDto> Board([FromQuery] int yearId, [FromQuery] int campusId, [FromQuery] byte gradeLevel)
+        => service.BoardAsync(yearId, campusId, gradeLevel);
+
     [HttpPost("enrollments/auto-plan"), Authorize(Policy = Policies.ClassPlacementManager)]
     public Task<List<PlacementClassDto>> AutoPlan(AutoPlacementRequest r) => service.AutoPlanAsync(r);
 

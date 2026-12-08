@@ -88,7 +88,7 @@ builder.Services.AddSchModule();
 builder.Services.AddPplModule();
 builder.Services.AddScdModule();
 builder.Services.AddAttModule();
-builder.Services.AddGrdModule();
+builder.Services.AddGrdModule(builder.Configuration);
 builder.Services.AddComModule();
 builder.Services.AddParModule();
 builder.Services.AddLrnModule(builder.Configuration);

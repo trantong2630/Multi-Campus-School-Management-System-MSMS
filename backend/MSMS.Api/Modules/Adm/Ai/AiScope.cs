@@ -19,6 +19,13 @@ internal sealed record ScopeNamed(int Id, string Name);
 
 internal sealed record ScopeSubject(int Id, string Name, int DepartmentId);
 
+internal sealed record ScopeYear(int Id, string Name, DateOnly Start, DateOnly End);
+
+internal sealed record ScopeSemester(int Id, byte No, string Name, DateOnly Start, DateOnly End, DateOnly EntryUntil);
+
+/// <summary>Năm học của một câu hỏi: các lớp của năm đó trong phạm vi (sĩ số lấy ở hôm nay hoặc ngày cuối năm) và các học kỳ.</summary>
+internal sealed record AiYear(int Id, string Name, DateOnly Start, DateOnly End, bool IsCurrent, List<ScopeClass> Classes, List<ScopeSemester> Semesters);
+
 /// <summary>Mã giả của người gửi cho AI: AI chỉ thấy mã, Backend đổi lại thành tên khi trả lời (danh sách trắng của MSMS AI).</summary>
 internal static class AiCodes
 {
@@ -62,6 +69,7 @@ internal sealed class AiScope
     public required List<ScopeClass> Classes { get; init; }
     public required List<ScopeNamed> Departments { get; init; }
     public required List<ScopeSubject> Subjects { get; init; }
+    public required List<ScopeYear> Years { get; init; }
 
     public int? WeekNo => DashboardSupport.WeekNo(Term, Today);
 
@@ -95,11 +103,13 @@ internal sealed class AiScope
             .OrderBy(d => d.Name).Select(d => new ScopeNamed(d.DepartmentId, d.Name)).ToListAsync();
         var subjects = await db.Subject.AsNoTracking().Where(s => s.IsActive)
             .OrderBy(s => s.Name).Select(s => new ScopeSubject(s.SubjectId, s.Name, s.DepartmentId)).ToListAsync();
+        var years = await db.AcademicYear.AsNoTracking().Where(y => y.StartDate <= today).OrderByDescending(y => y.StartDate)
+            .Select(y => new ScopeYear(y.AcademicYearId, y.Name, y.StartDate, y.EndDate)).ToListAsync();
 
         return new AiScope
         {
             Today = today, Now = clock.Now, Term = term, IsPrincipal = isPrincipal,
-            Campuses = campuses, Classes = classes, Departments = departments, Subjects = subjects,
+            Campuses = campuses, Classes = classes, Departments = departments, Subjects = subjects, Years = years,
         };
     }
 
@@ -112,13 +122,46 @@ internal sealed class AiScope
         return f.CampusIds.Distinct().ToList();
     }
 
-    /// <summary>Lớp trong phạm vi sau khi lọc phân hiệu, khối, lớp; xin lớp ngoài phạm vi thì từ chối.</summary>
-    public List<ScopeClass> ClassesFor(AiFilter f)
+    /// <summary>
+    /// Năm học của câu hỏi (tham số school_year, ví dụ "2025-2026"; trống là năm hiện tại). Năm cũ thì nạp lớp của năm đó trong phạm vi,
+    /// sĩ số tính ở ngày cuối năm.
+    /// </summary>
+    public async Task<AiYear> YearAsync(MsmsDbContext db, JsonElement args)
     {
+        var asked = AiArgs.Str(args, "school_year")?.Replace(" ", "").Replace("–", "-").Replace("/", "-");
+        var y = string.IsNullOrEmpty(asked)
+            ? Years.FirstOrDefault(y => y.Id == Term.YearId) ?? throw ApiException.BadRequest("Chưa có năm học hiện hành.")
+            : Years.FirstOrDefault(y => y.Name == asked)
+              ?? throw ApiException.BadRequest($"Không có năm học \"{asked}\". Các năm học có dữ liệu: {string.Join(", ", Years.Select(x => x.Name))}.");
+        var current = y.Id == Term.YearId;
+        var classes = Classes;
+        if (!current)
+        {
+            var campusIds = Campuses.Select(c => c.Id).ToList();
+            var end = y.End;
+            var vi = StringComparer.Create(new CultureInfo("vi-VN"), true);
+            classes = (await db.Class.AsNoTracking().Where(c => c.AcademicYearId == y.Id && campusIds.Contains(c.CampusId))
+                    .Select(c => new ScopeClass(c.ClassId, c.Name, c.GradeLevel, c.CampusId, c.Campus.Name,
+                        c.Enrollment.AsQueryable().Count(EnrollmentRules.ActiveAt(end))))
+                    .ToListAsync())
+                .OrderBy(c => c.Grade).ThenBy(c => c.Name, vi).ToList();
+        }
+        var semesters = (await db.Semester.AsNoTracking().Where(s => s.AcademicYearId == y.Id).OrderBy(s => s.SemesterNo)
+                .Select(s => new { s.SemesterId, s.SemesterNo, s.Name, s.StartDate, s.EndDate, s.GradeEntryUntil }).ToListAsync())
+            .Select(s => new ScopeSemester(s.SemesterId, s.SemesterNo, s.Name, s.StartDate, s.EndDate, s.GradeEntryUntil ?? s.EndDate)).ToList();
+        return new AiYear(y.Id, y.Name, y.Start, y.End, current, classes, semesters);
+    }
+
+    /// <summary>Lớp trong phạm vi sau khi lọc phân hiệu, khối, lớp; xin lớp ngoài phạm vi thì từ chối. Pool là lớp của năm học đang hỏi (mặc định năm hiện tại).</summary>
+    public List<ScopeClass> ClassesFor(AiFilter f, IReadOnlyList<ScopeClass>? pool = null)
+    {
+        pool ??= Classes;
         var campusIds = CampusIdsFor(f);
-        if (f.ClassIds.Any(id => Classes.All(c => c.Id != id)))
-            throw ApiException.Forbidden("Có lớp không thuộc phạm vi được xem.");
-        return Classes.Where(c => campusIds.Contains(c.CampusId)
+        if (f.ClassIds.Any(id => pool.All(c => c.Id != id)))
+            throw ReferenceEquals(pool, Classes)
+                ? ApiException.Forbidden("Có lớp không thuộc phạm vi được xem.")
+                : ApiException.BadRequest("Danh mục lớp là của năm học hiện tại. Với năm học cũ hãy lọc theo khối hoặc nhóm theo lớp (group_by class).");
+        return pool.Where(c => campusIds.Contains(c.CampusId)
                 && (f.Grades.Count == 0 || f.Grades.Contains(c.Grade))
                 && (f.ClassIds.Count == 0 || f.ClassIds.Contains(c.Id)))
             .ToList();
@@ -133,11 +176,13 @@ internal sealed class AiScope
         return Subjects.Where(s => f.SubjectIds.Contains(s.Id) || f.DepartmentIds.Contains(s.DepartmentId)).Select(s => s.Id).ToList();
     }
 
-    /// <summary>Mô tả phạm vi của một câu hỏi để AI mở đầu câu trả lời đúng.</summary>
-    public string Describe(AiFilter f, bool subjects = false)
+    /// <summary>Mô tả phạm vi của một câu hỏi để AI mở đầu câu trả lời đúng; năm học cũ thì ghi tên năm ở đầu.</summary>
+    public string Describe(AiFilter f, bool subjects = false, AiYear? year = null)
     {
         var parts = new List<string>();
-        if (f.ClassIds.Count > 0) parts.Add("Lớp " + string.Join(", ", Classes.Where(c => f.ClassIds.Contains(c.Id)).Select(c => c.Name)));
+        if (year is { IsCurrent: false }) parts.Add($"Năm học {year.Name}");
+        var pool = year?.Classes ?? Classes;
+        if (f.ClassIds.Count > 0) parts.Add("Lớp " + string.Join(", ", pool.Where(c => f.ClassIds.Contains(c.Id)).Select(c => c.Name)));
         else
         {
             if (f.CampusIds.Count > 0) parts.Add(string.Join(", ", Campuses.Where(c => f.CampusIds.Contains(c.Id)).Select(c => c.Name)));
@@ -146,21 +191,30 @@ internal sealed class AiScope
         }
         if (subjects)
         {
-            if (f.DepartmentIds.Count > 0) parts.Add("Tổ " + string.Join(", ", Departments.Where(d => f.DepartmentIds.Contains(d.Id)).Select(d => d.Name)));
+            if (f.DepartmentIds.Count > 0) parts.Add(string.Join(", ", Departments.Where(d => f.DepartmentIds.Contains(d.Id))
+                .Select(d => d.Name.StartsWith("Tổ ", StringComparison.OrdinalIgnoreCase) ? d.Name : "Tổ " + d.Name)));
             if (f.SubjectIds.Count > 0) parts.Add("Môn " + string.Join(", ", Subjects.Where(s => f.SubjectIds.Contains(s.Id)).Select(s => s.Name)));
         }
         if (f.TeacherId is { } teacher) parts.Add("Giáo viên " + AiCodes.Teacher(teacher));
         return string.Join(" · ", parts);
     }
 
+    /// <summary>Các kỳ tính theo hôm nay, chỉ dùng được với năm học hiện tại.</summary>
+    private static readonly HashSet<string> Relative = ["today", "this_week", "last_week", "last_4_weeks", "this_month", "last_month", "this_semester"];
+
     /// <summary>
-    /// Kỳ của câu hỏi. Mặc định 4 tuần tính tới hôm nay (như màn Tình hình); ngày cuối không vượt quá hôm nay.
+    /// Kỳ của câu hỏi trong năm học đang hỏi. Năm hiện tại mặc định 4 tuần tính tới hôm nay (như màn Tình hình); năm cũ mặc định cả năm học.
+    /// month là tháng trong năm học (từ tháng khai giảng tới tháng 12 thuộc năm bắt đầu, còn lại thuộc năm sau). Ngày cuối không vượt quá hôm nay.
     /// </summary>
-    public AiPeriod PeriodFor(JsonElement args)
+    public AiPeriod PeriodFor(JsonElement args, AiYear year)
     {
-        var key = AiArgs.Str(args, "period") ?? "last_4_weeks";
+        var key = AiArgs.Str(args, "period") ?? (year.IsCurrent ? "last_4_weeks" : "school_year");
+        if (key == "this_school_year") key = "school_year";
+        if (!year.IsCurrent && Relative.Contains(key))
+            throw ApiException.BadRequest($"Kỳ \"{key}\" tính theo hôm nay nên chỉ dùng cho năm học hiện tại. Với năm học {year.Name} dùng month, semester_1, semester_2, school_year hoặc custom.");
         var week = DashboardSupport.WeekStart(Today);
         var month = new DateOnly(Today.Year, Today.Month, 1);
+        ScopeSemester Sem(byte no) => year.Semesters.FirstOrDefault(s => s.No == no) ?? throw ApiException.BadRequest($"Năm học {year.Name} chưa khai học kỳ {(no == 1 ? "I" : "II")}.");
         AiPeriod period = key switch
         {
             "today" => new(Today, Today, "Hôm nay"),
@@ -169,14 +223,25 @@ internal sealed class AiScope
             "last_4_weeks" => new(Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "4 tuần qua"),
             "this_month" => new(month, Today, "Tháng này"),
             "last_month" => new(month.AddMonths(-1), month.AddDays(-1), "Tháng trước"),
-            "this_semester" => new(Term.SemesterStart ?? Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "Học kỳ này"),
-            "this_school_year" => new(Term.YearStart ?? Today.AddDays(-DashboardSupport.PeriodDays + 1), Today, "Năm học này"),
+            "this_semester" => year.Semesters.Where(s => s.Start <= Today).OrderByDescending(s => s.Start).Select(s => new AiPeriod(s.Start, s.End, s.Name)).FirstOrDefault()
+                ?? throw ApiException.BadRequest("Năm học hiện tại chưa vào học kỳ nào."),
+            "semester_1" => new(Sem(1).Start, Sem(1).End, $"{Sem(1).Name} {year.Name}"),
+            "semester_2" => new(Sem(2).Start, Sem(2).End, $"{Sem(2).Name} {year.Name}"),
+            "school_year" => new(year.Start, year.End, $"Năm học {year.Name}"),
+            "month" => MonthOf(args, year),
             "custom" => Custom(args),
             _ => throw ApiException.BadRequest($"Kỳ \"{key}\" không hợp lệ."),
         };
         if (period.From > Today)
             throw ApiException.BadRequest($"Kỳ {period.Label} chưa tới (hôm nay là {Today:dd/MM/yyyy}) nên chưa có số liệu.");
         return period.To > Today ? period with { To = Today } : period;
+    }
+
+    private static AiPeriod MonthOf(JsonElement args, AiYear year)
+    {
+        var m = AiArgs.Int(args, "month") is { } v && v is >= 1 and <= 12 ? v : throw ApiException.BadRequest("Kỳ month cần tham số month từ 1 đến 12.");
+        var first = new DateOnly(m >= year.Start.Month ? year.Start.Year : year.Start.Year + 1, m, 1);
+        return new(first, first.AddMonths(1).AddDays(-1), $"Tháng {m}/{first.Year}");
     }
 
     private static AiPeriod Custom(JsonElement args)

@@ -100,7 +100,7 @@ public class SchAuthorizationTests
             var policy = m.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
             var allowed = m.DeclaringType!.Name == "EnrollmentsController" ? Policies.ClassPlacementManager   // xếp lớp: hiệu phó phân hiệu
                 : m.DeclaringType!.Name == "RolloverController" ? Policies.OfficeStaff                          // kết chuyển: nhân viên hành chính
-                : m.Name == "SetGradeWindow" ? Policies.AcademicCalendarManager                                // hạn nhập điểm: SA, nhân viên hành chính
+                : m.Name == "SetGradeWindow" ? Policies.GradeWindowManager                                     // hạn nhập điểm: Hiệu trưởng
                 : Policies.SchoolAdmin;
             if (policy != allowed) wrong.Add($"{m.DeclaringType.Name}.{m.Name} = {policy ?? "(none)"}");
         }
@@ -115,7 +115,7 @@ public class SchAuthorizationTests
         foreach (var m in Endpoints().Where(IsRead).Where(m => m.GetCustomAttribute<AllowAnonymousAttribute>() is null))
         {
             var policy = m.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
-            var allowed = m.Name is "Candidates" ? Policies.ClassPlacementManager   // danh sách chờ xếp lớp: hiệu phó
+            var allowed = m.Name is "Candidates" or "Board" or "WaitingCounts" ? Policies.ClassPlacementManager   // danh sách chờ xếp lớp, bảng chia lớp: hiệu phó
                 : m.DeclaringType!.Name == "RolloverController" ? Policies.OfficeStaff   // tổng quan kết chuyển: nhân viên hành chính
                 : m.Name is "HolidayImpact" ? Policies.SchoolAdmin   // số tiết bị hủy khi khai ngày nghỉ chỉ School Admin dùng
                 : m.DeclaringType!.Name == "SchoolController" && m.Name == "Principal" ? Policies.Management   // tên hiệu trưởng: SA, HT, HP trên trang Thông tin trường

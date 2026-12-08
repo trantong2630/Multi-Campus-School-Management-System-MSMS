@@ -320,16 +320,22 @@ public class RolloverTests
     }
 
     [Fact]
-    public async Task Move_RunningAgain_CreatesNoDuplicateEnrollments()
+    public async Task Move_AClassAlreadyRolledOver_IsRefused_AndNothingChanges()
     {
         var (db, svc) = Create();
         NewYearClasses(db);
-        Approve(db, (101, Grading.Promoted), (102, Grading.Promoted));
+        Approve(db, (101, Grading.Promoted), (102, Grading.Retained));
         await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
+        // Hiệu phó đã xếp em ở lại vào lớp năm mới: em hết chờ xếp lớp.
+        var stay = (await db.StudentProfile.FindAsync(102))!;
+        (stay.PendingGradeLevel, stay.PendingCampusId) = (null, null);
+        db.Enrollment.Add(new Enrollment { StudentId = 102, ClassId = N7A1, StartDate = Year2Start, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
 
-        var again = await svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)]));
+        var ex = await Assert.ThrowsAsync<ApiException>(() => svc.MoveStudentsAsync(new([new RolloverMovePair(C6A1, N7A1)])));
 
-        Assert.Equal(0, again.Promoted);
+        Assert.Contains("đã kết chuyển", ex.Message);
+        Assert.Null((await db.StudentProfile.FindAsync(102))!.PendingGradeLevel);
         Assert.Equal(2, await db.Enrollment.CountAsync(e => e.ClassId == N7A1));
     }
 

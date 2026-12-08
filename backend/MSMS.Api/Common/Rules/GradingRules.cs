@@ -26,7 +26,7 @@ public static class Grading
     public const string Graduated = "Graduated";
 
     public const byte YearTerm = 3;               // ConductResult.Term = 3 là cả năm
-    public const int MaxAbsentSessions = 45;      // nghỉ quá 45 buổi thì ở lại lớp (BR-33)
+    public const decimal MaxAbsentDays = 45m;     // nghỉ quá 45 ngày thì ở lại lớp (TT22 tính 1 buổi/ngày, BR-33)
     public const int KeySubjectCount = 6;         // "ít nhất 6 môn" trong các ngưỡng xếp mức
 
     public static int Rank(string level) => level switch { Good => 3, Fair => 2, Pass => 1, _ => 0 };
@@ -115,12 +115,12 @@ public static class GradingRules
     }
 
     /// <summary>
-    /// Xét cuối năm (BR-33). Nghỉ quá 45 buổi: ở lại, không kiểm tra lại. Học tập Chưa đạt: kiểm tra lại các môn chưa đạt.
+    /// Xét cuối năm (BR-33). Nghỉ quá 45 ngày: ở lại, không kiểm tra lại. Học tập Chưa đạt: kiểm tra lại các môn chưa đạt.
     /// Rèn luyện Chưa đạt: rèn luyện trong hè. Còn lại lên lớp (lớp cuối cấp: hoàn thành chương trình). Cần xét hè thì Outcome để trống.
     /// </summary>
-    public static (bool Retest, bool Summer, string? Outcome) YearDecision(string academic, string conduct, int absentSessions, bool finalGrade)
+    public static (bool Retest, bool Summer, string? Outcome) YearDecision(string academic, string conduct, decimal absentDays, bool finalGrade)
     {
-        if (absentSessions > Grading.MaxAbsentSessions) return (false, false, Grading.Retained);
+        if (absentDays > Grading.MaxAbsentDays) return (false, false, Grading.Retained);
         var retest = academic == Grading.Fail;
         var summer = conduct == Grading.Fail;
         if (retest || summer) return (retest, summer, null);
@@ -154,11 +154,16 @@ public static class GradingRules
     }
 
     /// <summary>
-    /// Số buổi nghỉ (BR-33): một buổi là một buổi sáng hoặc chiều của một ngày; học sinh vắng mọi tiết đã điểm danh của lớp trong buổi đó
-    /// thì tính một buổi nghỉ. Vào là danh sách tiết của học sinh (ngày, buổi, có vắng không).
+    /// Số ngày nghỉ (BR-33; TT22 tính mốc 45 theo 1 buổi/ngày nên một ngày nghỉ là 1 dù trường học một hay hai buổi). Vắng mọi tiết đã điểm danh
+    /// trong ngày tính 1; ngày có tiết cả sáng lẫn chiều mà chỉ vắng trọn một buổi tính 0,5; vắng lẻ vài tiết không tính.
+    /// Vào là danh sách tiết của học sinh (ngày, buổi, có vắng không).
     /// </summary>
-    public static int AbsentSessions(IEnumerable<(DateOnly Date, string SessionOfDay, bool Absent)> periods) =>
-        periods.GroupBy(p => (p.Date, p.SessionOfDay)).Count(g => g.All(p => p.Absent));
+    public static decimal AbsentDays(IEnumerable<(DateOnly Date, string SessionOfDay, bool Absent)> periods) =>
+        periods.GroupBy(p => p.Date).Sum(day =>
+        {
+            var halves = day.GroupBy(p => p.SessionOfDay).Select(h => h.All(p => p.Absent)).ToList();
+            return halves.All(a => a) ? 1m : halves.Any(a => a) ? 0.5m : 0m;
+        });
 
     public static decimal Round1(decimal v) => Math.Round(v, 1, MidpointRounding.AwayFromZero);
 }

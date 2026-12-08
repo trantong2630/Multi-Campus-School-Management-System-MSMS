@@ -117,7 +117,8 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
     /// <summary>
     /// 4.2.37: kết chuyển cả lớp theo kết quả năm học đã duyệt (BR-33), các lớp trong một transaction. Lên lớp: ghi danh vào lớp đích (khối kế tiếp,
     /// năm sau) từ ngày đầu năm mới; ở lại lớp: vào danh sách chờ xếp lớp của khối cũ tại phân hiệu cũ; hoàn thành chương trình lớp cuối cấp:
-    /// tốt nghiệp (khóa tài khoản, BR-05). Em đã kết chuyển thì bỏ qua nên chạy lại không tạo trùng. Còn em chưa có kết quả thì không lớp nào được kết chuyển.
+    /// tốt nghiệp (khóa tài khoản, BR-05). Lớp đã kết chuyển xong thì báo lỗi, không chạy lại; em đã có lớp năm sau thì bỏ qua. Còn em chưa có kết quả
+    /// thì không lớp nào được kết chuyển.
     /// </summary>
     public async Task<RolloverMoveResult> MoveStudentsAsync(RolloverMoveRequest r)
     {
@@ -136,20 +137,28 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
             if (year.ResultsApprovedAt is null)
                 throw ApiException.BadRequest($"Năm học {year.Name} chưa được Hiệu trưởng duyệt kết quả nên chưa kết chuyển được.");
 
+            var nextYearId = await db.AcademicYear.Where(y => y.StartDate > year.StartDate).OrderBy(y => y.StartDate)
+                .Select(y => (int?)y.AcademicYearId).FirstOrDefaultAsync();
             var pupils = await db.Enrollment.Where(EnrollmentRules.ActiveAt(year.EndDate))
                 .Where(e => e.ClassId == source.ClassId && e.Student.Status == Studying)
                 .Select(e => new
                 {
                     e.StudentId, e.Student.Student.FullName,
                     Outcome = db.YearResult.Where(x => x.StudentId == e.StudentId && x.AcademicYearId == year.AcademicYearId).Select(x => x.Outcome).FirstOrDefault(),
+                    Placed = db.Enrollment.Any(n => n.StudentId == e.StudentId && n.Class.AcademicYearId == nextYearId),
+                    Waiting = e.Student.PendingGradeLevel != null,
                 })
                 .Distinct().ToListAsync();
+            // Cùng cách tính "đã kết chuyển xong" với màn tổng quan: mọi em đã có lớp năm sau, đang chờ xếp lớp vì ở lại, hoặc đã tốt nghiệp.
+            var graduatedBefore = await db.Enrollment.AnyAsync(e => e.ClassId == source.ClassId && e.Reason == EnrollmentCloseReasons.Graduated);
+            if ((pupils.Count > 0 || graduatedBefore) && pupils.All(x => x.Placed || x.Outcome == Grading.Retained && x.Waiting))
+                throw ApiException.BadRequest($"Lớp {source.Name} đã kết chuyển.");
             var undecided = pupils.FirstOrDefault(x => x.Outcome == null);
             if (undecided is not null)
                 throw ApiException.BadRequest($"Lớp {source.Name}: {undecided.FullName} chưa có kết quả cuối năm (chưa duyệt kết quả hoặc còn chờ xét hè).");
 
             var promoted = pupils.Where(x => x.Outcome == Grading.Promoted).Select(x => x.StudentId).ToList();
-            var retained = pupils.Where(x => x.Outcome == Grading.Retained).Select(x => x.StudentId).ToList();
+            var retained = pupils.Where(x => x.Outcome == Grading.Retained && !x.Placed).Select(x => x.StudentId).ToList();
             var graduated = pupils.Where(x => x.Outcome == Grading.Graduated).Select(x => x.StudentId).ToList();
 
             var moved = 0;

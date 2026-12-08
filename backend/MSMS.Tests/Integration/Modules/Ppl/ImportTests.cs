@@ -126,7 +126,7 @@ public class ImportTests(ApiFactory f)
         Assert.True(change.Status is 200 or 204, change.Raw);
         Assert.Contains(child.FullName, (await c2.GetAsync("/api/par/leave-requests/my-children")).Raw);
         Assert.DoesNotContain(child.FullName, (await c1.GetAsync("/api/par/leave-requests/my-children")).Raw);
-        var denied = await c1.PostAsync("/api/par/leave-requests/bulk", new { studentId = child.PersonId, reason = "Ốm", days = new[] { new { date = World.Iso(f.Clock.Today.AddDays(1)), sessionOfDay = "AllDay", slotIds = (int[]?)null } } });
+        var denied = await c1.PostAsync("/api/par/leave-requests", new { studentId = child.PersonId, reason = "Ốm", fromDate = World.Iso(f.Clock.Today.AddDays(1)), toDate = World.Iso(f.Clock.Today.AddDays(1)), slotIds = (int[]?)null });
         Assert.Equal(403, denied.Status);
         Assert.Equal("Bạn không có quyền tạo đơn xin nghỉ cho học sinh này.", denied.Message);
     }

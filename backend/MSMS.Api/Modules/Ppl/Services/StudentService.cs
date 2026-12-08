@@ -255,7 +255,8 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
                 throw ApiException.BadRequest($"Số định danh {nationalId} đã thuộc hồ sơ {owner.PersonCode} ({owner.FullName}). Mở hồ sơ đó để sửa thay vì tạo mới.");
         }
 
-        if (r.EntranceScore is < 0 or > 100) throw ApiException.BadRequest("Điểm khảo sát đầu vào phải từ 0 đến 100.");
+        if (r.EntranceScore is < 0 or > PlacementRules.MaxEntranceScore)
+            throw ApiException.BadRequest($"Điểm khảo sát đầu vào phải từ 0 đến {PlacementRules.MaxEntranceScore:0} (tổng ba môn Toán, Tiếng Việt, Tiếng Anh).");
 
         return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber),
             Guard.Optional(r.Address, "Địa chỉ", 255), Guard.Optional(r.Note, "Ghi chú", 500), r.EntranceScore);

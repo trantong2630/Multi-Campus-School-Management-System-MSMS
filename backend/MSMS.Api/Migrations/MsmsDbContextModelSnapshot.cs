@@ -573,40 +573,6 @@ namespace MSMS.Api.Migrations
                     b.ToTable("Class");
                 });
 
-            modelBuilder.Entity("MSMS.Api.Data.Entities.ClassReview", b =>
-                {
-                    b.Property<int>("ClassReviewId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ClassReviewId"));
-
-                    b.Property<int>("ClassId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("ClosedAt")
-                        .HasPrecision(0)
-                        .HasColumnType("datetime2(0)");
-
-                    b.Property<int>("ClosedByPersonId")
-                        .HasColumnType("int");
-
-                    b.Property<byte>("Term")
-                        .HasColumnType("tinyint");
-
-                    b.HasKey("ClassReviewId");
-
-                    b.HasIndex("ClosedByPersonId");
-
-                    b.HasIndex(new[] { "ClassId", "Term" }, "UQ_ClassReview")
-                        .IsUnique();
-
-                    b.ToTable("ClassReview", t =>
-                        {
-                            t.HasCheckConstraint("CK_ClassReview_Term", "[Term] IN (1, 2)");
-                        });
-                });
-
             modelBuilder.Entity("MSMS.Api.Data.Entities.ConductResult", b =>
                 {
                     b.Property<int>("ConductResultId")
@@ -965,11 +931,6 @@ namespace MSMS.Api.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("SessionOfDay")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("SlotIds")
                         .HasMaxLength(100)
@@ -1713,6 +1674,13 @@ namespace MSMS.Api.Migrations
                     b.Property<int?>("DepartmentId")
                         .HasColumnType("int");
 
+                    b.Property<string>("GraduatedFrom")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<short?>("GraduationYear")
+                        .HasColumnType("smallint");
+
                     b.Property<DateOnly?>("HireDate")
                         .HasColumnType("date");
 
@@ -1733,8 +1701,8 @@ namespace MSMS.Api.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("Specialization")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("TeacherAbbr")
                         .HasMaxLength(10)
@@ -2344,8 +2312,9 @@ namespace MSMS.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("YearResultId"));
 
-                    b.Property<int>("AbsentSessions")
-                        .HasColumnType("int");
+                    b.Property<decimal>("AbsentDays")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
 
                     b.Property<string>("AcademicLevel")
                         .IsRequired()
@@ -2610,23 +2579,6 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Campus");
 
                     b.Navigation("CopiedFromClass");
-                });
-
-            modelBuilder.Entity("MSMS.Api.Data.Entities.ClassReview", b =>
-                {
-                    b.HasOne("MSMS.Api.Data.Entities.Class", "Class")
-                        .WithMany()
-                        .HasForeignKey("ClassId")
-                        .IsRequired()
-                        .HasConstraintName("FK_ClassReview_Class");
-
-                    b.HasOne("MSMS.Api.Data.Entities.Person", null)
-                        .WithMany()
-                        .HasForeignKey("ClosedByPersonId")
-                        .IsRequired()
-                        .HasConstraintName("FK_ClassReview_By");
-
-                    b.Navigation("Class");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.ConductResult", b =>

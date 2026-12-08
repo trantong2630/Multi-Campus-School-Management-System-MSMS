@@ -20,8 +20,8 @@ public partial class YearResult
     /// <summary>Kết quả rèn luyện cả năm: Good / Fair / Pass / Fail.</summary>
     public string Conduct { get; set; } = null!;
 
-    /// <summary>Số buổi nghỉ trong năm (có phép và không phép).</summary>
-    public int AbsentSessions { get; set; }
+    /// <summary>Số ngày nghỉ trong năm (có phép và không phép), nghỉ trọn một buổi của ngày học hai buổi tính 0,5 (BR-33).</summary>
+    public decimal AbsentDays { get; set; }
 
     /// <summary>Danh hiệu: Outstanding (Học sinh Xuất sắc) / Excellent (Học sinh Giỏi); trống là không có.</summary>
     public string? Title { get; set; }

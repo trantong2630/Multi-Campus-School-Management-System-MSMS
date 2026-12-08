@@ -131,6 +131,29 @@ public class AbsenceFlowTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task ADJ_32_When_the_head_is_the_one_on_leave_the_vice_principal_handles_the_sessions()
+    {
+        f.Clock.Reset();
+        var s = await w.NewScenarioAsync();
+        var date = w.NextMonday();
+        var sess = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Head.PersonId, date, 1);
+        var head = await f.LoginAsync(s.Head.Username);
+        var sent = await head.PostAsync("/api/scd/absences/mine", new { fromDate = World.Iso(date), toDate = World.Iso(date), reason = "Việc gia đình" });
+        Assert.Equal(200, sent.Status);
+        var principal = await f.LoginAsync(w.Principal.Username);
+        Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{sent.Body!["absenceId"]!.GetValue<int>()}/approve")).Status);
+
+        // Tổ trưởng không tự xử lý tiết của mình; tiết không còn ở trạng thái chờ tổ trưởng nên hiệu phó xử lý được.
+        Assert.DoesNotContain((await head.GetAsync("/api/scd/absences/department/pending")).Body!.AsArray(), p => p!["sessionId"]!.GetValue<long>() == sess);
+        Assert.Equal(403, (await head.PostAsync($"/api/scd/absences/department/pending/{sess}/resolve", new { action = "Cancel" })).Status);
+        var viceA = await f.LoginAsync(w.ViceA.Username);
+        var pending = (await viceA.GetAsync($"/api/scd/absences/pending?campusId={w.CampusAId}")).Body!.AsArray().Single(p => p!["sessionId"]!.GetValue<long>() == sess)!;
+        Assert.False(pending["awaitingHead"]!.GetValue<bool>());
+        Assert.Equal(200, (await viceA.PostAsync($"/api/scd/absences/pending/{sess}/resolve", new { action = "Cancel" })).Status);
+        Assert.Equal("Cancelled", (await w.SessionAsync(sess)).Status);
+    }
+
+    [Fact]
     public async Task ADJ_31_Sessions_of_a_leave_stay_viewable_with_their_current_state()
     {
         var x = await ApprovedAsync();
