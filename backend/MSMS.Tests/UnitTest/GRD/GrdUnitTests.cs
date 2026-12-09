@@ -32,10 +32,10 @@ internal static class Grd
     }
 
     public static string Show(IEnumerable<SubjectOutcome> s) =>
-        string.Join(", ", s.Select(x => x.AssessmentType == Grading.Score ? $"{x.Average?.ToString() ?? "—"}" : x.Passed switch { true => "Đạt", false => "Chưa đạt", _ => "—" }));
+        string.Join(", ", s.Select(x => x.AssessmentType == Grading.Score ? $"{x.Average?.ToString() ?? "—"}" : x.Passed switch { true => "Pass", false => "Fail", _ => "—" }));
 
     public static string Show(IEnumerable<ScoreCell> cells) =>
-        string.Join(", ", cells.Select(c => $"{c.Kind}{(c.Kind == Grading.Regular ? c.Seq.ToString() : "")}={(c.Value?.ToString() ?? (c.Passed switch { true => "Đạt", false => "Chưa đạt", _ => "—" }))}"));
+        string.Join(", ", cells.Select(c => $"{c.Kind}{(c.Kind == Grading.Regular ? c.Seq.ToString() : "")}={(c.Value?.ToString() ?? (c.Passed switch { true => "Pass", false => "Fail", _ => "—" }))}"));
 }
 
 [Trait("Module", "GRD")]
@@ -44,7 +44,7 @@ public class F01_GradingRules_SemesterAverage(ITestOutputHelper output) : UtTest
 {
     private void Check(ScoreCell[] cells, decimal? expected, string note = "")
     {
-        E.Case("None (pure function). ĐTBmhk = (ΣTX + 2×GK + 3×CK) / (số TX + 5), rounded to 1 decimal (BR-30)",
+        E.Case("None (pure function)",
             $"cells = {Grd.Show(cells)}{note}", $"Return: {expected?.ToString() ?? "null (not enough scores)"}");
         var r = E.Returns(() => GradingRules.SemesterAverage(cells));
         Assert.Equal(expected, r);
@@ -78,8 +78,8 @@ public class F02_GradingRules_SemesterPassed(ITestOutputHelper output) : UtTest(
 {
     private void Check(ScoreCell[] cells, int regularCount, bool? expected)
     {
-        E.Case("None (pure function). Comment subject: Đạt only when all required assessments exist and all are Đạt",
-            $"cells = {Grd.Show(cells)}, regularCount = {regularCount}", $"Return: {expected switch { true => "true (Đạt)", false => "false (Chưa đạt)", _ => "null (not enough assessments)" }}");
+        E.Case("None (pure function)",
+            $"cells = {Grd.Show(cells)}, regularCount = {regularCount}", $"Return: {expected switch { true => "true (Pass)", false => "false (Fail)", _ => "null (not enough assessments)" }}");
         var r = E.Returns(() => GradingRules.SemesterPassed(cells, regularCount));
         Assert.Equal(expected, r);
     }
@@ -109,7 +109,7 @@ public class F03_GradingRules_AcademicLevel(ITestOutputHelper output) : UtTest(o
 {
     private void Check(List<SubjectOutcome> s, string? expected, string why)
     {
-        E.Case("None (pure function). Academic level by TT22 (BR-32); threshold \"at least 6 subjects\" = number of score subjects when fewer than 6",
+        E.Case("None (pure function)",
             $"subject results = [{Grd.Show(s)}] ({why})", $"Return: {expected ?? "null (a subject has no result yet)"}");
         var r = E.Returns(() => GradingRules.AcademicLevel(s));
         Assert.Equal(expected, r);
@@ -122,7 +122,7 @@ public class F03_GradingRules_AcademicLevel(ITestOutputHelper output) : UtTest(o
     public void UTC015() => Check(Grd.Subjects(true, 8.0m, 8.5m, 9.0m, 8.2m, 8.0m, 8.1m, 6.4m), Grading.Fair, "one subject 6.4 < 6.5");
 
     [UtFact("UTC016", A, "Đủ điểm Tốt nhưng môn nhận xét Chưa đạt → Đạt")]
-    public void UTC016() => Check(Grd.Subjects(false, 8.0m, 8.5m, 9.0m, 8.2m, 8.0m, 8.1m, 7.0m), Grading.Pass, "comment subject Chưa đạt");
+    public void UTC016() => Check(Grd.Subjects(false, 8.0m, 8.5m, 9.0m, 8.2m, 8.0m, 8.1m, 7.0m), Grading.Pass, "comment subject Fail");
 
     [UtFact("UTC017", N, "6 môn ≥ 6,5, mọi môn ≥ 5,0 → Khá")]
     public void UTC017() => Check(Grd.Subjects(true, 6.5m, 7.0m, 6.8m, 7.5m, 6.6m, 6.5m, 5.0m), Grading.Fair, "6 subjects ≥ 6.5, lowest 5.0");
@@ -149,7 +149,7 @@ public class F04_GradingRules_Title(ITestOutputHelper output) : UtTest(output)
 {
     private void Check(string academic, string conduct, List<SubjectOutcome> s, string? expected)
     {
-        E.Case("None (pure function). Year title (BR-33): Outstanding = Good + Good + at least 6 subjects ≥ 9.0; Excellent = Good + Good",
+        E.Case("None (pure function)",
             $"academic = {academic}, conduct = {conduct}, year averages = [{Grd.Show(s)}]", $"Return: {expected ?? "null (no title)"}");
         var r = E.Returns(() => GradingRules.Title(academic, conduct, s));
         Assert.Equal(expected, r);
@@ -177,12 +177,16 @@ public class F05_GradingRules_YearDecision(ITestOutputHelper output) : UtTest(ou
 {
     private void Check(string academic, string conduct, decimal absent, bool finalGrade, (bool, bool, string?) expected)
     {
-        E.Case("None (pure function). Year-end decision (BR-33); more than 45 absent days = retained",
+        E.Case("None (pure function)",
             $"academic = {academic}, conduct = {conduct}, absentDays = {absent}, finalGrade = {finalGrade}",
-            $"Return: Retest = {expected.Item1}, Summer = {expected.Item2}, Outcome = {expected.Item3 ?? "null (wait for summer)"}");
-        var r = E.Returns(() => GradingRules.YearDecision(academic, conduct, absent, finalGrade));
+            $"Return: {Text(expected)}");
+        var r = GradingRules.YearDecision(academic, conduct, absent, finalGrade);
+        E.Actual($"Return: {Text(r)}");
         Assert.Equal(expected, r);
     }
+
+    private static string Text((bool Retest, bool Summer, string? Outcome) t) =>
+        $"Retest = {t.Retest}, Summer = {t.Summer}, Outcome = {t.Outcome ?? "null (wait for summer)"}";
 
     [UtFact("UTC028", N, "Đạt/Đạt, nghỉ 3 ngày, khối 6 → Lên lớp")]
     public void UTC028() => Check(Grading.Pass, Grading.Pass, 3m, false, (false, false, Grading.Promoted));
@@ -213,11 +217,14 @@ public class F06_GradingRules_SummerDecision(ITestOutputHelper output) : UtTest(
     private void Check(Dictionary<int, (decimal?, bool?)> retest, bool needsRetest, bool needsSummer, bool? summerPassed, bool finalGrade,
         (string?, string) expected, string input)
     {
-        E.Case("None (pure function). Year results: subject 1 = 4.0 (below 5), subjects 2–6 = 6.0, comment subject Đạt → academic Chưa đạt",
-            input, $"Return: AcademicLevel = {expected.Item1 ?? "null"}, Outcome = {expected.Item2}");
-        var r = E.Returns(() => GradingRules.SummerDecision(Year, retest, needsRetest, needsSummer, summerPassed, finalGrade));
+        E.Case("None (pure function)",
+            $"year averages = [{Grd.Show(Year)}] (academic Fail), {input}", $"Return: {Text(expected)}");
+        var r = GradingRules.SummerDecision(Year, retest, needsRetest, needsSummer, summerPassed, finalGrade);
+        E.Actual($"Return: {Text(r)}");
         Assert.Equal(expected, r);
     }
+
+    private static string Text((string? Academic, string Outcome) t) => $"AcademicLevel = {t.Academic ?? "null"}, Outcome = {t.Outcome}";
 
     [UtFact("UTC034", N, "Kiểm tra lại môn 1 được 6,0 → học tập Đạt, Lên lớp")]
     public void UTC034() => Check(new() { [1] = (6.0m, null) }, true, false, null, false, (Grading.Pass, Grading.Promoted),
@@ -249,7 +256,7 @@ public class F07_GradingRules_AbsentDays(ITestOutputHelper output) : UtTest(outp
 
     private void Check((DateOnly, string, bool)[] periods, decimal expected, string input)
     {
-        E.Case("None (pure function). TT22: 1 absent day = all marked lessons of the day absent; a whole half-day absent on a two-session day = 0.5; single lessons do not count",
+        E.Case("None (pure function)",
             input, $"Return: {expected}");
         var r = E.Returns(() => GradingRules.AbsentDays(periods));
         Assert.Equal(expected, r);
@@ -311,7 +318,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC046", N, "Nhập TX1 = 8,5 cho Trần Văn Thắng → lưu, sổ trả lại ô mới")]
     public async Task UTC046()
     {
-        E.Case(Pre, "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 TX1 = 8.5]", "Saved; returned gradebook shows Regular 1 = 8.5 for Trần Văn Thắng; Average = null (not enough)");
+        E.Case(Pre, "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 Regular1 = 8.5]", "Saved; returned gradebook shows Regular 1 = 8.5 for Trần Văn Thắng; Average = null (not enough)");
         await using var env = await EnvAsync();
         var d = await Saves(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8.5m)));
         var row = d.Rows.Single(r => r.StudentId == Ut.Thang);
@@ -322,7 +329,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC047", N, "Nhập đủ 4 TX, GK, CK → tính trung bình học kỳ 7,6")]
     public async Task UTC047()
     {
-        E.Case(Pre, "cells for thangtvhs100034: TX1–4 = 8, 7, 9, 6; Midterm = 7; Final = 8", "Saved; Average = 7.6");
+        E.Case(Pre, "cells for thangtvhs100034: Regular1–4 = 8, 7, 9, 6; Midterm = 7; Final = 8", "Saved; Average = 7.6");
         await using var env = await EnvAsync();
         var d = await Saves(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8), Cell(Ut.Thang, Grading.Regular, 2, 7), Cell(Ut.Thang, Grading.Regular, 3, 9),
             Cell(Ut.Thang, Grading.Regular, 4, 6), Cell(Ut.Thang, Grading.Midterm, 1, 7), Cell(Ut.Thang, Grading.Final, 1, 8)));
@@ -332,7 +339,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC048", B, "Điểm 0 và 10 → lưu được")]
     public async Task UTC048()
     {
-        E.Case(Pre, "cells = [thangtvhs100034 TX1 = 0, hieunqhs100038 TX1 = 10]", "Saved: 0 and 10 accepted");
+        E.Case(Pre, "cells = [thangtvhs100034 Regular1 = 0, hieunqhs100038 Regular1 = 10]", "Saved: 0 and 10 accepted");
         await using var env = await EnvAsync();
         var d = await Saves(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 0), Cell(Ut.Hieu, Grading.Regular, 1, 10)));
         Assert.Equal(0m, d.Rows.Single(r => r.StudentId == Ut.Thang).Cells.Single().Value);
@@ -342,7 +349,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC049", B, "Điểm 10,1 → 400")]
     public async Task UTC049()
     {
-        E.Case(Pre, "cells = [thangtvhs100034 TX1 = 10.1]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
+        E.Case(Pre, "cells = [thangtvhs100034 Regular1 = 10.1]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
         await using var env = await EnvAsync();
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 10.1m)), 400, "Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.");
     }
@@ -350,7 +357,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC050", B, "Điểm -0,5 → 400")]
     public async Task UTC050()
     {
-        E.Case(Pre, "cells = [thangtvhs100034 TX1 = -0.5]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
+        E.Case(Pre, "cells = [thangtvhs100034 Regular1 = -0.5]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
         await using var env = await EnvAsync();
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, -0.5m)), 400, "Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.");
     }
@@ -358,7 +365,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC051", A, "Điểm 7,25 (hai chữ số thập phân) → 400")]
     public async Task UTC051()
     {
-        E.Case(Pre, "cells = [thangtvhs100034 TX1 = 7.25]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
+        E.Case(Pre, "cells = [thangtvhs100034 Regular1 = 7.25]", "400 \"Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.\"");
         await using var env = await EnvAsync();
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 7.25m)), 400, "Trần Văn Thắng: điểm phải từ 0 đến 10, lấy tới một chữ số thập phân.");
     }
@@ -366,7 +373,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC052", N, "Để trống ô đã có điểm → xóa điểm")]
     public async Task UTC052()
     {
-        E.Case(Pre + " / thangtvhs100034 already has TX1 = 6 (test data)", "cells = [thangtvhs100034 TX1 = (empty)]", "Saved; the score row is deleted");
+        E.Case(Pre + " / thangtvhs100034 already has Regular1 = 6 (test data)", "cells = [thangtvhs100034 Regular1 = (empty)]", "Saved; the score row is deleted");
         await using var env = await EnvAsync(arrange: db => db.Score.Add(new Score { StudentId = Ut.Thang, SubjectId = Ut.Toan, SemesterId = Ut.Semester1,
             Kind = Grading.Regular, Seq = 1, Value = 6, UpdatedByPersonId = Ut.Kien, UpdatedAt = UtArrange.Created }));
         await Saves(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, null)));
@@ -387,7 +394,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC054", A, "Học sinh lớp khác (8A1) → 400")]
     public async Task UTC054()
     {
-        E.Case(Pre, "cells = [datmxhs100067 (8A1) TX1 = 8]", "400 \"Có học sinh không thuộc lớp này. Tải lại sổ điểm rồi nhập lại.\"");
+        E.Case(Pre, "cells = [datmxhs100067 (8A1) Regular1 = 8]", "400 \"Có học sinh không thuộc lớp này. Tải lại sổ điểm rồi nhập lại.\"");
         await using var env = await EnvAsync();
         await Fails(env, Toan(Cell(Ut.Dat, Grading.Regular, 1, 8)), 400, "Có học sinh không thuộc lớp này. Tải lại sổ điểm rồi nhập lại.");
     }
@@ -395,7 +402,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC055", A, "Môn điểm nhưng ghi Đạt → 400")]
     public async Task UTC055()
     {
-        E.Case(Pre, "cells = [thangtvhs100034 TX1 Passed = true]", "400 \"Môn chấm điểm chỉ nhập điểm số.\"");
+        E.Case(Pre, "cells = [thangtvhs100034 Regular1 Passed = true]", "400 \"Môn chấm điểm chỉ nhập điểm số.\"");
         await using var env = await EnvAsync();
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, null, true)), 400, "Môn chấm điểm chỉ nhập điểm số.");
     }
@@ -404,7 +411,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     public async Task UTC056()
     {
         E.Case("Caller = thanhlvcb100030 (Lò Văn Thành), teaches GDTC (comment subject, 3 regular columns) in 6A1; window open",
-            "class 6A1, GDTC, Semester 1, cells = [thangtvhs100034 TX1 = Đạt]", "Saved; Regular 1 = Đạt");
+            "class 6A1, GDTC, Semester 1, cells = [thangtvhs100034 Regular1 = Pass]", "Saved; Regular 1 = Pass");
         await using var env = await EnvAsync(Ut.Thanh);
         var d = await Saves(env, new(Ut.C6A1, Ut.Gdtc, Ut.Semester1, [Cell(Ut.Thang, Grading.Regular, 1, null, true)]));
         Assert.True(d.Rows.Single(r => r.StudentId == Ut.Thang).Cells.Single().Passed);
@@ -413,7 +420,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC057", A, "Môn nhận xét nhưng nhập điểm số → 400")]
     public async Task UTC057()
     {
-        E.Case("Caller = thanhlvcb100030 (Lò Văn Thành), teaches GDTC in 6A1", "class 6A1, GDTC, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = thanhlvcb100030 (Lò Văn Thành), teaches GDTC in 6A1", "class 6A1, GDTC, cells = [thangtvhs100034 Regular1 = 8]",
             "400 \"Môn đánh giá bằng nhận xét chỉ ghi Đạt hoặc Chưa đạt.\"");
         await using var env = await EnvAsync(Ut.Thanh);
         await Fails(env, new(Ut.C6A1, Ut.Gdtc, Ut.Semester1, [Cell(Ut.Thang, Grading.Regular, 1, 8)]), 400, "Môn đánh giá bằng nhận xét chỉ ghi Đạt hoặc Chưa đạt.");
@@ -422,7 +429,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC058", A, "Chủ nhiệm 6A1 không dạy Ngữ văn → chỉ được xem, 403")]
     public async Task UTC058()
     {
-        E.Case("Caller = kientdcb100005, homeroom teacher of 6A1, does not teach Ngữ văn", "class 6A1, Ngữ văn, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = kientdcb100005, homeroom teacher of 6A1, does not teach Ngữ văn", "class 6A1, Ngữ văn, cells = [thangtvhs100034 Regular1 = 8]",
             "403 \"Bạn chỉ được xem sổ điểm này.\"");
         await using var env = await EnvAsync();
         await Fails(env, new(Ut.C6A1, Ut.Van, Ut.Semester1, [Cell(Ut.Thang, Grading.Regular, 1, 8)]), 403, "Bạn chỉ được xem sổ điểm này.");
@@ -431,7 +438,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC059", A, "Giáo viên không dạy, không chủ nhiệm 6A1 → 403")]
     public async Task UTC059()
     {
-        E.Case("Caller = phuonghtcb100025 (Hồ Thanh Phương), neither teaches Toán in 6A1 nor homeroom of 6A1", "class 6A1, Toán, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = phuonghtcb100025 (Hồ Thanh Phương), neither teaches Toán in 6A1 nor homeroom of 6A1", "class 6A1, Toán, cells = [thangtvhs100034 Regular1 = 8]",
             "403 \"Không có quyền xem sổ điểm này.\"");
         await using var env = await EnvAsync(Ut.PhuongHt);
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8)), 403, "Không có quyền xem sổ điểm này.");
@@ -440,7 +447,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC060", B, "Hạn nhập kết thúc hôm qua (22/11) → 400 sổ đã khóa")]
     public async Task UTC060()
     {
-        E.Case(Pre.Replace("(open)", "") + " / Test data: entry window of Semester 1 ends 22/11/2026", "cells = [thangtvhs100034 TX1 = 8]",
+        E.Case(Pre.Replace("(open)", "") + " / Test data: entry window of Semester 1 ends 22/11/2026", "cells = [thangtvhs100034 Regular1 = 8]",
             "400 \"Đã hết hạn nhập Học kỳ 1 (22/11/2026).\"");
         await using var env = await EnvAsync(arrange: db => db.Semester.Single(s => s.SemesterId == Ut.Semester1).GradeEntryUntil = new DateOnly(2026, 11, 22));
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8)), 400, "Đã hết hạn nhập Học kỳ 1 (22/11/2026).");
@@ -450,7 +457,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     public async Task UTC061()
     {
         E.Case(Pre.Replace("(open)", "") + " / Test data: window ended 22/11/2026; the Principal unlocked 6A1 Toán Semester 1 until 25/11/2026",
-            "cells = [thangtvhs100034 TX1 = 8]", "Saved; LockState = Unlocked");
+            "cells = [thangtvhs100034 Regular1 = 8]", "Saved; LockState = Unlocked");
         await using var env = await EnvAsync(arrange: db =>
         {
             db.Semester.Single(s => s.SemesterId == Ut.Semester1).GradeEntryUntil = new DateOnly(2026, 11, 22);
@@ -464,7 +471,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC062", A, "Học kỳ 2 chưa có thời khóa biểu phát hành → 400")]
     public async Task UTC062()
     {
-        E.Case("Caller = kientdcb100005, homeroom teacher of 6A1; Semester 2 has no published timetable yet", "class 6A1, Toán, Semester 2, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = kientdcb100005, homeroom teacher of 6A1; Semester 2 has no published timetable yet", "class 6A1, Toán, Semester 2, cells = [thangtvhs100034 Regular1 = 8]",
             "400 \"Lớp 6A1 không học môn Toán trong Học kỳ 2 theo thời khóa biểu đã phát hành.\"");
         await using var env = await EnvAsync();
         await Fails(env, new(Ut.C6A1, Ut.Toan, Ut.Semester2, [Cell(Ut.Thang, Grading.Regular, 1, 8)]), 400,
@@ -483,7 +490,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     public async Task UTC064()
     {
         E.Case("Caller = kientdcb100010 (Trần Đức Kiên, KIENTD02), teaches Toán in 6A3 (PH2); 6A3 has no Toán score yet; window open; now = 23/11/2026",
-            "class 6A3, Toán, Semester 1, cells = [dungdghs100081 (Đỗ Gia Dũng) TX1 = 7.5, Midterm = 6]", "Saved; Regular 1 = 7.5, Midterm = 6 for Đỗ Gia Dũng");
+            "class 6A3, Toán, Semester 1, cells = [dungdghs100081 (Đỗ Gia Dũng) Regular1 = 7.5, Midterm = 6]", "Saved; Regular 1 = 7.5, Midterm = 6 for Đỗ Gia Dũng");
         await using var env = await EnvAsync(Ut.Kien02);
         var d = await Saves(env, new(Ut.C6A3, Ut.Toan, Ut.Semester1, [Cell(Ut.GiaDung, Grading.Regular, 1, 7.5m), Cell(Ut.GiaDung, Grading.Midterm, 1, 6)]));
         Assert.Equal(2, d.Rows.Single(r => r.StudentId == Ut.GiaDung).Cells.Count);
@@ -492,7 +499,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC065", A, "Giáo viên Toán 6A1 nhập sổ 6A3 (phân hiệu 2, không dạy) → 403")]
     public async Task UTC065()
     {
-        E.Case("Caller = kientdcb100005 (Trần Đức Kiên, KIENTD01), does not teach 6A3", "class 6A3, Toán, Semester 1, cells = [dungdghs100081 TX1 = 8]",
+        E.Case("Caller = kientdcb100005 (Trần Đức Kiên, KIENTD01), does not teach 6A3", "class 6A3, Toán, Semester 1, cells = [dungdghs100081 Regular1 = 8]",
             "403 \"Không có quyền xem sổ điểm này.\"");
         await using var env = await EnvAsync();
         await Fails(env, new(Ut.C6A3, Ut.Toan, Ut.Semester1, [Cell(Ut.GiaDung, Grading.Regular, 1, 8)]), 403, "Không có quyền xem sổ điểm này.");
@@ -501,7 +508,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC066", A, "School Admin nhập điểm → 403 (BR-02, BR-31.2)")]
     public async Task UTC066()
     {
-        E.Case("Caller = admin123 (Quản trị demo, School Admin); BR-31.2: School Admin has no access to grades", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = admin123 (Quản trị demo, School Admin); BR-31.2: School Admin has no access to grades", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 Regular1 = 8]",
             "403 \"Không có quyền xem sổ điểm này.\"");
         await using var env = await EnvAsync(Ut.Admin);
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8)), 403, "Không có quyền xem sổ điểm này.");
@@ -510,7 +517,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC067", A, "Nhân viên văn phòng nhập điểm → 403 (BR-31.2)")]
     public async Task UTC067()
     {
-        E.Case("Caller = hoantcb100029 (Nguyễn Thị Hòa, Office Staff); BR-31.2: Office Staff has no access to grades", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = hoantcb100029 (Nguyễn Thị Hòa, Office Staff); BR-31.2: Office Staff has no access to grades", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 Regular1 = 8]",
             "403 \"Không có quyền xem sổ điểm này.\"");
         await using var env = await EnvAsync(Ut.Hoa);
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8)), 403, "Không có quyền xem sổ điểm này.");
@@ -519,7 +526,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     [UtFact("UTC068", A, "Hiệu trưởng (chỉ xem) nhập điểm → 403 (BR-30.2)")]
     public async Task UTC068()
     {
-        E.Case("Caller = trungpccb100002 (Phạm Công Trung, Principal); BR-30.2: Principal only views gradebooks", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 TX1 = 8]",
+        E.Case("Caller = trungpccb100002 (Phạm Công Trung, Principal); BR-30.2: Principal only views gradebooks", "class 6A1, Toán, Semester 1, cells = [thangtvhs100034 Regular1 = 8]",
             "403 \"Bạn chỉ được xem sổ điểm này.\"");
         await using var env = await EnvAsync(Ut.Trung);
         await Fails(env, Toan(Cell(Ut.Thang, Grading.Regular, 1, 8)), 403, "Bạn chỉ được xem sổ điểm này.");
@@ -529,7 +536,7 @@ public class F08_GradebookService_SaveAsync(ITestOutputHelper output) : UtTest(o
     public async Task UTC069()
     {
         E.Case(Pre + " / Test data: year 2026-2027 results approved; the Principal had reopened 6A1 Toán Semester 1 until 25/11/2026",
-            "cells = [thangtvhs100034 TX1 = 8]", "400 \"Năm học 2026-2027 đã duyệt kết quả nên sổ điểm đã khóa hẳn.\"");
+            "cells = [thangtvhs100034 Regular1 = 8]", "400 \"Năm học 2026-2027 đã duyệt kết quả nên sổ điểm đã khóa hẳn.\"");
         await using var env = await EnvAsync(arrange: db =>
         {
             db.AcademicYear.Single(y => y.AcademicYearId == Ut.Year).ResultsApprovedAt = UtArrange.Created;
