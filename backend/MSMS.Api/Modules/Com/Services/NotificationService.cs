@@ -154,6 +154,14 @@ public sealed class NotificationService(MsmsDbContext db, CurrentUser user, IClo
             {
                 // Thông báo về khai báo vắng (tổ trưởng gửi duyệt, hiệu phó trả lại) trỏ vào khai báo; thông báo tiết Chờ xử lý do khóa tài khoản thì không.
                 var aboutAbsence = n.RefEntityType == "TeacherAbsence";
+                if (aboutAbsence)
+                {
+                    // Hiệu trưởng nhận thông báo đơn chờ duyệt; giáo viên gửi đơn nhận kết quả duyệt hoặc từ chối đơn của mình
+                    // (xét trước vai trò tổ trưởng, vì tổ trưởng cũng gửi đơn nghỉ).
+                    if (type == AccountTypes.Principal) return (true, "/scd/absences", null);
+                    if (isTeacher && await db.TeacherAbsence.AnyAsync(a => a.AbsenceId == n.RefEntityId && a.TeacherId == me))
+                        return (true, "/scd/my-leave", null);
+                }
                 // Hiệu phó phụ trách phân hiệu còn hiệu lực: mọi tiết Chờ xử lý đều xử lý trên lưới Điều chỉnh của màn Lịch dạy (hiệu phó không có màn Giáo viên vắng).
                 if (isVice && await db.CampusLeadership.AnyAsync(l => l.StaffId == me && l.StartDate <= today && (l.EndDate == null || l.EndDate > today)))
                     return (true, "/scd/schedule", null);

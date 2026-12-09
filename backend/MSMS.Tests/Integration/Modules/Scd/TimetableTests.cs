@@ -223,6 +223,9 @@ public partial class TimetableTests(ApiFactory f)
         var p1 = await SlotId(1); var p4 = await SlotId(4);
         var options = await s.VpClient.GetAsync($"/api/scd/timetable/draft-options?campusId={s.CampusId}");
         Assert.Equal(200, options.Status);
+        // giao diện đề xuất giáo viên theo tổ chuyên môn của môn
+        Assert.Equal(s.S.DepartmentId, options.Body!["subjects"]!.AsArray().Single(x => x!["subjectId"]!.GetValue<int>() == s.S.SubjectId)!["departmentId"]!.GetValue<int>());
+        Assert.Equal(s.S.DepartmentId, options.Body!["teachers"]!.AsArray().Single(x => x!["teacherId"]!.GetValue<int>() == s.S.Absent.PersonId)!["departmentId"]!.GetValue<int>());
         var add = await s.VpClient.PostAsync($"/api/scd/timetable/versions/{v}/entries", new { classId = s.Class2, dayOfWeek = 3, periodSlotId = p4, subjectId = s.S.SubjectId, teacherId = s.S.Absent.PersonId });
         Assert.Equal(200, add.Status);
         // TTB-10: giáo viên chưa có viết tắt

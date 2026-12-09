@@ -281,6 +281,23 @@ public class AccountTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task ACC_21_Own_profile_shows_the_degree_and_specialization_of_staff()
+    {
+        var s = await w.NewScenarioAsync();
+        await f.WithDbAsync(async db =>
+        {
+            var staff = await db.StaffProfile.SingleAsync(x => x.StaffId == s.Absent.PersonId);
+            (staff.Qualification, staff.Specialization, staff.GraduatedFrom, staff.GraduationYear) = ("Master", "Toán, Tin học", "ĐH Sư phạm Hà Nội", 2015);
+            await db.SaveChangesAsync();
+        });
+        var r = await (await f.LoginAsync(s.Absent.Username)).GetAsync("/api/iam/profile");
+        Assert.Equal("Master", r.Body!["qualification"]!.GetValue<string>());
+        Assert.Equal("Toán, Tin học", r.Body!["specialization"]!.GetValue<string>());
+        Assert.Equal("ĐH Sư phạm Hà Nội", r.Body!["graduatedFrom"]!.GetValue<string>());
+        Assert.Equal(2015, r.Body!["graduationYear"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task ACC_25_Directory_filters_pupils_and_parents_by_class_and_the_sheet_shows_the_class()
     {
         var admin = await AdminAsync();

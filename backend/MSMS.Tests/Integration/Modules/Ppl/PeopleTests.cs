@@ -259,6 +259,23 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task PPLP_23_A_vice_principal_only_edits_guardians_of_pupils_in_the_led_campus()
+    {
+        var office = await OfficeAsync();
+        var g = await office.PostAsync("/api/ppl/guardians", new { fullName = "PH phân hiệu B " + U(), phoneNumber = Phone() });
+        var gid = g.Body!["parentId"]!.GetValue<int>();
+        var cls = await w.NewClassAsync(w.CampusBId, "PB" + U(), 6);
+        var (s, _) = await w.NewStudentAsync(cls, "HS phân hiệu B " + U());
+        Assert.True((await office.PutAsync($"/api/ppl/students/{s.PersonId}/guardian", new { existingParentId = gid, relationship = "Bố" })).Ok);
+
+        var body = new { fullName = "Đã sửa " + U(), phoneNumber = Phone() };
+        Assert.Equal(404, (await (await f.LoginAsync(w.ViceA.Username)).PutAsync($"/api/ppl/guardians/{gid}", body)).Status);
+        Assert.NotEqual(body.fullName, await f.WithDbAsync(db => db.Person.Where(p => p.PersonId == gid).Select(p => p.FullName).SingleAsync()));
+        Assert.Equal(200, (await (await f.LoginAsync(w.ViceB.Username)).PutAsync($"/api/ppl/guardians/{gid}", body)).Status);
+        Assert.Equal(200, (await office.PutAsync($"/api/ppl/guardians/{gid}", body)).Status);
+    }
+
+    [Fact]
     public async Task PPLP_24_A_guardian_cannot_change_own_phone()
     {
         await w.EnsureAsync();

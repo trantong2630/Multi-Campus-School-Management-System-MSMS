@@ -7,7 +7,7 @@ import { FormModal } from '@/shared/components/FormModal';
 import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDate, sessionOfDayLabel, weekdayLabel } from '@/shared/lib/format';
 import { scdApi } from '../api';
-import type { GridCell, TeacherConflict, TimetableVersion, VersionGrid } from '../types';
+import type { DraftOptions, GridCell, TeacherConflict, TimetableVersion, VersionGrid } from '../types';
 import { TimetableGrid } from './TimetableGrid';
 import type { CellPos } from './TimetableGrid';
 import { PublishPreviewModal } from './PublishPreviewModal';
@@ -134,7 +134,7 @@ interface DialogProps {
   versionId: number | null;
   grid: VersionGrid | undefined;
   editing: { pos: CellPos; cell: GridCell | null } | null;
-  options: { subjects: { subjectId: number; abbr: string; name: string }[]; teachers: { teacherId: number; name: string; abbr: string | null }[] } | undefined;
+  options: DraftOptions | undefined;
   onClose: () => void;
   onChanged: (next: VersionGrid) => void;
 }
@@ -148,7 +148,14 @@ function CellDialog({ versionId, grid, editing, options, onClose, onChanged }: D
   const slot = grid?.rows.find((r) => r.dayOfWeek === pos?.day && r.periodSlotId === pos?.slotId);
   const where = slot && pos ? `${className} · ${weekdayLabel(pos.day)}, ${sessionOfDayLabel(slot.sessionOfDay)} tiết ${slot.periodNo}` : '';
 
-  const teacherOptions = options?.teachers.map((t) => ({ value: t.teacherId, label: `${t.name} (${t.abbr})` }));
+  // Chỉ đề xuất giáo viên thuộc tổ chuyên môn của môn nên phải biết môn trước. Giáo viên đang giữ ô vẫn có trong danh sách
+  // để ô chọn hiện được tên, kể cả khi khác tổ.
+  const pickedSubjectId = Form.useWatch('subjectId', form);
+  const subject = options?.subjects.find((x) => x.subjectId === (cell?.subjectId ?? pickedSubjectId));
+  const teacherOptions = subject
+    ? options?.teachers.filter((t) => t.departmentId === subject.departmentId || t.teacherId === cell?.teacherId)
+      .map((t) => ({ value: t.teacherId, label: `${t.name} (${t.abbr})` }))
+    : [];
 
   const submit = async (v: { subjectId?: number; teacherId: number }) => {
     if (!pos || versionId === null) return;
@@ -186,12 +193,17 @@ function CellDialog({ versionId, grid, editing, options, onClose, onChanged }: D
         <Form.Item name="subjectId" label="Môn" rules={[{ required: true, message: 'Chọn môn' }]}>
           <Select
             showSearch filterOption={filterByLabel} placeholder="Chọn môn"
+            onChange={() => form.resetFields(['teacherId'])}
             options={options?.subjects.map((s) => ({ value: s.subjectId, label: `${s.name} (${s.abbr})` }))}
           />
         </Form.Item>
       )}
       <Form.Item name="teacherId" label="Giáo viên" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
-        <Select showSearch filterOption={filterByLabel} placeholder="Chọn giáo viên" options={teacherOptions} />
+        <Select
+          showSearch filterOption={filterByLabel} options={teacherOptions} disabled={!subject}
+          placeholder={subject ? 'Chọn giáo viên' : 'Chọn môn trước'}
+          notFoundContent="Tổ của môn này chưa có giáo viên. Gán tổ ở Hồ sơ → Cán bộ."
+        />
       </Form.Item>
       {cell && <Button danger type="text" onClick={remove}>Xóa tiết khỏi bản Nháp</Button>}
     </FormModal>

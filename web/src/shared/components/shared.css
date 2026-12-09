@@ -227,6 +227,19 @@
   padding-right: 20px;
 }
 
+/* Bảng lồng trong dòng mở rộng: antd bỏ viền dưới của dòng cuối, làm thẻ dòng bị hở đáy. */
+.ant-table-wrapper.data-table .ant-table-expanded-row .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row:last-of-type > td {
+  border-bottom: 1px solid var(--c-border);
+}
+
+.ant-table-wrapper.data-table .ant-table-expanded-row .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row > td:first-child {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg) !important;
+}
+
+.ant-table-wrapper.data-table .ant-table-expanded-row .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row > td:last-child {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0 !important;
+}
+
 .ant-table-wrapper.data-table .ant-table-pagination.ant-pagination {
   margin: 8px 0 0;
   padding: 8px 4px;

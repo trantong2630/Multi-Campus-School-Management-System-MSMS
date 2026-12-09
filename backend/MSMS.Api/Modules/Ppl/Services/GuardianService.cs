@@ -67,6 +67,14 @@ public sealed class GuardianService(MsmsDbContext db, IClock clock, ScopeResolve
     public async Task<GuardianDto> UpdateAsync(int id, GuardianRequest r)
     {
         var parent = await FindParentAsync(id);
+        // Cùng phạm vi với danh bạ: hiệu phó chỉ sửa phụ huynh có con thuộc phân hiệu mình phụ trách. Kiểm trước khi
+        // xét dữ liệu để thông báo trùng số điện thoại không lộ ra với người ngoài phạm vi.
+        if (!scope.SeesWholeSchool)
+        {
+            var visible = (await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking())).Select(s => s.StudentId);
+            if (!await db.ParentStudentLink.AnyAsync(l => l.ParentId == id && visible.Contains(l.StudentId)))
+                throw ApiException.NotFound("Không tìm thấy hồ sơ phụ huynh.");
+        }
         var v = await ValidateAsync(id, r);
         parent.FullName = v.FullName;
         parent.PhoneNumber = v.Phone;

@@ -111,8 +111,13 @@ function AbsenceTab({ onChanged }: { onChanged: () => void }) {
           emptyText={status === 'Requested' ? 'Không có đơn nghỉ nào đang chờ duyệt.' : 'Không có đơn nghỉ nào ở trạng thái này.'}
           expandable={{
             expandRowByClick: true,
+            // Đơn bị từ chối hoặc đã rút không gắn tiết nào nên không có gì để mở.
+            rowExpandable: (a) => a.status === 'Requested' || a.status === 'Approved',
             expandedRowRender: (a) => (
-              <AbsenceSessionList queryKey={['scd', 'requestSessions', a.absenceId]} load={() => scdApi.requestSessions(a.absenceId)} showCampus waitingHint="Chờ xếp người dạy thay" />
+              <AbsenceSessionList
+                queryKey={['scd', 'requestSessions', a.absenceId, a.status]} load={() => scdApi.requestSessions(a.absenceId)}
+                showCampus waitingHint="Chờ xếp người dạy thay" preview={a.status === 'Requested'}
+              />
             ),
           }}
           columns={[

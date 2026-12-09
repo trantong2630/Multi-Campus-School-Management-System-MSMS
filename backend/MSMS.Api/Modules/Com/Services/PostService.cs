@@ -37,7 +37,8 @@ public sealed class PostService(MsmsDbContext db, CurrentUser user, IClock clock
     private const int MaxReason = 500;
     private const int ExcerptLength = 200;
 
-    private bool IsStaff => user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal or AccountTypes.VicePrincipal or AccountTypes.Teacher;
+    private bool IsStaff => user.AccountType is AccountTypes.SchoolAdmin or AccountTypes.Principal or AccountTypes.VicePrincipal
+        or AccountTypes.OfficeStaff or AccountTypes.Teacher;
     /// <summary>Người được đăng, sửa, ẩn, xóa bài: School Admin chỉ đọc bảng tin.</summary>
     private bool IsAuthor => user.AccountType is AccountTypes.Principal or AccountTypes.VicePrincipal or AccountTypes.Teacher;
 

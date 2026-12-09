@@ -74,11 +74,11 @@ public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope,
     {
         await scope.EnsureCanManageCampusAsync(campusId);
         var subjects = await db.Subject.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Abbreviation)
-            .Select(s => new SubjectOptionDto(s.SubjectId, s.Abbreviation, s.Name)).ToListAsync();
+            .Select(s => new SubjectOptionDto(s.SubjectId, s.Abbreviation, s.Name, s.DepartmentId)).ToListAsync();
         var teachers = await db.StaffProfile.AsNoTracking()
             .Where(t => t.IsActive && t.TeacherAbbr != null && t.Staff.Account != null
                         && t.Staff.Account.AccountType == AccountTypes.Teacher && t.Staff.Account.Status != AccountStatuses.Locked)
-            .OrderBy(t => t.Staff.FullName).Select(t => new TeacherOptionDto(t.StaffId, t.Staff.FullName, t.TeacherAbbr)).ToListAsync();
+            .OrderBy(t => t.Staff.FullName).Select(t => new TeacherOptionDto(t.StaffId, t.Staff.FullName, t.TeacherAbbr, t.DepartmentId)).ToListAsync();
         return new DraftOptionsDto(subjects, teachers);
     }
 
