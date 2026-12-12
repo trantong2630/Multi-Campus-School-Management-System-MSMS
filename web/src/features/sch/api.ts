@@ -84,8 +84,8 @@ export const schApi = {
   },
   enrollments: {
     roster: (classId: number, date: string) => get<Roster>(`/sch/classes/${classId}/roster`, { date }),
-    candidates: (yearId: number, search: string, limit?: number, gradeLevel?: number, campusId?: number) =>
-      get<StudentCandidate[]>('/sch/enrollments/candidates', { yearId, search, limit, gradeLevel, campusId }),
+    candidates: (yearId: number, search: string, limit?: number, gradeLevel?: number, campusId?: number, date?: string) =>
+      get<StudentCandidate[]>('/sch/enrollments/candidates', { yearId, search, limit, gradeLevel, campusId, date }),
     /** Số học sinh chờ xếp lớp theo phân hiệu và khối trong phạm vi hiệu phó. */
     waitingCounts: (yearId: number) => get<WaitingCount[]>('/sch/enrollments/waiting-counts', { yearId }),
     /** Bảng chia lớp đầu năm của một khối tại một phân hiệu: các lớp (sĩ số, nam nữ, điểm) và học sinh chờ xếp lớp. */
