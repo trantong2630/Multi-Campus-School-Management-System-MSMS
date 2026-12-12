@@ -32,6 +32,8 @@ public static class AuditActions
     public const string UnlockAccount = "Mở khóa tài khoản";
     public const string ResetPassword = "Cấp lại mật khẩu tạm";
     public const string ChangeAccountType = "Đổi loại tài khoản";
+    public const string DeactivateStaff = "Ngừng hoạt động hồ sơ cán bộ";
+    public const string ReactivateStaff = "Kích hoạt lại hồ sơ cán bộ";
 
     public const string PublishTimetable = "Phát hành thời khóa biểu";
 

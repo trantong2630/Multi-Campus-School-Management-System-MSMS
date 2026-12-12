@@ -360,17 +360,17 @@ public sealed class TeacherAbsenceService(
 
     private async Task<List<AbsenceSessionDto>> ProjectAbsenceSessions(IQueryable<TeachingSession> query)
     {
-        var rows = await query.OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Class.Name)
+        var rows = await query.OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime).ThenBy(s => s.Class.Name)
             .Select(s => new
             {
-                s.SessionId, s.SessionDate, s.PeriodSlot, ClassName = s.Class.Name, SubjectName = s.Subject.Name, CampusName = s.Class.Campus.Name,
+                s.SessionId, s.SessionDate, s.PeriodSlot, s.StartTime, s.EndTime, ClassName = s.Class.Name, SubjectName = s.Subject.Name, CampusName = s.Class.Campus.Name,
                 s.Status, TeacherName = s.Teacher == null ? null : s.Teacher.Staff.FullName,
             }).ToListAsync();
-        // "Đã kết thúc" cần so giờ kết thúc của khung giờ nên tính trong bộ nhớ.
+        // "Đã kết thúc" cần so giờ kết thúc của tiết nên tính trong bộ nhớ.
         return rows.Select(s => new AbsenceSessionDto(
-            s.SessionId, s.SessionDate, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.PeriodSlot.StartTime, s.PeriodSlot.EndTime,
+            s.SessionId, s.SessionDate, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.StartTime, s.EndTime,
             s.ClassName, s.SubjectName, s.CampusName, s.Status, s.Status == "Pending" ? null : s.TeacherName,
-            support.HasEnded(s.SessionDate, s.PeriodSlot))).ToList();
+            support.HasEnded(s.SessionDate, s.EndTime))).ToList();
     }
 
     /// <summary><paramref name="campusId"/> null: đếm tiết ở mọi phân hiệu.</summary>
@@ -386,11 +386,11 @@ public sealed class TeacherAbsenceService(
                 DecidedBy = db.Person.Where(p => p.PersonId == a.DecidedByPersonId).Select(p => p.FullName).FirstOrDefault(),
             }).ToListAsync();
 
-        // Đếm trong bộ nhớ vì "đã kết thúc" cần so giờ kết thúc của khung giờ.
+        // Đếm trong bộ nhớ vì "đã kết thúc" cần so giờ kết thúc của tiết.
         var ids = rows.Select(a => a.AbsenceId).ToList();
         var sessions = (await db.TeachingSession.AsNoTracking()
                 .Where(s => s.TeacherAbsenceId != null && ids.Contains(s.TeacherAbsenceId.Value))
-                .Select(s => new { Id = s.TeacherAbsenceId!.Value, s.Class.CampusId, s.Status, s.SessionDate, s.PeriodSlot })
+                .Select(s => new { Id = s.TeacherAbsenceId!.Value, s.Class.CampusId, s.Status, s.SessionDate, s.EndTime })
                 .ToListAsync())
             .ToLookup(s => s.Id);
         var canDecide = user.AccountType == AccountTypes.Principal;
@@ -400,11 +400,11 @@ public sealed class TeacherAbsenceService(
         {
             var all = sessions[a.AbsenceId].ToList();
             var here = campusId is null ? all : all.Where(s => s.CampusId == campusId).ToList();
-            bool Ended(DateOnly d, PeriodSlot p) => support.HasEnded(d, p);
-            var pending = here.Count(s => s.Status == "Pending" && !Ended(s.SessionDate, s.PeriodSlot));
-            var missed = here.Count(s => s.Status == "Pending" && Ended(s.SessionDate, s.PeriodSlot));
+            bool Ended(DateOnly d, TimeOnly end) => support.HasEnded(d, end);
+            var pending = here.Count(s => s.Status == "Pending" && !Ended(s.SessionDate, s.EndTime));
+            var missed = here.Count(s => s.Status == "Pending" && Ended(s.SessionDate, s.EndTime));
             var handled = here.Count(s => s.Status != "Pending");
-            var isPast = a.ToDate < clock.Today || (all.Count > 0 && all.All(s => Ended(s.SessionDate, s.PeriodSlot)));
+            var isPast = a.ToDate < clock.Today || (all.Count > 0 && all.All(s => Ended(s.SessionDate, s.EndTime)));
             return new AbsenceDto(
                 a.AbsenceId, a.TeacherId, a.TeacherName, a.TeacherAbbr, a.DepartmentName, a.FromDate, a.ToDate, AbsenceQueries.ParseSlots(a.SlotIds),
                 LeaveScope.Label(a.SlotIds, slots), a.Reason,
@@ -415,9 +415,9 @@ public sealed class TeacherAbsenceService(
     }
 
     private static Task<List<PendingSessionDto>> ProjectPending(IQueryable<TeachingSession> query) =>
-        query.OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Class.Name).Take(500)
+        query.OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime).ThenBy(s => s.Class.Name).Take(500)
             .Select(s => new PendingSessionDto(
-                s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.PeriodSlot.StartTime, s.PeriodSlot.EndTime,
+                s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.StartTime, s.EndTime,
                 s.ClassId, s.Class.Name, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation,
                 s.TeacherAbsenceId, s.TeacherAbsence == null ? null : s.TeacherAbsence.Teacher.Staff.FullName, s.ChangeNote,
                 s.Class.Campus.Name,

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Errors;
+using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
 using MSMS.Api.Modules.Sch.Dtos;
@@ -15,7 +16,7 @@ public static class SessionOfDay
 }
 
 /// <summary>SCH-04: khung giờ dùng chung toàn trường, khóa là cặp (Buổi, Tiết) (BR-07).</summary>
-public sealed class PeriodSlotService(MsmsDbContext db)
+public sealed class PeriodSlotService(MsmsDbContext db, IClock clock)
 {
     public async Task<List<PeriodSlotDto>> ListAsync() =>
         await db.PeriodSlot.AsNoTracking()
@@ -49,6 +50,17 @@ public sealed class PeriodSlotService(MsmsDbContext db)
         if (slot.IsActive) await EnsureNoConflictAsync(slot.SessionOfDay, slot.PeriodNo, r.StartTime, r.EndTime, exceptId: id);
         slot.StartTime = r.StartTime;
         slot.EndTime = r.EndTime;
+
+        // Giờ mới áp dụng cho tiết từ hôm nay trở đi và chưa điểm danh; tiết các ngày trước hoặc đã điểm danh giữ giờ cũ.
+        var today = clock.Today;
+        var upcoming = await db.TeachingSession
+            .Where(s => s.PeriodSlotId == id && s.SessionDate >= today && !s.AttendanceRecord.Any())
+            .ToListAsync();
+        foreach (var session in upcoming)
+        {
+            session.StartTime = r.StartTime;
+            session.EndTime = r.EndTime;
+        }
         await db.SaveChangesAsync();
     }
 

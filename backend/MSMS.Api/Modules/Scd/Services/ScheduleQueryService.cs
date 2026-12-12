@@ -117,12 +117,16 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
             .Where(s => s.Class.CampusId == campusId && s.SessionDate == date)
             .Select(s => new
             {
-                s.SessionId, s.ClassId, s.PeriodSlotId, s.Status, s.Source, s.SubjectId,
+                s.SessionId, s.ClassId, s.PeriodSlotId, s.StartTime, s.EndTime, s.Status, s.Source, s.SubjectId,
                 SubjectName = s.Subject.Name, SubjectAbbr = s.Subject.Abbreviation,
                 TeacherName = s.Teacher == null ? null : s.Teacher.Staff.FullName, TeacherAbbr = s.Teacher == null ? null : s.Teacher.TeacherAbbr,
             }).ToListAsync();
 
-        var rows = slots.Select(slot => new DaySlotRow(slot.PeriodSlotId, slot.SessionOfDay, slot.PeriodNo, slot.StartTime, slot.EndTime,
+        // Ngày đã qua phải hiện giờ đã dạy, không phải giờ hiện tại của khung.
+        var times = sessions.GroupBy(x => x.PeriodSlotId).ToDictionary(g => g.Key, g => (g.First().StartTime, g.First().EndTime));
+        var rows = slots.Select(slot => new DaySlotRow(slot.PeriodSlotId, slot.SessionOfDay, slot.PeriodNo,
+            times.TryGetValue(slot.PeriodSlotId, out var t) ? t.StartTime : slot.StartTime,
+            times.ContainsKey(slot.PeriodSlotId) ? times[slot.PeriodSlotId].EndTime : slot.EndTime,
             classes.Select(c =>
             {
                 // Một khung có thể có tiết Đã hủy kèm tiết khác: ưu tiên tiết còn hiệu lực.
@@ -143,9 +147,9 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
             // Tiết còn giáo viên là tiết của mình; tiết bị bỏ trống vì mình khai vắng (Chờ xử lý hoặc Đã hủy) vẫn hiện để biết số phận của tiết.
             .Where(s => (s.TeacherId == user.PersonId || (s.TeacherId == null && s.TeacherAbsence != null && s.TeacherAbsence.TeacherId == user.PersonId))
                         && s.SessionDate >= from && s.SessionDate <= to)
-            .OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime)
+            .OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime)
             .Select(s => new MySessionDto(s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo,
-                s.PeriodSlot.StartTime, s.PeriodSlot.EndTime, s.Class.Name, s.Class.Campus.Name, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation, s.Status, s.Source))
+                s.StartTime, s.EndTime, s.Class.Name, s.Class.Campus.Name, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation, s.Status, s.Source))
             .ToListAsync();
     }
 
@@ -255,9 +259,9 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
     }
 
     private static Task<List<ViewSessionDto>> ProjectSessions(IQueryable<Data.Entities.TeachingSession> query) =>
-        query.OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Class.Name)
+        query.OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime).ThenBy(s => s.Class.Name)
             .Select(s => new ViewSessionDto(s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo,
-                s.PeriodSlot.StartTime, s.PeriodSlot.EndTime, s.Class.Name, s.Class.Campus.Name, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation,
+                s.StartTime, s.EndTime, s.Class.Name, s.Class.Campus.Name, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation,
                 s.Teacher == null ? null : s.Teacher.Staff.FullName, s.Status, s.Source))
             .ToListAsync();
 }

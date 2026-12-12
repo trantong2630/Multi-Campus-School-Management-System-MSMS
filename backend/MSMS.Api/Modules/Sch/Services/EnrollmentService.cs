@@ -38,11 +38,12 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
     /// Học sinh đang học chưa có ghi danh còn hiệu lực trong năm học. Có khối và phân hiệu thì là danh sách chờ xếp lớp của khối đó
     /// tại phân hiệu đó (học sinh mới tiếp nhận, học sinh ở lại lớp sau kết chuyển), lấy ĐỦ mọi em để chia lớp không sót ai;
     /// không có thì tìm theo tên, mã, số định danh, tối đa <paramref name="limit"/> kết quả.
+    /// <paramref name="onDate"/> là ngày hiệu lực định xếp (mặc định hôm nay): em rời lớp trước ngày đó thì được tính là chưa có lớp.
     /// </summary>
-    public async Task<List<StudentCandidateDto>> FindCandidatesAsync(int yearId, string? search, int limit = 30, byte? gradeLevel = null, int? campusId = null)
+    public async Task<List<StudentCandidateDto>> FindCandidatesAsync(int yearId, string? search, int limit = 30, byte? gradeLevel = null, int? campusId = null, DateOnly? onDate = null)
     {
         limit = Math.Clamp(limit, 1, 500);
-        var today = clock.Today;
+        var from = onDate ?? clock.Today;
         var q = TextNormalizer.Normalize(search);
         var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
         if (gradeLevel is not null || campusId is not null)
@@ -53,7 +54,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         }
         var ordered = query
             .Where(s => s.Status == Studying)
-            .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= today)))
+            .Where(s => !s.Enrollment.Any(e => e.Class.AcademicYearId == yearId && (e.EndDate == null || e.EndDate >= from)))
             .Where(s => q == "" || SearchCollation.Fold(s.Student.FullName)!.Contains(SearchCollation.Fold(q)!) || s.Student.PersonCode.Contains(q)
                         || (s.Student.NationalId != null && s.Student.NationalId.Contains(q)))
             .OrderBy(s => s.Student.FullName);

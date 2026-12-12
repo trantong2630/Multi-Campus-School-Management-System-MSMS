@@ -15,7 +15,7 @@ public class PeriodSlotConflictTests
     private static (MsmsDbContext Db, PeriodSlotService Service) Create()
     {
         var db = NewDb();
-        return (db, new PeriodSlotService(db));
+        return (db, new PeriodSlotService(db, SchTestSupport.ClockAt()));
     }
 
     private static PeriodSlotRequest Slot(string session, byte no, string start, string end) =>

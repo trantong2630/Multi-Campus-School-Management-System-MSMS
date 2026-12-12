@@ -13,7 +13,7 @@ import { PersonAvatar } from '@/shared/components/PersonAvatar';
 import { StatusBadge } from '@/shared/components/StatusBadge';
 import { message } from '@/shared/lib/antdStatic';
 import { confirmAction, showError } from '@/shared/lib/feedback';
-import { formatDate, formatDateTime } from '@/shared/lib/format';
+import { formatDate, formatDateTime, formatMegabytes } from '@/shared/lib/format';
 import { accountTypeLabel } from '@/shared/lib/labels';
 import { iamApi } from '../api';
 import { useAvatarSrc } from '../hooks/useAvatarSrc';
@@ -91,7 +91,7 @@ export function ProfilePage() {
 
   const pickAvatar = (file: File) => {
     if (file.size > MAX_AVATAR_BYTES) {
-      showError({ response: { data: { message: 'Ảnh đại diện tối đa 2 MB. Chọn ảnh nhỏ hơn.' } } }, 'Không tải được ảnh đại diện');
+      showError(`Ảnh nặng ${formatMegabytes(file.size)}, tối đa ${formatMegabytes(MAX_AVATAR_BYTES)}. Chọn ảnh khác.`, 'Không tải được ảnh đại diện');
       return;
     }
     upload.mutate(file);

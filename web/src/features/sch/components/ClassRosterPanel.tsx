@@ -63,9 +63,11 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
     queryKey: ['sch', 'roster', cls.classId, dateKey],
     queryFn: () => schApi.enrollments.roster(cls.classId, dateKey),
   });
+  // Danh sách tính theo ngày hiệu lực đang chọn: em rời lớp cũ hôm nay vẫn còn ở lớp đó hết ngày, từ ngày mai mới hiện.
+  const enrollKey = toDateString(enrollDate ?? defaultStart());
   const candidates = useQuery({
-    queryKey: ['sch', 'candidates', cls.academicYearId, candidateSearch],
-    queryFn: () => schApi.enrollments.candidates(cls.academicYearId, candidateSearch, 200),
+    queryKey: ['sch', 'candidates', cls.academicYearId, candidateSearch, enrollKey],
+    queryFn: () => schApi.enrollments.candidates(cls.academicYearId, candidateSearch, 200, undefined, undefined, enrollKey),
     enabled: enrolling,
   });
   const otherClasses = useQuery({
@@ -209,11 +211,11 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           <label htmlFor="enroll-date">Ngày hiệu lực</label>
           <DatePicker
             id="enroll-date" format="DD/MM/YYYY" allowClear={false} value={enrollDate ?? defaultStart()}
-            onChange={(d) => d && setEnrollDate(d)} disabledDate={outOfYear}
+            onChange={(d) => { if (d) { setEnrollDate(d); setChosen([]); } }} disabledDate={outOfYear}
           />
         </div>
         <p className="muted">
-          Chỉ hiện học sinh đang học và chưa thuộc lớp nào trong năm học {year?.name}. Tích nhiều em rồi bấm Thêm; học sinh ở lớp tới hết năm học.
+          Chỉ hiện học sinh đang học và chưa thuộc lớp nào từ ngày hiệu lực trở đi trong năm học {year?.name}. Tích nhiều em rồi bấm Thêm; học sinh ở lớp tới hết năm học.
           Em lệch tuổi nhiều so với khối được gắn nhãn "Lệch tuổi"; chỉ là nhắc kiểm tra ngày sinh, vẫn xếp lớp được sau khi xác nhận.
         </p>
         {enrollSizeNotice && <InlineAlert type="warning" title={enrollSizeNotice} />}
@@ -289,7 +291,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           type="warning"
           title={reason === 'SchoolTransfer' || reason === 'Graduated'
             ? `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name} và khóa ${closeCount} tài khoản học sinh ngay lập tức. Học sinh chuyển sang trạng thái không còn học.`
-            : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh chưa thuộc lớp nào cho tới khi được xếp lớp hoặc chuyển vào lớp mới.`}
+            : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh vẫn thuộc lớp ${cls.name} đến hết hôm nay; muốn xếp vào lớp khác thì chọn ngày hiệu lực từ ngày mai.`}
         />
         <p className="muted">Ngày rời lớp là hôm nay ({dayjs().format('DD/MM/YYYY')}).</p>
       </FormModal>

@@ -336,3 +336,55 @@ public class StudentFunctionTests
         Assert.Equal(2, await e.Db.StudentProfile.CountAsync(s => s.Status == "Transferred"));
     }
 }
+
+/// <summary>Danh sách học sinh của năm đang diễn ra sau khi em rời lớp giữa năm.</summary>
+public class StudentListAfterLeavingClassTests
+{
+    private static async Task<(int? ClassId, int? CampusId)> RowOfA(PplEnv e)
+    {
+        var row = (await e.Students.ListAsync(PplEnv.Year1, PplEnv.Campus1, null, null, null, 1, 50, 6))
+            .Items.Single(x => x.StudentId == PplEnv.StudentA);
+        return (row.ClassId, row.CampusId);
+    }
+
+    private static void EndClass(PplEnv e, DateOnly end)
+    {
+        e.Db.Enrollment.Single(x => x.StudentId == PplEnv.StudentA).EndDate = end;
+        e.Db.SaveChanges();
+    }
+
+    private static async Task<bool> InClassFilter(PplEnv e) =>
+        (await e.Students.ListAsync(PplEnv.Year1, null, PplEnv.Class6A, null, null, 1, 50)).Items.Any(x => x.StudentId == PplEnv.StudentA);
+
+    [Fact]
+    public async Task LeftClass_StaysListedWithoutClass_AndDropsOutOfClassFilter()
+    {
+        using var e = new PplEnv();
+        EndClass(e, PplEnv.Today.AddDays(-1));
+
+        Assert.Equal((null, PplEnv.Campus1), await RowOfA(e));
+        Assert.False(await InClassFilter(e));
+    }
+
+    [Fact]
+    public async Task LeavingToday_StillShowsTheClass()
+    {
+        using var e = new PplEnv();
+        EndClass(e, PplEnv.Today);
+
+        Assert.Equal((PplEnv.Class6A, PplEnv.Campus1), await RowOfA(e));
+        Assert.True(await InClassFilter(e));
+    }
+
+    [Fact]
+    public async Task PupilWhoLeftTheSchool_KeepsTheLastClass()
+    {
+        using var e = new PplEnv();
+        EndClass(e, PplEnv.Today.AddDays(-1));
+        e.Db.StudentProfile.Single(x => x.StudentId == PplEnv.StudentA).Status = "Transferred";
+        e.Db.SaveChanges();
+
+        Assert.Equal((PplEnv.Class6A, PplEnv.Campus1), await RowOfA(e));
+        Assert.True(await InClassFilter(e));
+    }
+}

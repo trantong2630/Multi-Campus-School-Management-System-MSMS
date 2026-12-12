@@ -15,7 +15,9 @@ public class StaffEmailTests
         var db = NewDb();
         AddCampus(db, 1, "Phân hiệu 1");
         var user = UserOf(AccountTypes.SchoolAdmin, 900);
-        return (db, new StaffService(db, ClockAt(), user, new ScopeResolver(db, user, ClockAt())));
+        return (db, new StaffService(db, ClockAt(), user, new ScopeResolver(db, user, ClockAt()),
+            new MSMS.Api.Modules.Iam.Services.AccountService(db, user, ClockAt(), new MSMS.Api.Common.Audit.AuditWriter(db, user, ClockAt()),
+                new MSMS.Api.Modules.Iam.Services.SessionService(db, ClockAt(), Microsoft.Extensions.Options.Options.Create(new MSMS.Api.Common.Auth.JwtOptions())), new MSMS.Api.Common.Notifications.NotificationSender(db, ClockAt()))));
     }
 
     private static StaffRequest Request(string? email) =>

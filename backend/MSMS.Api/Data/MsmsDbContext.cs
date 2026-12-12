@@ -1052,6 +1052,8 @@ public partial class MsmsDbContext : DbContext
             entity.HasIndex(e => new { e.TeacherId, e.SessionDate, e.PeriodSlotId }, "IX_Session_Teacher");
 
             entity.Property(e => e.ChangeNote).HasMaxLength(255);
+            entity.Property(e => e.StartTime).HasPrecision(0);
+            entity.Property(e => e.EndTime).HasPrecision(0);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(CONVERT([datetime2](0),(sysdatetimeoffset() AT TIME ZONE 'SE Asia Standard Time')))");

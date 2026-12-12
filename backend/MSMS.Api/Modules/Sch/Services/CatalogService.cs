@@ -85,6 +85,14 @@ public sealed class CatalogService(MsmsDbContext db, IClock clock)
             throw ApiException.BadRequest($"Môn {subject.Name} đã có điểm nên không đổi cách đánh giá được.");
         if (count < subject.RegularScoreCount && await db.Score.AnyAsync(s => s.SubjectId == id && s.Kind == Grading.Regular && s.Seq > count))
             throw ApiException.BadRequest($"Môn {subject.Name} đã có điểm ở cột thường xuyên thứ {count + 1} trở đi nên không giảm số cột được.");
+        // Gợi ý dạy thay và sổ điểm của tổ tính theo tổ của môn, đơn nghỉ tính theo tổ của giáo viên: chuyển tổ giữa năm làm hai bên lệch nhau.
+        if (r.DepartmentId != subject.DepartmentId)
+        {
+            var today = clock.Today;
+            if (await db.TeachingSession.AnyAsync(s => s.SubjectId == id && s.Class.AcademicYear.EndDate >= today))
+                throw ApiException.BadRequest(
+                    $"Môn {subject.Name} đang được dạy trong năm học chưa kết thúc nên chưa chuyển tổ được. Chuyển tổ sau khi năm học kết thúc.");
+        }
         subject.DepartmentId = r.DepartmentId;
         subject.Name = name;
         subject.Abbreviation = abbr;

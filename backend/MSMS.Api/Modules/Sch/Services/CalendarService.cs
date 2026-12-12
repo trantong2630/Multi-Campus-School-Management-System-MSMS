@@ -83,6 +83,13 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
     {
         var years = await db.AcademicYear.ToListAsync();
         if (years.All(y => y.AcademicYearId != id)) throw ApiException.NotFound("Không tìm thấy năm học.");
+        // Năm đang diễn ra và đã có tiết học thì chưa đổi được: các màn hình vận hành lọc theo năm hiện hành nên sẽ mất lớp, mất học sinh.
+        // Đặt nhầm một năm trống hoặc năm đã kết thúc thì vẫn đổi lại được.
+        var current = years.FirstOrDefault(y => y.IsCurrent);
+        if (current is not null && current.AcademicYearId != id && clock.Today <= current.EndDate
+            && await db.TeachingSession.AnyAsync(s => s.Class.AcademicYearId == current.AcademicYearId))
+            throw ApiException.BadRequest(
+                $"Năm học {current.Name} đang diễn ra nên chưa đổi năm học hiện hành được. Đổi sau ngày {current.EndDate:dd/MM/yyyy}.");
         foreach (var y in years) y.IsCurrent = y.AcademicYearId == id;
         await db.SaveChangesAsync();
     }
@@ -137,6 +144,19 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
         }
         if (r.Semester1.EndDate >= r.Semester2.StartDate)
             throw ApiException.BadRequest("Học kỳ 1 phải kết thúc trước ngày bắt đầu học kỳ 2, hai học kỳ không được chồng nhau.");
+
+        // Khoảng ngày mới không được bỏ tiết học của học kỳ ra ngoài: điểm danh vẫn gắn với tiết và hạn nhập điểm mặc định theo ngày học kỳ.
+        foreach (var (no, range) in new[] { (1, r.Semester1), (2, r.Semester2) })
+        {
+            var old = year.Semester.FirstOrDefault(s => s.SemesterNo == no);
+            if (old is null) continue;
+            var lost = await db.TeachingSession.CountAsync(s => s.Class.AcademicYearId == yearId && s.Status != "Cancelled"
+                && s.SessionDate >= old.StartDate && s.SessionDate <= old.EndDate
+                && (s.SessionDate < range.StartDate || s.SessionDate > range.EndDate));
+            if (lost > 0)
+                throw ApiException.BadRequest(
+                    $"Học kỳ {no}: còn {lost} tiết học nằm ngoài khoảng ngày mới. Chọn khoảng ngày bao trùm các tiết đó.");
+        }
 
         Upsert(year, 1, r.Semester1);
         Upsert(year, 2, r.Semester2);
