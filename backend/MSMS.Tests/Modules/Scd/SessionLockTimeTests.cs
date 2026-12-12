@@ -27,14 +27,14 @@ public class SessionLockTimeTests
     [InlineData(14, 15, true)]    // đúng giờ kết thúc
     [InlineData(16, 0, true)]
     public void TodaysPeriod_IsLockedOnlyAfterItEnds(int hour, int minute, bool ended) =>
-        Assert.Equal(ended, At(hour, minute).HasEnded(Today, Period));
+        Assert.Equal(ended, At(hour, minute).HasEnded(Today, Period.EndTime));
 
     [Fact]
     public void YesterdayEnded_TomorrowNot()
     {
         var support = At(8, 0);
-        Assert.True(support.HasEnded(Today.AddDays(-1), Period));
-        Assert.False(support.HasEnded(Today.AddDays(1), Period));
+        Assert.True(support.HasEnded(Today.AddDays(-1), Period.EndTime));
+        Assert.False(support.HasEnded(Today.AddDays(1), Period.EndTime));
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public class SessionLockTimeTests
         var notEnded = support.NotEnded().Compile();
         foreach (var offset in new[] { -1, 0, 1 })
         {
-            var s = new TeachingSession { SessionDate = Today.AddDays(offset), PeriodSlot = Period };
-            Assert.Equal(!support.HasEnded(s.SessionDate, Period), notEnded(s));
+            var s = new TeachingSession { SessionDate = Today.AddDays(offset), PeriodSlot = Period, EndTime = Period.EndTime };
+            Assert.Equal(!support.HasEnded(s.SessionDate, Period.EndTime), notEnded(s));
         }
     }
 }

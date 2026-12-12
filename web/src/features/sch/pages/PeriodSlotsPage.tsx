@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, InputNumber, Select, TimePicker } from 'antd';
-import { message } from '@/shared/lib/antdStatic';
+import { message, modal } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { Pencil, Plus, Power } from 'lucide-react';
@@ -36,8 +36,26 @@ export function PeriodSlotsPage() {
     onError: (e) => showError(e),
   });
 
+  /** Đổi giờ khung đổi luôn các tiết từ hôm nay trở đi của toàn trường: hỏi lại trước khi lưu. */
+  const confirmNewTimes = (slot: PeriodSlot, start: string, end: string) => new Promise<boolean>((resolve) => {
+    modal.confirm({
+      title: `Đổi giờ ${sessionOfDayLabel(slot.sessionOfDay)} tiết ${slot.periodNo}?`,
+      content: (
+        <>
+          <p>Giờ đổi từ <b>{formatTime(slot.startTime)}–{formatTime(slot.endTime)}</b> sang <b>{formatTime(start)}–{formatTime(end)}</b>.</p>
+          <p>Giờ mới áp dụng cho toàn trường từ hôm nay, với các tiết chưa điểm danh. Tiết các ngày trước giữ giờ cũ.</p>
+        </>
+      ),
+      okText: 'Vẫn đổi giờ', cancelText: 'Đóng', okButtonProps: { danger: true }, centered: true,
+      onOk: () => resolve(true), onCancel: () => resolve(false),
+    });
+  });
+
   const save = async (v: FormValues) => {
     const times = { startTime: toTimeString(v.times[0]), endTime: toTimeString(v.times[1]) };
+    if (editing && editing !== 'new'
+      && (formatTime(times.startTime) !== formatTime(editing.startTime) || formatTime(times.endTime) !== formatTime(editing.endTime))
+      && !(await confirmNewTimes(editing, times.startTime, times.endTime))) return false;
     if (editing === 'new') await schApi.periodSlots.create({ sessionOfDay: v.sessionOfDay, periodNo: v.periodNo, ...times });
     else if (editing) await schApi.periodSlots.updateTimes(editing.periodSlotId, times);
     await refresh();

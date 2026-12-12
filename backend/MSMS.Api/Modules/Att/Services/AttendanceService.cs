@@ -98,8 +98,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
     {
         var session = await LoadSessionAsync(sessionId);
         var isAdmin = user.AccountType == AccountTypes.SchoolAdmin;
-        var startTime = await db.PeriodSlot.AsNoTracking().Where(p => p.PeriodSlotId == session.PeriodSlotId).Select(p => p.StartTime).FirstAsync();
-        var block = AttendanceRules.WriteBlockReason(user.AccountType, session.Status, session.TeacherId, session.SessionDate, startTime, user.PersonId, clock.Now);
+        var block = AttendanceRules.WriteBlockReason(user.AccountType, session.Status, session.TeacherId, session.SessionDate, session.StartTime, user.PersonId, clock.Now);
         // Tiết Chờ xử lý / Đã hủy: báo đúng điều kiện nghiệp vụ trước (BR-16). Sau đó mới tới phạm vi: không phải giáo viên của tiết → 403.
         if (block is not null && session.Status != AttendanceRules.SessionScheduled) throw ApiException.BadRequest(block);
         if (!isAdmin && session.TeacherId != user.PersonId)
@@ -217,7 +216,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
                     && (e.EndDate ?? e.Class.AcademicYear.EndDate) >= s.SessionDate));
 
         var sessions = await query
-            .OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime)
+            .OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime)
             .Select(s => new
             {
                 s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo,
@@ -306,7 +305,7 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         }).OrderBy(r => LastName(r.FullName)).ThenBy(r => r.FullName).ToList();
 
         var dto = (await ProjectSessionsAsync([session.SessionId])).Single();
-        var readOnly = AttendanceRules.WriteBlockReason(user.AccountType, session.Status, session.TeacherId, session.SessionDate, slot.StartTime, user.PersonId, clock.Now);
+        var readOnly = AttendanceRules.WriteBlockReason(user.AccountType, session.Status, session.TeacherId, session.SessionDate, session.StartTime, user.PersonId, clock.Now);
         var counts = session.Status == AttendanceRules.SessionScheduled ? Count(rows.Select(r => r.Label)) : new AttendanceCountsDto(0, 0, 0, 0, 0);
         return new AttendanceSheetDto(dto, user.AccountType == AccountTypes.SchoolAdmin && readOnly is null, readOnly, counts, rows);
     }
@@ -318,11 +317,11 @@ public sealed class AttendanceService(MsmsDbContext db, CurrentUser user, ScopeR
         var now = clock.Now;
         var today = clock.Today;
         var rows = await db.TeachingSession.AsNoTracking().Where(s => sessionIds.Contains(s.SessionId))
-            .OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Class.Name)
+            .OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime).ThenBy(s => s.Class.Name)
             .Select(s => new
             {
                 s.SessionId, s.SessionDate, s.PeriodSlotId, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo,
-                s.PeriodSlot.StartTime, s.PeriodSlot.EndTime, s.ClassId, ClassName = s.Class.Name, CampusName = s.Class.Campus.Name,
+                s.StartTime, s.EndTime, s.ClassId, ClassName = s.Class.Name, CampusName = s.Class.Campus.Name,
                 s.SubjectId, SubjectName = s.Subject.Name, TeacherName = s.Teacher == null ? null : s.Teacher.Staff.FullName,
                 s.TeacherId, s.Status, Marked = s.AttendanceRecord.Count(),
             })
