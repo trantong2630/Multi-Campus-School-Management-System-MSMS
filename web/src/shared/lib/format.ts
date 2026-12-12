@@ -18,3 +18,9 @@ export const toDateString = (value: dayjs.Dayjs) => value.format('YYYY-MM-DD');
 
 /** Số đếm theo vi-VN (1.234); "—" khi chưa có dữ liệu. */
 export const formatNumber = (v: number | undefined | null) => (v === undefined || v === null ? '—' : v.toLocaleString('vi-VN'));
+
+/** Dung lượng file theo MB, một số lẻ, làm tròn lên để file vượt giới hạn không hiện bằng đúng giới hạn. */
+export function formatMegabytes(bytes: number): string {
+  const mb = Math.ceil((bytes / (1024 * 1024)) * 10) / 10;
+  return `${mb.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB`;
+}

@@ -82,7 +82,7 @@ export function TimetablePage() {
     try {
       await downloadFile('/scd/timetable/template', { campusId: effectiveCampus, semesterId: effectiveSemester });
     } catch (e) {
-      showError({ response: { data: { message: await blobErrorMessage(e) ?? getErrorMessage(e) } } }, 'Không tải được file mẫu');
+      showError(await blobErrorMessage(e) ?? getErrorMessage(e), 'Không tải được file mẫu');
     }
   };
 
