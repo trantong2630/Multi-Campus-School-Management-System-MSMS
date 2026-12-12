@@ -668,6 +668,37 @@ public class F07_GuardianService_UpdateAsync(ITestOutputHelper output) : UtTest(
 
     [UtFact("UTC081", A, "Giới tính X → 400")]
     public Task UTC081() => Fails(Request(gender: "X"), "gender \"X\"", "Giới tính chỉ gồm Nam, Nữ hoặc Khác.");
+
+    // BR-02: hiệu phó chỉ sửa phụ huynh có con thuộc phân hiệu mình phụ trách.
+    private const string ScopePre = " / oanhtnph100035 (Trần Ngọc Oanh) has one child, thangtvhs100034, studying in 6A1 (PH1); quangmmph100068 has phone 0938178057";
+
+    private async Task OutOfScope(GuardianRequest r, string input)
+    {
+        const string expected = "Không tìm thấy hồ sơ phụ huynh.";
+        E.Case("Caller = quangbccb100004 (Bùi Công Quang, Vice Principal leading PH2 only)" + ScopePre, $"parentId = 35 (oanhtnph100035) / request = {input}", $"404 \"{expected}\"");
+        await using var env = await Ppl.EnvAsync(UtEnv.Nov23, Ut.Quang);
+        await E.ThrowsAsync(404, expected, () => env.Get<GuardianService>().UpdateAsync(Ut.Oanh, r));
+        await using var db = env.NewDb();
+        var saved = await db.Person.SingleAsync(p => p.PersonId == Ut.Oanh);
+        Assert.NotEqual("oanh.tn@example.com", saved.Email);
+        Assert.Equal("0889821046", saved.PhoneNumber);
+    }
+
+    [UtFact("UTC102", N, "Hiệu phó PH1 sửa phụ huynh có con học PH1 → lưu")]
+    public async Task UTC102()
+    {
+        E.Case("Caller = landtcb100003 (Đinh Thùy Lan, Vice Principal leading PH1)" + ScopePre, "parentId = 35 (oanhtnph100035) / request = email \"oanh.tn@example.com\"",
+            "Profile updated, returns GuardianDto");
+        await using var env = await Ppl.EnvAsync(UtEnv.Nov23, Ut.Lan);
+        var dto = await E.ReturnsAsync(() => env.Get<GuardianService>().UpdateAsync(Ut.Oanh, Request()));
+        Assert.Equal("oanh.tn@example.com", dto.Email);
+    }
+
+    [UtFact("UTC103", A, "Hiệu phó PH2 sửa phụ huynh chỉ có con học PH1 → 404, không đổi dữ liệu")]
+    public Task UTC103() => OutOfScope(Request(), "email \"oanh.tn@example.com\"");
+
+    [UtFact("UTC104", A, "Hiệu phó PH2 gửi SĐT trùng phụ huynh khác → vẫn 404, không lộ SĐT đã tồn tại")]
+    public Task UTC104() => OutOfScope(Request(phone: "0938178057"), "phone \"0938178057\" (of quangmmph100068)");
 }
 
 [Trait("Module", "PPL")]

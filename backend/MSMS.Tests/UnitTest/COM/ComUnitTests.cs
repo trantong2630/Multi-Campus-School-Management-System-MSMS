@@ -571,4 +571,36 @@ public class F09_NotificationService_OpenAsync(ITestOutputHelper output) : UtTes
         await env.ArrangeAsync(db => n = db.Notify(Ut.Hanh, NotificationTypes.ScheduleChanged));
         await E.ThrowsAsync(404, "Không tìm thấy thông báo.", () => env.Get<NotificationService>().OpenAsync(n.NotificationId));
     }
+
+    private async Task OpensAbsence(int caller, string pre, int teacher, string status, string route)
+    {
+        E.Case(pre, "notification = SessionPending → that leave request", $"IsRead = true, CanAccess = true, route \"{route}\"");
+        await using var env = await Com.EnvAsync(UtEnv.Nov23, caller);
+        Notification n = null!;
+        await env.ArrangeAsync(async db =>
+        {
+            var day = new DateOnly(2026, 12, 8);
+            var a = new TeacherAbsence { TeacherId = teacher, FromDate = day, ToDate = day, Reason = "Ốm", Status = status, CreatedAt = UtArrange.Created };
+            db.TeacherAbsence.Add(a);
+            await db.SaveChangesAsync();
+            n = db.Notify(caller, NotificationTypes.SessionPending, "TeacherAbsence", a.AbsenceId);
+        });
+        var r = await E.ReturnsAsync(() => env.Get<NotificationService>().OpenAsync(n.NotificationId));
+        Assert.True(r.IsRead);
+        Assert.True(r.CanAccess);
+        Assert.Equal(route, r.TargetRoute);
+        Assert.Null(r.ReasonNotAllowed);
+    }
+
+    [UtFact("UTC063", N, "Hiệu trưởng mở thông báo đơn nghỉ chờ duyệt → /scd/absences")]
+    public Task UTC063() => OpensAbsence(Ut.Trung, "Caller = trungpccb100002 (Phạm Công Trung, Principal) / Leave request of huyhacb100017 (Hoàng Anh Huy) on 08/12, Requested",
+        Ut.Huy, "Requested", "/scd/absences");
+
+    [UtFact("UTC064", N, "Giáo viên mở kết quả duyệt đơn nghỉ của mình → /scd/my-leave")]
+    public Task UTC064() => OpensAbsence(Ut.Huy, "Caller = huyhacb100017 (Hoàng Anh Huy, Teacher) / own leave request on 08/12, Approved",
+        Ut.Huy, "Approved", "/scd/my-leave");
+
+    [UtFact("UTC065", B, "Tổ trưởng mở kết quả đơn nghỉ của chính mình → /scd/my-leave, không phải trang của tổ")]
+    public Task UTC065() => OpensAbsence(Ut.Tuan, "Caller = tuannmcb100018 (Ngô Minh Tuấn, Teacher and department head) / own leave request on 08/12, Rejected",
+        Ut.Tuan, "Rejected", "/scd/my-leave");
 }
