@@ -196,7 +196,7 @@ export function StaffPage() {
                     onClick: () => s.isActive
                       ? confirmAction({
                         title: `Ngừng hoạt động hồ sơ ${s.fullName}?`,
-                        content: 'Hệ thống từ chối nếu cán bộ còn trách nhiệm, phụ trách chuyên môn hoặc tiết dạy sắp tới chưa chuyển giao.',
+                        content: 'Tài khoản của cán bộ này sẽ bị khóa và bị đăng xuất. Hệ thống từ chối nếu cán bộ còn trách nhiệm, phụ trách chuyên môn hoặc tiết dạy sắp tới chưa chuyển giao.',
                         okText: 'Ngừng hoạt động', danger: true, onOk: () => toggle.mutateAsync(s).catch(() => undefined),
                       })
                       : toggle.mutate(s),
