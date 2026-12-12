@@ -40,7 +40,7 @@ internal static class OperationsSupport
         var rows = await q
             .Select(s => new
             {
-                s.SessionId, s.SessionDate, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.PeriodSlot.StartTime,
+                s.SessionId, s.SessionDate, s.PeriodSlot.SessionOfDay, s.PeriodSlot.PeriodNo, s.StartTime,
                 s.ClassId, ClassName = s.Class.Name, SubjectName = s.Subject.Name, s.Subject.DepartmentId, DepartmentName = s.Subject.Department.Name,
                 AbsentTeacherId = s.TeacherAbsence == null ? (int?)null : s.TeacherAbsence.TeacherId,
                 AbsentTeacher = s.TeacherAbsence == null ? null : s.TeacherAbsence.Teacher.Staff.FullName,

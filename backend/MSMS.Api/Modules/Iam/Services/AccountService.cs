@@ -265,6 +265,40 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         await tx.CommitAsync();
     }
 
+    /// <summary>
+    /// Ngừng hồ sơ cán bộ thì khóa luôn tài khoản và đăng xuất các phiên đang mở. Kích hoạt lại hồ sơ không tự mở khóa.
+    /// Trách nhiệm và tiết dạy đã được StaffService chặn trước nên không phải giải phóng ở đây.
+    /// Chỉ thêm vào context, người gọi SaveChanges trong transaction của mình.
+    /// </summary>
+    public async Task LockForInactiveStaffAsync(int personId)
+    {
+        var accountId = await db.Account.Where(a => a.PersonId == personId).Select(a => (int?)a.AccountId).FirstOrDefaultAsync();
+        if (accountId is not { } id) return;
+        if (id == user.AccountId) throw ApiException.BadRequest("Không ngừng được hồ sơ của chính tài khoản đang đăng nhập.");
+        var account = await FindForUpdateAsync(id);
+        if (account.Status == AccountStatuses.Locked) return;
+
+        account.Status = AccountStatuses.Locked;
+        await PasswordResetState.InvalidateAsync(db, id, clock.Now);
+        audit.Add(AuditCategories.Account, AuditActions.LockAccount, [id], ("Lý do", "Ngừng hoạt động hồ sơ cán bộ"));
+        await sessions.RevokeAllAsync(id);
+    }
+
+    /// <summary>Ghi nhật ký ngừng hoặc kích hoạt hồ sơ cán bộ, kể cả người chưa có tài khoản. Chỉ thêm vào context.</summary>
+    public async Task RecordStaffActiveAsync(int personId, bool isActive)
+    {
+        var name = await db.Person.Where(p => p.PersonId == personId).Select(p => p.FullName).FirstOrDefaultAsync();
+        var accountIds = await db.Account.Where(a => a.PersonId == personId).Select(a => a.AccountId).ToListAsync();
+        audit.Add(AuditCategories.Account, isActive ? AuditActions.ReactivateStaff : AuditActions.DeactivateStaff, accountIds, ("Cán bộ", name));
+    }
+
+    /// <summary>Hồ sơ cán bộ đã ngừng thì không được đưa tài khoản về dùng được bằng bất kỳ đường nào.</summary>
+    private async Task EnsureStaffStillWorksAsync(Account account)
+    {
+        if (await db.StaffProfile.AnyAsync(s => s.StaffId == account.PersonId && !s.IsActive))
+            throw ApiException.BadRequest("Hồ sơ cán bộ đã ngừng hoạt động. Kích hoạt lại hồ sơ trước.");
+    }
+
     private async Task<List<TeachingSession>> AffectedSessionsAsync(int teacherId)
     {
         return await db.TeachingSession.Include(s => s.Class).ThenInclude(c => c.Campus)
@@ -338,6 +372,7 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
     {
         var account = await FindAsync(accountId);
         if (account.Status != AccountStatuses.Locked) throw ApiException.BadRequest("Tài khoản không ở trạng thái Đã khóa.");
+        await EnsureStaffStillWorksAsync(account);
         // Hiệu trưởng cũ bị khóa để bàn giao: đã có hiệu trưởng mới thì không mở lại được (BR-01).
         if (account.AccountType == AccountTypes.Principal && await ActivePrincipalNameAsync(account.AccountId) is { } current)
             throw ApiException.BadRequest(PrincipalTaken(current));
@@ -350,6 +385,7 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var account = await FindForUpdateAsync(accountId);
+        await EnsureStaffStillWorksAsync(account);
         var password = TempPasswords.Generate();
         account.PasswordHash = AuthService.HashPassword(account, password);
         account.Status = AccountStatuses.PendingPasswordChange;
@@ -368,6 +404,7 @@ public sealed class AccountService(MsmsDbContext db, CurrentUser user, IClock cl
         await using var tx = await db.Database.BeginTransactionAsync();
         var account = await FindForUpdateAsync(accountId);
         if (account.AccountId == user.AccountId) throw ApiException.BadRequest("Không đổi loại của tài khoản đang đăng nhập.");
+        await EnsureStaffStillWorksAsync(account);
         if (!IsCompatible(account.Person.PersonType, r.AccountType)) throw ApiException.BadRequest("Loại tài khoản không phù hợp với loại hồ sơ.");
         if (account.AccountType == r.AccountType) throw ApiException.BadRequest("Tài khoản đã đúng loại này.");
         if (r.AccountType == AccountTypes.Principal && await ActivePrincipalNameAsync(account.AccountId) is { } current)

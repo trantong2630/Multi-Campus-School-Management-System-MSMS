@@ -108,6 +108,8 @@ public class WeeklyReportTests(ApiFactory f)
             var friday = x.Monday.AddDays(4);
             var due = friday.ToDateTime(new TimeOnly(17, 0));
             f.Clock.Set(friday.ToDateTime(new TimeOnly(8, 0)));
+            // Đăng nhập lại theo giờ đã chỉnh: thứ Sáu tuần sau có thể cách hôm chạy test hơn 7 ngày, phiên đăng nhập trước đó đã hết hạn.
+            x = x with { Teacher = await f.LoginAsync(x.S.Absent.Username) };
             var (a1, _) = await AssignAsync(x, "Bài có thời lượng", due, 30);
             var (a2, _) = await AssignAsync(x, "Bài không thời lượng", due, null);
             var st = await f.LoginAsync(x.Student.Username);

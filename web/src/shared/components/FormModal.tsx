@@ -47,8 +47,8 @@ export function FormModal<T extends object>({
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit(values);
-      onClose();
+      // onSubmit trả về false: người dùng không xác nhận, giữ form mở.
+      if ((await onSubmit(values)) !== false) onClose();
     } catch (e) {
       setError(getErrorMessage(e));
     } finally {

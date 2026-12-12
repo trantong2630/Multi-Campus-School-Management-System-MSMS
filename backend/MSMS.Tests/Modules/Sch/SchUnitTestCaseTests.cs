@@ -222,7 +222,7 @@ public class PeriodSlotCreateUtcTests
             db.PeriodSlot.Add(new PeriodSlot { SessionOfDay = SessionOfDay.Afternoon, PeriodNo = (byte)(i + 1), StartTime = T(afternoon[i][0]), EndTime = T(afternoon[i][1]), IsActive = true });
         }
         db.SaveChanges();
-        return (db, new PeriodSlotService(db));
+        return (db, new PeriodSlotService(db, ClockAt()));
     }
 
     private static async Task<ApiException> Reject(string session, byte period, string start, string end)

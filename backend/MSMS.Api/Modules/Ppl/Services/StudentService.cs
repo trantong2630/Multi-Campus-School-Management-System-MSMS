@@ -66,10 +66,14 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
 
         // "Lớp đang học": ghi danh trong năm được chọn, hoặc ghi danh hiệu lực hôm nay (BR-09) nếu không chọn năm.
         Expression<Func<Enrollment, bool>> inScope = yearId != null ? e => e.Class.AcademicYearId == yearId : EnrollmentRules.ActiveAt(today);
+        // Năm chưa kết thúc: học sinh đang học đã rời lớp thì không còn thuộc lớp đó (không hiện tên lớp, không lọt bộ lọc lớp)
+        // nhưng vẫn nằm trong danh sách của năm, phân hiệu, khối để còn tìm và xếp lại. Năm đã qua và học sinh đã rời trường giữ lớp cuối.
+        var yearOpen = yearId != null && await db.AcademicYear.AnyAsync(y => y.AcademicYearId == yearId && y.EndDate >= today);
         if (yearId != null || campusId != null || classId != null || gradeLevel != null)
             query = query.Where(s => s.Enrollment.AsQueryable().Where(inScope).Any(e =>
                 (campusId == null || e.Class.CampusId == campusId)
-                && (classId == null || e.ClassId == classId)
+                && (classId == null || (e.ClassId == classId
+                    && (!yearOpen || s.Status != "Studying" || (e.EndDate ?? e.Class.AcademicYear.EndDate) >= today)))
                 && (gradeLevel == null || e.Class.GradeLevel == gradeLevel)));
 
         var term = search?.Trim();
@@ -81,14 +85,18 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             {
                 s,
                 Cur = s.Enrollment.AsQueryable().Where(inScope)
-                    .OrderByDescending(e => e.StartDate).Select(e => new { e.ClassId, ClassName = e.Class.Name, e.Class.CampusId, CampusName = e.Class.Campus.Name })
+                    .OrderByDescending(e => e.StartDate).Select(e => new
+                    {
+                        e.ClassId, ClassName = e.Class.Name, e.Class.CampusId, CampusName = e.Class.Campus.Name,
+                        Left = yearOpen && s.Status == "Studying" && (e.EndDate ?? e.Class.AcademicYear.EndDate) < today,
+                    })
                     .FirstOrDefault(),
                 Guardian = s.ParentStudentLink.Where(l => l.IsPrimary).Select(l => new { l.Parent.FullName, l.Parent.PhoneNumber }).FirstOrDefault(),
             })
             .Select(x => new StudentDto(x.s.StudentId, x.s.Student.PersonCode, x.s.Student.FullName, x.s.Student.DateOfBirth, x.s.Student.NationalId!,
                 x.s.Student.Gender, x.s.Student.PhoneNumber, x.s.Student.Address, x.s.Status, x.s.Note,
                 x.Cur == null ? null : x.Cur.CampusId, x.Cur == null ? null : x.Cur.CampusName,
-                x.Cur == null ? null : x.Cur.ClassId, x.Cur == null ? null : x.Cur.ClassName,
+                x.Cur == null || x.Cur.Left ? null : x.Cur.ClassId, x.Cur == null || x.Cur.Left ? null : x.Cur.ClassName,
                 x.Guardian == null ? null : x.Guardian.FullName, x.Guardian == null ? null : x.Guardian.PhoneNumber,
                 x.s.PendingGradeLevel, x.s.PendingCampusId, x.s.PendingCampus == null ? null : x.s.PendingCampus.Name, x.s.EntranceScore))
             .ToPagedAsync(page, pageSize);

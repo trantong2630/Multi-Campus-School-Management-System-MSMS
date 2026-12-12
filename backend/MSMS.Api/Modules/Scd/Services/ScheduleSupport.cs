@@ -21,7 +21,7 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
     public DateOnly Today => clock.Today;
 
     /// <summary>Tiết đã kết thúc: ngày của tiết đã qua, hoặc là hôm nay và đã quá giờ kết thúc của khung giờ.</summary>
-    public bool HasEnded(DateOnly date, PeriodSlot slot) => SessionLockRules.HasEnded(clock, date, slot);
+    public bool HasEnded(DateOnly date, TimeOnly endTime) => SessionLockRules.HasEnded(clock, date, endTime);
 
     /// <summary>Điều kiện truy vấn: tiết chưa kết thúc (ngược của <see cref="HasEnded"/>).</summary>
     public Expression<Func<TeachingSession, bool>> NotEnded() => SessionLockRules.NotEnded(clock);
@@ -61,7 +61,7 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
     /// <summary>Tiết bị khóa (mục 6.2): tiết đã kết thúc, hoặc đã có điểm danh. Tiết bị khóa không đổi giáo viên, không hủy.</summary>
     public async Task EnsureNotLockedAsync(TeachingSession s)
     {
-        if (HasEnded(s.SessionDate, s.PeriodSlot))
+        if (HasEnded(s.SessionDate, s.EndTime))
             throw ApiException.BadRequest("Tiết đã kết thúc nên bị khóa: không đổi giáo viên, không hủy. School Admin sửa điểm danh của tiết đã qua.");
         if (await db.TeachingSession.AnyAsync(x => x.SessionId == s.SessionId && x.AttendanceRecord.Any()))
             throw ApiException.BadRequest("Tiết đã có điểm danh nên bị khóa: không đổi giáo viên, không hủy.");

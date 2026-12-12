@@ -31,7 +31,7 @@ public class AuthTests(ApiFactory f)
         var people = new[]
         {
             ("Trần Đức Kiên", "SchoolAdmin"), ("Nguyễn Văn Hùng", "Principal"), ("Lê Thị Mai", "VicePrincipal"),
-            ("Phạm Minh Tuấn", "Teacher"), ("Hoàng Gia Bảo", "Student"), ("Vũ Thị Lan", "Parent"),
+            ("Phạm Minh Tuấn", "Teacher"), ("Hoàng Gia Bảo", "Student"), ("Vũ Thị Lan", "Parent"), (w.Office.FullName, "OfficeStaff"),
         };
         foreach (var (name, type) in people)
         {

@@ -204,7 +204,9 @@ export function StudentsPage() {
             { title: 'Số định danh', dataIndex: 'nationalId', width: 120, className: 'tabular' },
             {
               title: 'Lớp', dataIndex: 'className', width: 130,
-              render: (v: string | null, s: Student) => v ?? (s.pendingGradeLevel ? <span className="text-warn">Chờ xếp lớp {s.pendingGradeLevel}</span> : dash),
+              render: (v: string | null, s: Student) => v ?? (s.pendingGradeLevel ? <span className="text-warn">Chờ xếp lớp {s.pendingGradeLevel}</span>
+                // Có phân hiệu mà không có lớp: đã rời lớp trong năm này và chưa được xếp lại.
+                : s.campusId && s.status === 'Studying' ? <span className="text-warn">Chưa xếp lớp</span> : dash),
             },
             { title: 'Phân hiệu', key: 'campus', width: 120, render: (_: unknown, s: Student) => s.campusName ?? s.pendingCampusName ?? dash },
             { title: 'Điểm khảo sát', dataIndex: 'entranceScore', width: 110, align: 'right', className: 'tabular', render: (v: number | null) => v ?? dash },

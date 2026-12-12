@@ -7,7 +7,8 @@ import { modal } from './antdStatic';
  * Lỗi người dùng phải sửa thì không dùng toast tự tắt (Design_Web §8.7): hiện hộp thoại, nút đóng luôn là "Đóng".
  */
 export function showError(error: unknown, title = 'Không thực hiện được') {
-  modal.error({ title, content: getErrorMessage(error), okText: 'Đóng' });
+  // Chuỗi là câu do chính màn hình soạn (kiểm tra ở trình duyệt); còn lại là lỗi bắt được từ lời gọi API.
+  modal.error({ title, content: typeof error === 'string' ? error : getErrorMessage(error), okText: 'Đóng' });
 }
 
 let lastQueryErrorAt = 0;

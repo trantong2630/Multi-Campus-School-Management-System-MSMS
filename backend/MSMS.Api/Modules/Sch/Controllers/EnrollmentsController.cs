@@ -18,8 +18,8 @@ public class EnrollmentsController(EnrollmentService service) : ControllerBase
 
     [HttpGet("enrollments/candidates"), Authorize(Policy = Policies.ClassPlacementManager)]
     public Task<List<StudentCandidateDto>> Candidates([FromQuery] int yearId, [FromQuery] string? search, [FromQuery] int? limit,
-        [FromQuery] byte? gradeLevel, [FromQuery] int? campusId)
-        => service.FindCandidatesAsync(yearId, search, limit ?? 30, gradeLevel, campusId);
+        [FromQuery] byte? gradeLevel, [FromQuery] int? campusId, [FromQuery] DateOnly? date)
+        => service.FindCandidatesAsync(yearId, search, limit ?? 30, gradeLevel, campusId, date);
 
     [HttpGet("enrollments/waiting-counts"), Authorize(Policy = Policies.ClassPlacementManager)]
     public Task<List<WaitingCountDto>> WaitingCounts([FromQuery] int yearId) => service.WaitingCountsAsync(yearId);

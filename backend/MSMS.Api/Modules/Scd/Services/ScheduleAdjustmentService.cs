@@ -33,11 +33,11 @@ public sealed class ScheduleAdjustmentService(
 
         var sessions = await db.TeachingSession.AsNoTracking()
             .Where(s => s.ClassId == classId && s.SessionDate >= from && s.SessionDate <= to)
-            .OrderBy(s => s.SessionDate).ThenBy(s => s.PeriodSlot.StartTime).ThenBy(s => s.Status == "Cancelled" ? 1 : 0)
+            .OrderBy(s => s.SessionDate).ThenBy(s => s.StartTime).ThenBy(s => s.Status == "Cancelled" ? 1 : 0)
             .Select(s => new AdjustSessionDto(
                 s.SessionId, s.SessionDate, s.PeriodSlotId, s.SubjectId, s.Subject.Name, s.Subject.Abbreviation,
                 s.TeacherId, s.Teacher == null ? null : s.Teacher.Staff.FullName, s.Teacher == null ? null : s.Teacher.TeacherAbbr,
-                s.Status, s.Source, s.SessionDate < today || (s.SessionDate == today && s.PeriodSlot.EndTime <= now) || s.AttendanceRecord.Any(), s.VersionId == null, s.ChangeNote, false))
+                s.Status, s.Source, s.SessionDate < today || (s.SessionDate == today && s.EndTime <= now) || s.AttendanceRecord.Any(), s.VersionId == null, s.ChangeNote, false))
             .ToListAsync();
         // Tiết Chờ xử lý đang chờ tổ trưởng quyết định và gửi duyệt (BR-16): hiện trên lưới nhưng hiệu phó chưa xử lý được.
         var awaitingHead = (await db.TeachingSession.AsNoTracking()
@@ -146,7 +146,7 @@ public sealed class ScheduleAdjustmentService(
             throw ApiException.BadRequest(await schoolDays.StatusAsync(cls.CampusId, r.Date) == SchoolDayStatus.Holiday
                 ? "Ngày này là ngày nghỉ của phân hiệu nên không có tiết. Chọn ngày học khác."
                 : $"Buổi {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} ngày này là buổi nghỉ của phân hiệu nên không có tiết. Chọn buổi còn lại hoặc ngày khác.");
-        if (support.HasEnded(r.Date, slot)) throw ApiException.BadRequest("Khung giờ này hôm nay đã kết thúc. Chọn khung giờ chưa qua hoặc ngày khác.");
+        if (support.HasEnded(r.Date, slot.EndTime)) throw ApiException.BadRequest("Khung giờ này hôm nay đã kết thúc. Chọn khung giờ chưa qua hoặc ngày khác.");
         await support.EnsureClassFreeAsync(r.ClassId, r.Date, r.PeriodSlotId);
         var teacher = await support.EnsureEligibleTeacherAsync(r.TeacherId);
         var name = teacher.Staff.FullName;

@@ -272,3 +272,7 @@
 .feed-gallery__more {
   pointer-events: none;
 }
+
+.post-hint { margin: 0 0 8px; }
+.post-rejected { margin-top: 12px; margin-bottom: 0; }
+.post-rejected ul { margin: 0; padding-left: 18px; }

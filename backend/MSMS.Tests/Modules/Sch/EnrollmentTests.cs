@@ -202,6 +202,22 @@ public class EnrollmentTests
         Assert.Single(await svc.FindCandidatesAsync(Year2, null));
     }
 
+    [Fact]
+    public async Task Candidates_StudentWhoLeftToday_AreListedFromTheNextDay()
+    {
+        var (db, svc) = Create();
+        await svc.EnrollAsync(ClassA, new EnrollRequest(Student, YearStart));
+        db.Enrollment.Single().EndDate = Today;
+        db.SaveChanges();
+
+        Assert.Empty(await svc.FindCandidatesAsync(Year1, null));
+        Assert.Empty(await svc.FindCandidatesAsync(Year1, null, onDate: Today));
+        Assert.Single(await svc.FindCandidatesAsync(Year1, null, onDate: Today.AddDays(1)));
+
+        await svc.EnrollAsync(ClassB, new EnrollRequest(Student, Today.AddDays(1)));
+        Assert.Empty(await svc.FindCandidatesAsync(Year1, null, onDate: Today.AddDays(1)));
+    }
+
     [Theory]
     [InlineData("2026-09-01", "2026-09-30", "2026-09-30", "2026-10-31", true)]    // chạm đúng một ngày
     [InlineData("2026-09-01", "2026-09-29", "2026-09-30", "2026-10-31", false)]   // liền kề, không chạm

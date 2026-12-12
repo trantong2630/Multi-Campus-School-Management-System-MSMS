@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, Input, Select, Switch } from 'antd';
-import { message } from '@/shared/lib/antdStatic';
+import { message, modal } from '@/shared/lib/antdStatic';
 import { Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -74,7 +74,19 @@ export function ClassesPage() {
     onError: (e) => showError(e),
   });
 
+  /** Cảnh báo mềm: tên lớp mở đầu bằng số khối khác với khối đã chọn (ví dụ 6A1 mà chọn Khối 7). Người dùng vẫn lưu được. */
+  const confirmMismatch = (name: string, grade: number) => new Promise<boolean>((resolve) => {
+    modal.confirm({
+      title: 'Tên lớp không khớp với khối',
+      content: `Tên lớp '${name}' không khớp với Khối ${grade}. Bạn có chắc chắn muốn lưu không?`,
+      okText: 'Vẫn lưu', cancelText: 'Đóng', centered: true,
+      onOk: () => resolve(true), onCancel: () => resolve(false),
+    });
+  });
+
   const save = async (v: FormValues) => {
+    const named = Number(/^\s*(\d+)/.exec(v.name)?.[1]);
+    if (named >= 6 && named <= 9 && named !== v.gradeLevel && !(await confirmMismatch(v.name.trim(), v.gradeLevel))) return false;
     if (editing === 'new') await schApi.classes.create(v);
     else if (editing) await schApi.classes.update(editing.classId, { name: v.name, gradeLevel: v.gradeLevel });
     await refresh();

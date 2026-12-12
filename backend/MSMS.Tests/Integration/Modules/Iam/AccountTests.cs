@@ -281,7 +281,7 @@ public class AccountTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task ACC_21_Own_profile_shows_the_degree_and_specialization_of_staff()
+    public async Task ACC_22_Own_profile_shows_the_degree_and_specialization_of_staff()
     {
         var s = await w.NewScenarioAsync();
         await f.WithDbAsync(async db =>

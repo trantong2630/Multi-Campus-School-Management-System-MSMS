@@ -14,7 +14,7 @@ namespace MSMS.Tests.Integration.Modules.Grd;
 /// rèn luyện, Hiệu trưởng duyệt khi đủ dữ liệu rồi nhập điểm kiểm tra lại. School Admin và nhân viên hành chính không có quyền điểm.
 /// </summary>
 [Collection("api")]
-public class GradeFlowTests(ApiFactory f)
+public partial class GradeFlowTests(ApiFactory f)
 {
     private World w => f.World;
     private static int yearTick;

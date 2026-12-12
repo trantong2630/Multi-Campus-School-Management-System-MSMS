@@ -2037,6 +2037,10 @@ namespace MSMS.Api.Migrations
                     b.Property<int?>("CreatedByPersonId")
                         .HasColumnType("int");
 
+                    b.Property<TimeOnly>("EndTime")
+                        .HasPrecision(0)
+                        .HasColumnType("time(0)");
+
                     b.Property<int>("PeriodSlotId")
                         .HasColumnType("int");
 
@@ -2049,6 +2053,10 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("nvarchar(15)")
                         .HasDefaultValue("Generated");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasPrecision(0)
+                        .HasColumnType("time(0)");
 
                     b.Property<string>("Status")
                         .IsRequired()

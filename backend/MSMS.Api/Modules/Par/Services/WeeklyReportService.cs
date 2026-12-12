@@ -172,7 +172,7 @@ public sealed class WeeklyReportService(MsmsDbContext db, IClock clock, CurrentU
                 ts.ClassId,
                 ts.SessionDate,
                 ts.PeriodSlotId,
-                EndTime = ts.PeriodSlot.EndTime,
+                EndTime = ts.EndTime,
                 AttendanceStatus = ts.AttendanceRecord
                     .Where(ar => ar.StudentId == studentId)
                     .Select(ar => (string?)ar.Status)

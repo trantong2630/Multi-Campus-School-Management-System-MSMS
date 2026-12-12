@@ -17,6 +17,11 @@ public partial class TeachingSession
 
     public int PeriodSlotId { get; set; }
 
+    /// <summary>Giờ của riêng tiết này, chép từ khung giờ lúc tạo: đổi khung giờ sau đó không đổi lịch đã dạy.</summary>
+    public TimeOnly StartTime { get; set; }
+
+    public TimeOnly EndTime { get; set; }
+
     public string Status { get; set; } = null!;
 
     public string Source { get; set; } = null!;

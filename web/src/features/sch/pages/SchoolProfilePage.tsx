@@ -10,6 +10,7 @@ import { FileButton } from '@/shared/components/FileButton';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { message } from '@/shared/lib/antdStatic';
 import { confirmAction, showError } from '@/shared/lib/feedback';
+import { formatMegabytes } from '@/shared/lib/format';
 import { schApi } from '../api';
 import { CampusSection } from '../components/CampusSection';
 import { SchoolLogo } from '../components/SchoolLogo';
@@ -71,7 +72,7 @@ export function SchoolProfilePage() {
 
   const pickLogo = (file: File) => {
     if (file.size > MAX_LOGO_BYTES) {
-      showError({ response: { data: { message: 'Logo tối đa 2 MB. Chọn ảnh nhỏ hơn.' } } }, 'Không tải được logo');
+      showError(`Logo nặng ${formatMegabytes(file.size)}, tối đa ${formatMegabytes(MAX_LOGO_BYTES)}. Chọn ảnh khác.`, 'Không tải được logo');
       return;
     }
     upload.mutate(file);

@@ -150,7 +150,7 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task PPLP_10b_Create_a_student_straight_into_a_class_in_one_transaction()
+    public async Task PPLP_29_Create_a_student_straight_into_a_class_in_one_transaction()
     {
         var a = await OfficeAsync();
         var cls = await w.NewClassAsync(w.CampusAId, "TM" + U(), 6);
@@ -259,7 +259,7 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task PPLP_23_A_vice_principal_only_edits_guardians_of_pupils_in_the_led_campus()
+    public async Task PPLP_28_A_vice_principal_only_edits_guardians_of_pupils_in_the_led_campus()
     {
         var office = await OfficeAsync();
         var g = await office.PostAsync("/api/ppl/guardians", new { fullName = "PH phân hiệu B " + U(), phoneNumber = Phone() });
@@ -337,7 +337,7 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
-    public async Task PPLP_08_Staff_search_ignores_accents_and_matches_part_of_the_teacher_abbreviation()
+    public async Task PPLP_30_Staff_search_ignores_accents_and_matches_part_of_the_teacher_abbreviation()
     {
         var u = World.Uniq();
         var who = await w.NewStaffAsync($"Trần Đức Xuyến {u}", "Teacher", w.CampusAId, null);

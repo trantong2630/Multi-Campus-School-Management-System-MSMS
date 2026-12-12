@@ -4,7 +4,8 @@ import { ImagePlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FileButton } from '@/shared/components/FileButton';
 import { FormModal } from '@/shared/components/FormModal';
-import { showError } from '@/shared/lib/feedback';
+import { InlineAlert } from '@/shared/components/InlineAlert';
+import { formatMegabytes } from '@/shared/lib/format';
 import { MAX_POST_IMAGES, MAX_POST_IMAGE_BYTES, postVisibilityHint, postVisibilityLabel } from '@/shared/lib/labels';
 import { postApi } from '../api';
 import type { PostDetail, PostInput, PostVisibility } from '../types';
@@ -20,6 +21,16 @@ interface Props {
 }
 
 const VISIBILITIES: PostVisibility[] = ['Internal', 'School'];
+const IMAGE_TYPES = ['image/jpeg', 'image/png'];
+
+/** Lý do một file không được nhận, null là nhận được. Sai định dạng báo trước vì giảm dung lượng cũng không dùng được. */
+function rejectReason(file: File): string | null {
+  if (!IMAGE_TYPES.includes(file.type)) return 'sai định dạng, chỉ nhận JPG hoặc PNG.';
+  if (file.size > MAX_POST_IMAGE_BYTES) {
+    return `nặng ${formatMegabytes(file.size)}, tối đa ${formatMegabytes(MAX_POST_IMAGE_BYTES)}. Hãy giảm dung lượng hoặc chọn ảnh khác.`;
+  }
+  return null;
+}
 
 /** COM-02: soạn hoặc sửa bài đăng (BR-27). Soạn bài chỉ có trên web. Ảnh: JPG hoặc PNG, tối đa 5 ảnh, mỗi ảnh ≤ 2 MB; ảnh đầu là ảnh bìa. */
 export function PostFormModal({ open, post, onClose, onSaved }: Props) {
@@ -27,24 +38,28 @@ export function PostFormModal({ open, post, onClose, onSaved }: Props) {
   const [form] = Form.useForm<PostInput>();
   const [added, setAdded] = useState<File[]>([]);
   const [removed, setRemoved] = useState<number[]>([]);
+  const [rejected, setRejected] = useState<{ name: string; reason: string }[]>([]);
 
   useEffect(() => {
-    if (open) { setAdded([]); setRemoved([]); }
+    if (open) { setAdded([]); setRemoved([]); setRejected([]); }
   }, [open, post?.postId]);
 
   const kept = (post?.images ?? []).filter((i) => !removed.includes(i.postImageId));
   const total = kept.length + added.length;
 
+  // File không nhận được thì liệt kê ngay dưới mục ảnh, mỗi file một dòng; file hợp lệ vẫn được thêm.
   const pick = (files: File[]) => {
-    const ok = files.filter((f) => f.size <= MAX_POST_IMAGE_BYTES);
-    const tooBig = files.filter((f) => f.size > MAX_POST_IMAGE_BYTES);
-    const room = MAX_POST_IMAGES - total;
-    const accepted = ok.slice(0, Math.max(room, 0));
+    const room = Math.max(MAX_POST_IMAGES - total, 0);
+    const accepted: File[] = [];
+    const problems: { name: string; reason: string }[] = [];
+    for (const file of files) {
+      const reason = rejectReason(file)
+        ?? (accepted.length >= room ? `vượt quá ${MAX_POST_IMAGES} ảnh mỗi bài. Gỡ bớt ảnh rồi chọn lại.` : null);
+      if (reason) problems.push({ name: file.name, reason });
+      else accepted.push(file);
+    }
     if (accepted.length > 0) setAdded((prev) => [...prev, ...accepted]);
-    const problems: string[] = [];
-    if (tooBig.length > 0) problems.push(`Ảnh ${tooBig.map((f) => `"${f.name}"`).join(', ')} lớn hơn 2 MB. Chọn ảnh nhỏ hơn.`);
-    if (ok.length > accepted.length) problems.push(`Chỉ thêm được tối đa ${MAX_POST_IMAGES} ảnh, ${ok.length - accepted.length} ảnh bị bỏ qua.`);
-    if (problems.length > 0) showError({ response: { data: { message: problems.join(' ') } } }, 'Không thêm được một số ảnh');
+    setRejected(problems);
   };
 
   const submit = async (values: PostInput) => {
@@ -81,23 +96,30 @@ export function PostFormModal({ open, post, onClose, onSaved }: Props) {
         <Input.TextArea rows={8} maxLength={5000} showCount />
       </Form.Item>
       <Form.Item label={`Ảnh đính kèm (${total}/${MAX_POST_IMAGES})`}>
+        <p className="muted post-hint">JPG hoặc PNG · mỗi ảnh tối đa {formatMegabytes(MAX_POST_IMAGE_BYTES)} · tối đa {MAX_POST_IMAGES} ảnh</p>
         <div className="post-thumbs">
           {kept.map((img, i) => (
             <div className="post-thumb" key={img.postImageId}>
               {post && <PostImage postId={post.postId} imageId={img.postImageId} alt={`Ảnh ${i + 1}`} />}
-              <button type="button" aria-label="Gỡ ảnh" className="post-thumb__x" onClick={() => setRemoved((p) => [...p, img.postImageId])}><X size={14} /></button>
+              <button type="button" aria-label="Gỡ ảnh" className="post-thumb__x" onClick={() => { setRemoved((p) => [...p, img.postImageId]); setRejected([]); }}><X size={14} /></button>
             </div>
           ))}
           {added.map((file, i) => (
             <div className="post-thumb" key={`${file.name}-${i}`}>
               <LocalImage file={file} alt={file.name} />
-              <button type="button" aria-label="Gỡ ảnh" className="post-thumb__x" onClick={() => setAdded((p) => p.filter((_, j) => j !== i))}><X size={14} /></button>
+              <button type="button" aria-label="Gỡ ảnh" className="post-thumb__x" onClick={() => { setAdded((p) => p.filter((_, j) => j !== i)); setRejected([]); }}><X size={14} /></button>
             </div>
           ))}
         </div>
         <FileButton forceHideInput accept=".png,.jpg,.jpeg" icon={<ImagePlus size={16} />} disabled={total >= MAX_POST_IMAGES} multiple onFiles={pick}>
           Thêm ảnh
         </FileButton>
+        {rejected.length > 0 && (
+          <InlineAlert
+            type="warning" className="post-rejected" title={`${rejected.length} ảnh chưa được thêm:`}
+            description={<ul>{rejected.map((r, i) => <li key={`${r.name}-${i}`}><b>{r.name}</b>: {r.reason}</li>)}</ul>}
+          />
+        )}
       </Form.Item>
     </FormModal>
   );

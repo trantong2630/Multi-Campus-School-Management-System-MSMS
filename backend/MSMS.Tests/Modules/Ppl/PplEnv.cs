@@ -38,7 +38,8 @@ internal sealed class PplEnv : IDisposable
     public CurrentUser PupilUser { get; }
     public ScopeResolver PupilScope { get; }
 
-    public StaffService Staff => new(Db, Clock, User, Scope);
+    public StaffService Staff => new(Db, Clock, User, Scope,
+        new MSMS.Api.Modules.Iam.Services.AccountService(Db, User, Clock, new AuditWriter(Db, User, Clock), new SessionService(Db, Clock, Options.Create(new JwtOptions())), new MSMS.Api.Common.Notifications.NotificationSender(Db, Clock)));
     public GuardianService Guardians => new(Db, Clock, PupilScope);
     public ResponsibilityService Resp => new(Db, User, Clock, Scope, new MSMS.Api.Common.Audit.AuditWriter(Db, User, Clock));
     public EnrollmentService Enrollments => new(Db, Clock, PupilUser, PupilScope, new AuditWriter(Db, PupilUser, Clock), new SessionService(Db, Clock, Options.Create(new JwtOptions())));

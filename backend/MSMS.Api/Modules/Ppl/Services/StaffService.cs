@@ -6,6 +6,7 @@ using MSMS.Api.Common.Text;
 using MSMS.Api.Common.Time;
 using MSMS.Api.Data;
 using MSMS.Api.Data.Entities;
+using MSMS.Api.Modules.Iam.Services;
 using MSMS.Api.Modules.Ppl.Dtos;
 
 namespace MSMS.Api.Modules.Ppl.Services;
@@ -26,7 +27,7 @@ public static class Genders
 }
 
 /// <summary>PPL-01: danh bạ cán bộ. Import chỉ tạo hồ sơ, sửa hồ sơ luôn làm ở đây (BR-11).</summary>
-public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser user, ScopeResolver scope)
+public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser user, ScopeResolver scope, AccountService accounts)
 {
     /// <summary>
     /// 4.3.2: Hồ sơ cán bộ, chỉ xem, cùng phạm vi danh bạ (School Admin, Hiệu trưởng toàn trường; Hiệu phó theo phân hiệu chính của cán bộ).
@@ -161,8 +162,14 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
     public async Task SetActiveAsync(int id, bool isActive)
     {
         var staff = await db.StaffProfile.FindAsync(id) ?? throw ApiException.NotFound("Không tìm thấy hồ sơ cán bộ.");
+        // Ngừng hồ sơ kéo theo khóa tài khoản: cùng thành công hoặc cùng không.
+        await using var tx = !isActive && db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
         if (!isActive)
         {
+            // Trường luôn phải còn người duyệt đơn nghỉ giáo viên và kết quả năm: bàn giao chức vụ trước rồi mới ngừng được hồ sơ.
+            if (await db.Account.AnyAsync(a => a.PersonId == id && a.AccountType == AccountTypes.Principal && a.Status != AccountStatuses.Locked))
+                throw ApiException.BadRequest(
+                    "Đây là Hiệu trưởng đang tại chức. Bàn giao trước: khóa tài khoản này ở Quản trị › Tài khoản, tạo tài khoản cho Hiệu trưởng mới, rồi mới ngừng hồ sơ.");
             var today = clock.Today;
             var duties = new List<string>();
             if (await db.CampusLeadership.Where(EffectivePeriod.CurrentResponsibility<CampusLeadership>(today)).AnyAsync(x => x.StaffId == id))
@@ -180,9 +187,12 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
 
             // Lịch hẹn chưa bắt đầu hủy luôn: người đã nghỉ không được nhận trách nhiệm khi tới ngày (BR-09).
             await ResponsibilityService.UpcomingDutiesAsync(db, id, today, cancel: true);
+            await accounts.LockForInactiveStaffAsync(id);
         }
+        if (staff.IsActive != isActive) await accounts.RecordStaffActiveAsync(id, isActive);
         staff.IsActive = isActive;
         await db.SaveChangesAsync();
+        if (tx is not null) await tx.CommitAsync();
     }
 
     private Task<StaffDto?> ListByIdAsync(int id) =>
