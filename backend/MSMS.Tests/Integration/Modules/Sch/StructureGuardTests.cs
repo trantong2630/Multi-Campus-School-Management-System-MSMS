@@ -79,13 +79,131 @@ public class StructureGuardTests(ApiFactory f)
         });
         try
         {
+            f.Clock.Set(new DateTime(2027, 6, 1, 9, 0, 0));   // năm đang chạy đã kết thúc thì mới đổi được (STR-36)
+            a = await f.LoginAsync(w.SchoolAdmin.Username);
             Assert.True((await a.PutAsync($"/api/sch/academic-years/{next}/current", new { })).Ok);
             var current = await f.WithDbAsync(db => db.AcademicYear.Where(y => y.IsCurrent).Select(y => y.AcademicYearId).ToListAsync());
             Assert.Equal([next], current);
             Assert.Equal(404, (await a.PutAsync("/api/sch/academic-years/987654/current", new { })).Status);
         }
-        finally { await a.PutAsync($"/api/sch/academic-years/{w.YearId}/current", new { }); }
+        finally
+        {
+            await a.PutAsync($"/api/sch/academic-years/{w.YearId}/current", new { });
+            f.Clock.Reset();
+        }
         Assert.Equal([w.YearId], await f.WithDbAsync(db => db.AcademicYear.Where(y => y.IsCurrent).Select(y => y.AcademicYearId).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task STR_36_The_current_year_cannot_be_switched_while_it_is_running()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(2), 1);
+        var empty = await f.WithDbAsync(async db =>
+        {
+            var y = new AcademicYear { Name = "Năm trống " + U(), StartDate = new DateOnly(2340, 9, 5), EndDate = new DateOnly(2341, 5, 31), IsCurrent = false };
+            db.AcademicYear.Add(y);
+            await db.SaveChangesAsync();
+            return y.AcademicYearId;
+        });
+
+        var refused = await a.PutAsync($"/api/sch/academic-years/{empty}/current", new { });
+
+        Assert.Equal(400, refused.Status);
+        Assert.Contains("đang diễn ra", refused.Message);
+        Assert.True(await f.WithDbAsync(db => db.AcademicYear.Where(y => y.AcademicYearId == w.YearId).Select(y => y.IsCurrent).SingleAsync()));
+
+        // Đặt nhầm một năm trống thì vẫn đổi lại được.
+        await f.WithDbAsync(async db =>
+        {
+            foreach (var y in await db.AcademicYear.ToListAsync()) y.IsCurrent = y.AcademicYearId == empty;
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/academic-years/{w.YearId}/current", new { })).Status);
+    }
+
+    [Fact]
+    public async Task STR_37_Semester_dates_cannot_leave_sessions_outside_the_semester()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        var (yearId, classId) = await f.WithDbAsync(async db =>
+        {
+            var y = new AcademicYear { Name = "Năm học kỳ " + U(), StartDate = new DateOnly(2350, 9, 5), EndDate = new DateOnly(2351, 5, 31), IsCurrent = false };
+            db.AcademicYear.Add(y);
+            await db.SaveChangesAsync();
+            var c = new Class { CampusId = w.CampusBId, AcademicYearId = y.AcademicYearId, Name = "HK" + U(), GradeLevel = 6, IsActive = true, CreatedAt = f.Clock.Now };
+            db.Class.Add(c);
+            await db.SaveChangesAsync();
+            return (y.AcademicYearId, c.ClassId);
+        });
+        object Semesters(string end1) => new
+        {
+            semester1 = new { startDate = "2350-09-05", endDate = end1 },
+            semester2 = new { startDate = "2351-01-15", endDate = "2351-05-31" },
+        };
+        var url = $"/api/sch/academic-years/{yearId}/semesters";
+        Assert.True((await a.PutAsync(url, Semesters("2350-12-31"))).Ok);
+        var session = await w.NewSessionAsync(classId, s.SubjectId, s.Absent.PersonId, new DateOnly(2350, 11, 7), 1);
+
+        var refused = await a.PutAsync(url, Semesters("2350-09-30"));
+        Assert.Equal(400, refused.Status);
+        Assert.Contains("còn 1 tiết học", refused.Message);
+        Assert.True((await a.PutAsync(url, Semesters("2351-01-10"))).Ok);   // kéo dài thì được
+
+        await f.WithDbAsync(async db => { (await db.TeachingSession.SingleAsync(x => x.SessionId == session)).Status = "Cancelled"; await db.SaveChangesAsync(); });
+        Assert.True((await a.PutAsync(url, Semesters("2350-09-30"))).Ok);   // tiết đã hủy không còn giữ ngày
+    }
+
+    [Fact]
+    public async Task STR_38_A_subject_taught_in_a_running_year_cannot_move_to_another_department()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        var created = await a.PostAsync("/api/sch/departments", new { name = "Tổ nhận " + U() });
+        Assert.True(created.Ok, created.Raw);
+        var target = created.Body!["departmentId"]!.GetValue<int>();
+        var subject = await f.WithDbAsync(db => db.Subject.AsNoTracking().SingleAsync(x => x.SubjectId == s.SubjectId));
+        object Body(int departmentId) => new { departmentId, name = subject.Name, abbreviation = subject.Abbreviation };
+        var url = $"/api/sch/subjects/{s.SubjectId}";
+
+        var session = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(5), 1);
+        var refused = await a.PutAsync(url, Body(target));
+        Assert.Equal(400, refused.Status);
+        Assert.Contains("chưa chuyển tổ được", refused.Message);
+        Assert.Equal(204, (await a.PutAsync(url, Body(subject.DepartmentId))).Status);   // giữ nguyên tổ thì vẫn sửa được
+
+        await f.WithDbAsync(async db => { db.TeachingSession.Remove(await db.TeachingSession.SingleAsync(x => x.SessionId == session)); await db.SaveChangesAsync(); });
+        if (!await f.WithDbAsync(db => db.TeachingSession.AnyAsync(x => x.SubjectId == s.SubjectId)))
+            Assert.Equal(204, (await a.PutAsync(url, Body(target))).Status);
+    }
+
+    [Fact]
+    public async Task STR_39_Changing_a_period_slot_keeps_the_times_of_sessions_already_taught()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        var past = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(-7), 1);
+        var next = await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(7), 1);
+        var slot = await f.WithDbAsync(db => db.PeriodSlot.AsNoTracking().SingleAsync(p => p.SessionOfDay == "Morning" && p.PeriodNo == 1));
+        Assert.Equal((slot.StartTime, slot.EndTime), await Times(past));   // tiết mới lấy giờ của khung
+        var shorter = slot.EndTime.AddMinutes(-5);
+        var url = $"/api/sch/period-slots/{slot.PeriodSlotId}";
+        try
+        {
+            var r = await a.PutAsync(url, new { startTime = slot.StartTime, endTime = shorter });
+            Assert.True(r.Ok, r.Raw);
+            Assert.Equal((slot.StartTime, slot.EndTime), await Times(past));
+            Assert.Equal((slot.StartTime, shorter), await Times(next));
+        }
+        finally { await a.PutAsync(url, new { startTime = slot.StartTime, endTime = slot.EndTime }); }
+
+        async Task<(TimeOnly, TimeOnly)> Times(long id)
+        {
+            var x = await f.WithDbAsync(db => db.TeachingSession.AsNoTracking().SingleAsync(y => y.SessionId == id));
+            return (x.StartTime, x.EndTime);
+        }
     }
 
     [Fact]

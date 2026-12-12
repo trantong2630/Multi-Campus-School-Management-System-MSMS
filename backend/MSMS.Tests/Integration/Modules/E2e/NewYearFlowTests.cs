@@ -122,7 +122,12 @@ public class NewYearFlowTests(ApiFactory f)
         finally
         {
             f.Clock.Reset();
-            await admin.PutAsync($"/api/sch/academic-years/{w.YearId}/current", new { });   // trả lại năm học hiện hành cho các test khác
+            // Trả lại năm học hiện hành cho các test khác. Ghi thẳng DB vì API chặn đổi khi năm đang hiện hành chưa kết thúc.
+            await f.WithDbAsync(async db =>
+            {
+                foreach (var y in await db.AcademicYear.ToListAsync()) y.IsCurrent = y.AcademicYearId == w.YearId;
+                await db.SaveChangesAsync();
+            });
         }
         Assert.NotEqual(0, newYear + yearId);
     }
