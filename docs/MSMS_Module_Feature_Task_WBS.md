@@ -210,7 +210,7 @@ Xem các năm học đã khai, khoảng thời gian, hai học kỳ và năm nà
 
 **4.2.13 — Tạo năm học / Create Academic Year**  
 `BE + Web` · 1 MD · dep: 4.2.12  
-Khai năm học với tên duy nhất, ngày bắt đầu và ngày kết thúc; khoảng thời gian không chồng năm học nào đã có. Năm học đầu tiên tự thành hiện hành. Sửa tên và khoảng thời gian được khi học kỳ và ngày nghỉ đã khai vẫn nằm trong khoảng mới; xóa được năm học nhập nhầm khi chưa có lớp, ngày nghỉ hay thời khóa biểu nào gắn vào và không phải năm hiện hành. Ngày bắt đầu là ngày hiệu lực mặc định của việc xếp lớp khi import học sinh (BR-08, BR-11).
+Khai năm học với tên duy nhất, ngày bắt đầu và ngày kết thúc; khoảng thời gian không chồng năm học nào đã có. Năm học đầu tiên tự thành hiện hành. Sửa tên và khoảng thời gian được khi học kỳ và ngày nghỉ đã khai vẫn nằm trong khoảng mới; đổi ngày kết thúc thì bản chủ nhiệm đang kết thúc đúng ngày cuối năm cũ đi theo ngày mới, rút ngắn tới trước ngày bắt đầu của một bản chủ nhiệm thì bị chặn (BR-09); xóa được năm học nhập nhầm khi chưa có lớp, ngày nghỉ hay thời khóa biểu nào gắn vào và không phải năm hiện hành. Ngày bắt đầu là ngày hiệu lực mặc định của việc xếp lớp khi import học sinh (BR-08, BR-11).
 
 **4.2.14 — Đặt năm học hiện hành / Set Current Academic Year**  
 `BE + Web` · 0.5 MD · dep: 4.2.13  

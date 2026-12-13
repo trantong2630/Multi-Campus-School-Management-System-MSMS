@@ -422,7 +422,7 @@ Học sinh chuyển trường hoặc tốt nghiệp thì tài khoản học sinh
 
 **Thay người đảm nhiệm trách nhiệm = một thao tác, một transaction, có hiệu lực ngay hôm nay:** bản của người cũ kết thúc hôm nay và người cũ mất quyền ngay lúc thay, bản của người mới bắt đầu từ hôm nay. Không hẹn thay người vào một ngày sau; muốn đổi người vào ngày sau thì đặt ngày kết thúc cho người hiện tại là ngày đó rồi gán người mới bắt đầu từ ngày đó.
 
-**Chủ nhiệm gắn với lớp của một năm học:** bản chủ nhiệm có ngày kết thúc là **ngày cuối năm học của lớp**, đặt sẵn lúc gán, nên hết năm học thì chủ nhiệm tự hết hiệu lực, không cần thao tác nào và không phụ thuộc kết chuyển. Ngày hiệu lực không được sau ngày cuối năm học của lớp. Lớp của năm sau chưa có chủ nhiệm cho tới khi được gán. Phụ trách phân hiệu và tổ trưởng không gắn với năm học nên để trống ngày kết thúc cho tới khi thay người hoặc kết thúc.
+**Chủ nhiệm gắn với lớp của một năm học:** bản chủ nhiệm có ngày kết thúc là **ngày cuối năm học của lớp**, đặt sẵn lúc gán, nên hết năm học thì chủ nhiệm tự hết hiệu lực, không cần thao tác nào và không phụ thuộc kết chuyển. Ngày hiệu lực không được sau ngày cuối năm học của lớp. Đổi ngày kết thúc năm học thì bản chủ nhiệm đang kết thúc đúng ngày cuối năm cũ đi theo ngày cuối năm mới; rút ngắn năm học tới trước ngày bắt đầu của một bản chủ nhiệm thì bị chặn. Lớp của năm sau chưa có chủ nhiệm cho tới khi được gán. Phụ trách phân hiệu và tổ trưởng không gắn với năm học nên để trống ngày kết thúc cho tới khi thay người hoặc kết thúc.
 
 Bản cũ giữ nguyên làm lịch sử; dữ liệu đã phát sinh không bị đụng tới.
 
