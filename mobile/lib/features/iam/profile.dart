@@ -440,7 +440,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             FieldLabel(
               'Địa chỉ',
-              child: TextFormField(controller: _address, enabled: !_busy, maxLines: 3, minLines: 2, maxLength: 300),
+              child: TextFormField(controller: _address, enabled: !_busy, maxLines: 3, minLines: 2, maxLength: 255),
             ),
             if (_error != null) ...[InlineAlert(_error!, icon: LucideIcons.circleAlert), const SizedBox(height: 16)],
             BusyButton(label: 'Lưu', busy: _busy, onPressed: _save),
