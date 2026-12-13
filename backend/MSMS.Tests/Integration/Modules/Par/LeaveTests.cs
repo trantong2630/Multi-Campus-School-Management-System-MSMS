@@ -65,6 +65,10 @@ public class LeaveTests(ApiFactory f)
         Assert.Equal("Chỉ xin nghỉ từ hôm nay trở đi.", past.Message);
         var reversed = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow.AddDays(1), Tomorrow));
         Assert.Equal("Ngày kết thúc phải từ ngày bắt đầu trở đi.", reversed.Message);
+        // Lý do bắt buộc
+        var noReason = await parent.PostAsync("/api/par/leave-requests",
+            new { studentId = fam.Student.PersonId, fromDate = World.Iso(Tomorrow.AddDays(3)), toDate = World.Iso(Tomorrow.AddDays(3)), slotIds = (int[]?)null, reason = "  " });
+        Assert.Equal(400, noReason.Status);
         // LEV-03 + LEV-04: xung đột buổi (D sáng đã có)
         var sameMorning = await parent.PostAsync("/api/par/leave-requests", Leave(fam.Student, Tomorrow, Tomorrow, morning));
         Assert.Equal(400, sameMorning.Status);
@@ -138,6 +142,9 @@ public class LeaveTests(ApiFactory f)
         var noReason = await hr.PutAsync($"/api/par/leave-requests/{r2}/reject", new { decisionNote = "" });
         Assert.Equal(400, noReason.Status);
         Assert.Equal("Vui lòng nhập lý do từ chối đơn xin nghỉ.", noReason.Message);
+        var tooLong = await hr.PutAsync($"/api/par/leave-requests/{r2}/reject", new { decisionNote = new string('x', 256) });
+        Assert.Equal(400, tooLong.Status);   // cột lý do từ chối tối đa 255 ký tự: báo lỗi rõ, không vỡ máy chủ
+        Assert.Contains("Lý do từ chối", tooLong.Message);
         Assert.Equal(204, (await hr.PutAsync($"/api/par/leave-requests/{r2}/reject", new { decisionNote = "Chưa hợp lý" })).Status);
         // LEV-14: chỉ duyệt đơn đang chờ
         Assert.Equal("Chỉ có thể duyệt đơn xin nghỉ ở trạng thái Chờ phê duyệt.", (await hr.PutAsync($"/api/par/leave-requests/{r1}/approve", new { decisionNote = "x" })).Message);

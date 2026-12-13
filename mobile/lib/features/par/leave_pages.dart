@@ -269,7 +269,7 @@ class _LeaveDetailPageState extends ConsumerState<LeaveDetailPage> {
             const SizedBox(height: 4),
             const Text('Phụ huynh sẽ thấy lý do này trong lịch sử đơn.', style: TextStyle(color: AppColor.text2, fontSize: 13)),
             const SizedBox(height: AppSpacing.md),
-            TextField(controller: c, autofocus: true, maxLines: 3, minLines: 2, maxLength: 500),
+            TextField(controller: c, autofocus: true, maxLines: 3, minLines: 2, maxLength: 255),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColor.danger),
               onPressed: () {
@@ -449,6 +449,10 @@ class _LeaveFormPageState extends ConsumerState<LeaveFormPage> {
   );
 
   Future<void> _submit(Child child) async {
+    if (_reason.text.trim().isEmpty) {
+      setState(() => _error = 'Nhập lý do xin nghỉ.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;

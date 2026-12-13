@@ -850,7 +850,7 @@ Tổng điểm các phần đúng 10 và chia câu không dư thiếu; phần c�
 
 **4.7.1 — Gửi đơn xin nghỉ / Submit Leave Request**  
 `BE + Web + Mobile` · 2 MD · dep: 4.3.25, 4.3.30  
-Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Dùng chung khung chọn phạm vi với đơn nghỉ của giáo viên (4.4.25): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (ba kiểu sau chỉ trong một ngày, lưu là các khung giờ đã chọn), kèm lý do; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Danh sách đơn ghi phạm vi bằng cùng một nhãn ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"). Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
+Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Dùng chung khung chọn phạm vi với đơn nghỉ của giáo viên (4.4.25): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (ba kiểu sau chỉ trong một ngày, lưu là các khung giờ đã chọn), lý do bắt buộc; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Danh sách đơn ghi phạm vi bằng cùng một nhãn ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"). Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
 
 **4.7.2 — Kiểm xung đột đơn theo ngày và buổi / Check Leave Request Overlap**  
 `BE` · 1.5 MD · dep: 4.7.1  
