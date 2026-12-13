@@ -205,7 +205,6 @@ class StatTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  maxLines: 2,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white, height: 1.25),
                 ),
               ),
@@ -295,8 +294,9 @@ class _SolidTile extends StatelessWidget {
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
-        child: SizedBox(
-          height: 104,
+        // Cao tối thiểu 104; chữ hệ thống phóng to thì ô cao theo nội dung (TwoColumnGrid giữ hai ô cùng hàng bằng nhau).
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 104),
           child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 14, 14), child: child),
         ),
       ),

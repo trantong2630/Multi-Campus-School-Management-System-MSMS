@@ -120,19 +120,26 @@ class _LeaveListPageState extends ConsumerState<LeaveListPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.sm),
-            child: Row(
-              children: [
-                if (user.isParent) const ChildChip(),
-                const Spacer(),
-                FilterChip(
-                  label: const Text('Chờ duyệt'),
-                  selected: _pendingOnly,
-                  showCheckmark: false,
-                  selectedColor: AppColor.amberBg,
-                  side: const BorderSide(color: AppColor.border),
-                  onSelected: (v) => setState(() => _pendingOnly = v),
-                ),
-              ],
+            // Đủ chỗ thì chip con bên trái, "Chờ duyệt" bên phải; chữ hệ thống to không đủ chỗ thì "Chờ duyệt" xuống dòng.
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: user.isParent ? WrapAlignment.spaceBetween : WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  if (user.isParent) const ChildChip(),
+                  FilterChip(
+                    label: const Text('Chờ duyệt'),
+                    selected: _pendingOnly,
+                    showCheckmark: false,
+                    selectedColor: AppColor.amberBg,
+                    side: const BorderSide(color: AppColor.border),
+                    onSelected: (v) => setState(() => _pendingOnly = v),
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -162,6 +164,32 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
     );
   }
 
+  /// Khung ghim phải có chiều cao cố định: 150 ở cỡ chữ mặc định, cao hơn khi chữ hệ thống phóng to.
+  /// Đo từng dòng chữ thật vì Android 14+ phóng chữ không đều (chữ nhỏ phóng nhiều hơn chữ lớn).
+  double _headerHeight(BuildContext context) {
+    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Ág', style: base.merge(style)),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final h = painter.height;
+      painter.dispose();
+      return h;
+    }
+
+    final text =
+        line(const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)) +
+        line(const TextStyle(fontSize: 12.5)) +
+        line(const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)) +
+        line(const TextStyle(fontSize: 11.5));
+    // 4 + 8 khoảng đệm ngoài, 12 + 12 khoảng đệm thẻ, 10 khoảng cách trước hàng số, 2 phòng sai số làm tròn.
+    return math.max(150.0, text + 48);
+  }
+
   Widget _body(AttendanceSheet sheet) {
     final s = sheet.session;
     final readOnly = sheet.readOnlyReason != null || !s.canWrite;
@@ -184,7 +212,7 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
         SliverPersistentHeader(
           pinned: true,
           delegate: _StickyHeader(
-            height: 150,
+            height: _headerHeight(context),
             child: Container(
               color: AppColor.bg,
               padding: const EdgeInsets.fromLTRB(AppSpacing.screen, 4, AppSpacing.screen, 8),
