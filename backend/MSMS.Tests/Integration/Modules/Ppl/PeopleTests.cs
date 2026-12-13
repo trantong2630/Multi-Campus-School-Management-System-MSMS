@@ -126,7 +126,10 @@ public class PeopleTests(ApiFactory f)
     public async Task PPLP_10_And_11_Create_update_a_student_with_validation_boundaries()
     {
         var a = await OfficeAsync();
-        var ok = await a.PostAsync("/api/ppl/students", StudentBody());
+        var longNote = await a.PostAsync("/api/ppl/students", StudentBody(note: new string('x', 256)));
+        Assert.Equal(400, longNote.Status);   // cột ghi chú tối đa 255 ký tự: báo lỗi rõ, không vỡ máy chủ
+        Assert.Contains("Ghi chú", longNote.Message);
+        var ok = await a.PostAsync("/api/ppl/students", StudentBody(note: new string('x', 255)));
         Assert.Equal(200, ok.Status);
         Assert.Equal("Studying", ok.Body!["status"]!.GetValue<string>());
         var id = ok.Body["studentId"]!.GetValue<int>();
@@ -232,7 +235,10 @@ public class PeopleTests(ApiFactory f)
         var gid = g.Body!["parentId"]!.GetValue<int>();
         var cls = await w.NewClassAsync(w.CampusAId, "PG" + U(), 6);
         var (s, _) = await w.NewStudentAsync(cls, "HS phụ huynh " + U());
-        // PPLP-19: gán đại diện
+        // PPLP-19: gán đại diện; quan hệ tối đa 30 ký tự như cột lưu
+        var longRelation = await a.PutAsync($"/api/ppl/students/{s.PersonId}/guardian", new { existingParentId = gid, relationship = new string('x', 31) });
+        Assert.Equal(400, longRelation.Status);
+        Assert.Contains("Quan hệ", longRelation.Message);
         Assert.True((await a.PutAsync($"/api/ppl/students/{s.PersonId}/guardian", new { existingParentId = gid, relationship = "Bố" })).Ok);
         Assert.True(await f.WithDbAsync(db => db.ParentStudentLink.AnyAsync(l => l.ParentId == gid && l.StudentId == s.PersonId && l.IsPrimary)));
         Assert.Contains(s.FullName, (await a.GetAsync($"/api/ppl/guardians/{gid}/students")).Raw);

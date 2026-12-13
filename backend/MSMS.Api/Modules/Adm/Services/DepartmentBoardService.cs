@@ -48,7 +48,7 @@ public sealed class DepartmentBoardService(MsmsDbContext db, CurrentUser user, I
         var memberIds = staff.Select(s => s.StaffId).ToList();
 
         var absentToday = await db.TeacherAbsence.AsNoTracking()
-            .Where(a => a.FromDate <= today && a.ToDate >= today && memberIds.Contains(a.TeacherId))
+            .Where(a => a.Status == TeacherAbsenceService.Approved && a.FromDate <= today && a.ToDate >= today && memberIds.Contains(a.TeacherId))
             .Select(a => a.TeacherId).Distinct().ToListAsync();
         var absentDays = await OperationsSupport.AbsentDaysAsync(db, memberIds, current, today);
         var unmarked = await OperationsSupport.UnmarkedByTeacherAsync(db, classIds, current, today, subjectIds);

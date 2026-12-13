@@ -127,7 +127,7 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
             throw ApiException.BadRequest("Một lớp năm cũ xuất hiện hai lần trong danh sách kết chuyển.");
 
         var ids = r.Pairs.SelectMany(p => new[] { p.SourceClassId, p.TargetClassId ?? 0 }).Where(i => i != 0).Distinct().ToList();
-        var classes = await db.Class.Include(c => c.AcademicYear).Where(c => ids.Contains(c.ClassId)).ToDictionaryAsync(c => c.ClassId);
+        var classes = await db.Class.Include(c => c.AcademicYear).Include(c => c.Campus).Where(c => ids.Contains(c.ClassId)).ToDictionaryAsync(c => c.ClassId);
         var results = new List<RolloverMoveItemResult>();
         await using var tx = await db.Database.BeginTransactionAsync();
         foreach (var p in r.Pairs)
@@ -167,6 +167,8 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
                 if (p.TargetClassId is not int targetId || !classes.TryGetValue(targetId, out var target))
                     throw ApiException.BadRequest($"Lớp {source.Name}: chọn lớp năm mới cho học sinh lên lớp.");
                 if (!target.IsActive) throw ApiException.BadRequest($"Lớp {target.Name} đã ngừng hoạt động nên không chuyển học sinh vào được.");
+                if (target.CampusId != source.CampusId)
+                    throw ApiException.BadRequest($"Học sinh lớp {source.Name} lên lớp thì vào lớp cùng phân hiệu {source.Campus.Name}; lớp {target.Name} thuộc phân hiệu khác.");
                 if (target.AcademicYear.StartDate <= year.StartDate)
                     throw ApiException.BadRequest($"Lớp {target.Name} (năm học {target.AcademicYear.Name}) không thuộc năm học sau năm học {year.Name}.");
                 if (RolloverRules.NextGrade(source.GradeLevel) != target.GradeLevel)

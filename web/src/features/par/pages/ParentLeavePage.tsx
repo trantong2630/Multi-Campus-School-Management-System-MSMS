@@ -19,7 +19,7 @@ import type { LeaveRequestItem } from '../types';
 interface SubmitLeaveValues {
   studentId: number;
   scope: LeaveScopeValue;
-  reason?: string;
+  reason: string;
 }
 
 const ellipsisStyle: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
@@ -63,7 +63,7 @@ export function ParentLeavePage() {
 
   const handleSubmit = async (values: SubmitLeaveValues) => {
     const scope = leaveScopePayload(values.scope, slots.data ?? [])!;
-    await parApi.leave.submitLeaveRequest({ studentId: values.studentId, ...scope, reason: values.reason?.trim() || undefined });
+    await parApi.leave.submitLeaveRequest({ studentId: values.studentId, ...scope, reason: values.reason.trim() });
 
     setPage(1);
     void qc.invalidateQueries({ queryKey: ['par', 'leave', 'student', selectedStudentId] });
@@ -259,6 +259,7 @@ export function ParentLeavePage() {
         <Form.Item
           label="Lý do"
           name="reason"
+          rules={[{ required: true, whitespace: true, message: 'Nhập lý do xin nghỉ' }]}
         >
           <Input.TextArea
             rows={3}

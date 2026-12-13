@@ -84,7 +84,7 @@ export function ChangeGuardianModal({ student, onClose }: Props) {
             <Form.Item label="Email" name="email" rules={[{ type: 'email', message: 'Email chưa đúng định dạng.' }]}><Input maxLength={150} /></Form.Item>
           </>
         )}
-        <Form.Item label="Quan hệ với học sinh" name="relationship"><Input maxLength={50} placeholder="Ví dụ: Bố, Mẹ, Ông, Bà" /></Form.Item>
+        <Form.Item label="Quan hệ với học sinh" name="relationship"><Input maxLength={30} placeholder="Ví dụ: Bố, Mẹ, Ông, Bà" /></Form.Item>
       </Form>
     </Modal>
   );

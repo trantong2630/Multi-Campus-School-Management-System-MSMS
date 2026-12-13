@@ -89,4 +89,31 @@ public class AdmBoardTests(ApiFactory f)
         var member = dept.Body!["members"]!.AsArray().Single(x => x!["staffId"]!.GetValue<int>() == s.Absent.PersonId)!;
         Assert.Equal(2, member["absentDays"]!.GetValue<int>());   // hai màn hình cho cùng một con số
     }
+
+    [Fact]
+    public async Task ADM_16_Only_an_approved_leave_marks_a_department_member_absent_today()
+    {
+        await w.EnsureAsync();
+        f.Clock.Reset();
+        var s = await w.NewScenarioAsync();
+        var today = f.Clock.Today;
+        var head = await f.LoginAsync(s.Head.Username);
+        async Task<bool> AbsentTodayAsync()
+        {
+            var dept = await head.GetAsync("/api/adm/dashboard/department");
+            Assert.Equal(200, dept.Status);
+            return dept.Body!["members"]!.AsArray().Single(x => x!["staffId"]!.GetValue<int>() == s.Absent.PersonId)!["absentToday"]!.GetValue<bool>();
+        }
+        async Task AddAsync(string status) => await f.WithDbAsync(async db =>
+        {
+            db.TeacherAbsence.Add(new TeacherAbsence { TeacherId = s.Absent.PersonId, FromDate = today, ToDate = today, DeclaredByPersonId = s.Absent.PersonId, CreatedAt = f.Clock.Now, Status = status });
+            await db.SaveChangesAsync();
+        });
+
+        // Đơn mới gửi, bị từ chối hoặc đã rút thì thầy cô vẫn đi dạy.
+        foreach (var status in new[] { "Requested", "Rejected", "Withdrawn" }) await AddAsync(status);
+        Assert.False(await AbsentTodayAsync());
+        await AddAsync("Approved");
+        Assert.True(await AbsentTodayAsync());
+    }
 }

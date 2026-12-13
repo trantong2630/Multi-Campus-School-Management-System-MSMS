@@ -11,7 +11,7 @@ public static class Policies
     public const string PrincipalOrTeacher = nameof(PrincipalOrTeacher);   // xem các tiết của một đơn nghỉ: Hiệu trưởng hoặc chính giáo viên
     public const string OfficeStaff = nameof(OfficeStaff); // nhân viên hành chính: kết chuyển năm học (không đọc điểm và đánh giá)
     public const string PupilRecordManager = nameof(PupilRecordManager);   // ghi hồ sơ học sinh, phụ huynh: OfficeStaff, Principal, VicePrincipal (theo phân hiệu)
-    public const string PupilRecordReader = nameof(PupilRecordReader);     // đọc danh bạ học sinh, phụ huynh: SchoolAdmin (để tạo tài khoản), OfficeStaff, Principal, VicePrincipal
+    public const string PupilRecordReader = nameof(PupilRecordReader);     // đọc danh bạ học sinh, phụ huynh: OfficeStaff, Principal, VicePrincipal (School Admin tạo tài khoản qua danh bạ của IAM)
     public const string ClassPlacementManager = nameof(ClassPlacementManager);   // xếp lớp, chuyển lớp, cho rời lớp: VicePrincipal của phân hiệu
     public const string GradeReader = nameof(GradeReader); // sổ điểm, rèn luyện, kết quả học tập, xét duyệt cuối năm: Principal, VicePrincipal, Teacher (service giới hạn phạm vi); Admin và NVHC không có quyền điểm
     public const string GradeWindowManager = nameof(GradeWindowManager);   // hạn nhập điểm của học kỳ, mở lại hoặc đóng sổ điểm: Principal
@@ -52,7 +52,7 @@ public static class Policies
         o.AddPolicy(PupilRecordManager, p => p.RequireAuthenticatedUser().RequireClaim(CurrentUser.TypeClaim,
             AccountTypes.OfficeStaff, AccountTypes.Principal, AccountTypes.VicePrincipal));
         o.AddPolicy(PupilRecordReader, p => p.RequireAuthenticatedUser().RequireClaim(CurrentUser.TypeClaim,
-            AccountTypes.SchoolAdmin, AccountTypes.OfficeStaff, AccountTypes.Principal, AccountTypes.VicePrincipal));
+            AccountTypes.OfficeStaff, AccountTypes.Principal, AccountTypes.VicePrincipal));
         o.AddPolicy(ClassPlacementManager, p => p.RequireAuthenticatedUser().RequireClaim(CurrentUser.TypeClaim, AccountTypes.VicePrincipal));
         o.AddPolicy(GradeReader, p => p.RequireAuthenticatedUser().RequireClaim(CurrentUser.TypeClaim,
             AccountTypes.Principal, AccountTypes.VicePrincipal, AccountTypes.Teacher));

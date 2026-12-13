@@ -76,7 +76,7 @@ public sealed class ConversationService(
         var staffPersonId = currentUser.PersonId;
         var today = clock.Today;
 
-        var homeroomClassIds = await homeroomService.ListHomeroomClassIdsAsync(staffPersonId, today);
+        var homeroomClassIds = await homeroomService.ListCurrentHomeroomClassIdsAsync(staffPersonId, today);
 
         var teachingClassIds = (await responsibility.ForTeacherAsync(staffPersonId)).Select(x => x.ClassId);
 

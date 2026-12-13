@@ -170,6 +170,8 @@ public class RolloverTests(ApiFactory f)
         Assert.EndsWith("đã ngừng hoạt động nên không chuyển học sinh vào được.", (await office.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = src, targetClassId = inactive } } })).Message);
         var wrongGrade = await ClassInYear(toY, "8B1", 8);
         Assert.Contains("lên lớp thì vào lớp khối 7", (await office.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = src, targetClassId = wrongGrade } } })).Message);
+        var otherCampus = await ClassInYear(toY, "7C1", 7, w.CampusBId);
+        Assert.Contains("vào lớp cùng phân hiệu", (await office.PostAsync("/api/sch/rollover/move", new { pairs = new[] { new { sourceClassId = src, targetClassId = otherCampus } } })).Message);
         var years = await office.GetAsync($"/api/sch/rollover?fromYearId={toY}&toYearId={fromY}");
         Assert.StartsWith("Năm học đích (", years.Message);
         // ENR-15: lên lớp theo kết quả, em ở lại chờ xếp lớp khối cũ

@@ -54,6 +54,62 @@ public class StructureGuardTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task STR_14_Grade_of_a_class_changes_only_while_it_has_no_sessions_assignments_or_grades()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        // Lớp chỉ có học sinh: sửa khối khai nhầm được
+        var fresh = await w.NewClassAsync(w.CampusAId, "KN" + U(), 6);
+        await w.NewStudentAsync(fresh, "HS khối nhầm " + U());
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/classes/{fresh}", new { name = "KN" + U(), gradeLevel = 7 })).Status);
+        Assert.Equal(7, await f.WithDbAsync(db => db.Class.Where(c => c.ClassId == fresh).Select(c => (int)c.GradeLevel).SingleAsync()));
+        // Lớp đã có tiết học: không đổi khối, vẫn sửa tên được
+        var cls = s.ClassAId;
+        await w.NewSessionAsync(cls, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(3), 1);
+        var grade = await f.WithDbAsync(db => db.Class.Where(c => c.ClassId == cls).Select(c => c.GradeLevel).SingleAsync());
+        var blocked = await a.PutAsync($"/api/sch/classes/{cls}", new { name = "KD" + U(), gradeLevel = grade == 9 ? 8 : grade + 1 });
+        Assert.Equal(400, blocked.Status);
+        Assert.Contains("đã có tiết học nên không đổi khối được", blocked.Message);
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/classes/{cls}", new { name = "KD" + U(), gradeLevel = grade })).Status);
+    }
+
+    [Fact]
+    public async Task STR_20b_Homeroom_end_follows_the_year_end_and_a_late_appointment_blocks_shortening()
+    {
+        var a = await AdminAsync();
+        // Năm học không được trùng tên hay chồng khoảng với năm có sẵn (kể cả năm do lần chạy trước tạo): chọn năm còn trống.
+        var taken = await f.WithDbAsync(db => db.AcademicYear.Select(y => y.StartDate.Year).ToListAsync());
+        var by = Enumerable.Range(0, 400).Select(i => 2900 + i * 2).First(y => !taken.Any(t => Math.Abs(t - y) <= 1));
+        var (yearId, start, end, cls, early, late) = await f.WithDbAsync(async db =>
+        {
+            var y = new AcademicYear { Name = $"{by}-{by + 1}", StartDate = new DateOnly(by, 9, 5), EndDate = new DateOnly(by + 1, 5, 31), IsCurrent = false };
+            db.AcademicYear.Add(y);
+            await db.SaveChangesAsync();
+            var c = new Class { CampusId = w.CampusAId, AcademicYearId = y.AcademicYearId, Name = "NH" + U(), GradeLevel = 6, IsActive = true, CreatedAt = f.Clock.Now };
+            db.Class.Add(c);
+            await db.SaveChangesAsync();
+            var t1 = (await w.NewStaffAsync("GVCN 1 " + U(), "Teacher", w.CampusAId, null)).PersonId;
+            var t2 = (await w.NewStaffAsync("GVCN 2 " + U(), "Teacher", w.CampusAId, null)).PersonId;
+            var h1 = new HomeroomAssignment { ClassId = c.ClassId, StaffId = t1, StartDate = y.StartDate, EndDate = new DateOnly(by + 1, 4, 30), CreatedAt = f.Clock.Now };
+            var h2 = new HomeroomAssignment { ClassId = c.ClassId, StaffId = t2, StartDate = new DateOnly(by + 1, 5, 1), EndDate = y.EndDate, CreatedAt = f.Clock.Now };
+            db.HomeroomAssignment.AddRange(h1, h2);
+            await db.SaveChangesAsync();
+            return (y.AcademicYearId, y.StartDate, y.EndDate, c.ClassId, h1.Id, h2.Id);
+        });
+        string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
+        // Kéo dài năm học: bản kết thúc đúng ngày cuối năm đi theo, bản đã kết thúc sớm giữ nguyên.
+        var longer = end.AddDays(10);
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/academic-years/{yearId}", new { name = $"{by}-{by + 1}", startDate = Iso(start), endDate = Iso(longer) })).Status);
+        Assert.Equal(longer, await f.WithDbAsync(db => db.HomeroomAssignment.Where(h => h.Id == late).Select(h => h.EndDate).SingleAsync()));
+        Assert.Equal(new DateOnly(by + 1, 4, 30), await f.WithDbAsync(db => db.HomeroomAssignment.Where(h => h.Id == early).Select(h => h.EndDate).SingleAsync()));
+        // Rút ngắn tới trước ngày bắt đầu của bản chủ nhiệm sau: chặn.
+        var blocked = await a.PutAsync($"/api/sch/academic-years/{yearId}", new { name = $"{by}-{by + 1}", startDate = Iso(start), endDate = Iso(new DateOnly(by + 1, 4, 20)) });
+        Assert.Equal(400, blocked.Status);
+        Assert.Contains("Hủy lịch hẹn đó trước", blocked.Message);
+        Assert.NotEqual(0, cls);
+    }
+
+    [Fact]
     public async Task STR_17_A_period_slot_used_by_sessions_cannot_be_deactivated()
     {
         var a = await AdminAsync();

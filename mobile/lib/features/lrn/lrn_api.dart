@@ -39,7 +39,7 @@ class AssignmentItem {
     correctCount: j.intOrNull('correctCount'),
   );
 
-  /// Phụ huynh: suy State từ Submitted và hạn nộp.
+  /// Phụ huynh: suy State từ Submitted.
   factory AssignmentItem.child(Json j) {
     final due = j.date('dueAt');
     final submitted = j.flag('submitted');
@@ -52,7 +52,8 @@ class AssignmentItem {
       dueAt: due,
       durationMinutes: null,
       questionCount: j.integer('questionCount'),
-      state: submitted ? 'Submitted' : (due.isBefore(DateTime.now()) ? 'NotSubmitted' : 'Open'),
+      // Backend chỉ trả bài đã nộp hoặc đã quá hạn thực tế, nên bài chưa nộp luôn là Không nộp.
+      state: submitted ? 'Submitted' : 'NotSubmitted',
       submittedAt: j.dateOrNull('submittedAt'),
       score: j.dbl('score'),
       correctCount: j.intOrNull('correctCount'),

@@ -40,9 +40,17 @@ public sealed class GradeAccess(MsmsDbContext db, CurrentUser user, ScopeResolve
         return teachers.Where(t => t.Value.Contains(user.PersonId)).Select(t => t.Key).ToHashSet();
     }
 
-    /// <summary>Giáo viên chủ nhiệm lớp tại một ngày (mặc định hôm nay; sau khi năm học kết thúc thì xét ngày cuối năm).</summary>
-    public Task<bool> IsHomeroomAsync(int classId, DateOnly on) =>
-        db.HomeroomAssignment.AnyAsync(h => h.ClassId == classId && h.StaffId == user.PersonId && h.StartDate <= on && (h.EndDate == null || h.EndDate >= on));
+    /// <summary>
+    /// Giáo viên chủ nhiệm lớp tại một ngày (hôm nay kẹp trong năm học: năm chưa bắt đầu thì ngày đầu năm, đã kết thúc thì ngày cuối năm). Xét hôm nay
+    /// thì kết thúc hôm nay là đã mất quyền (BR-09, như mọi màn khác); xét ngày khác thì tra cứu theo ngày, để chủ nhiệm cũ còn xem lại được lớp của năm đã kết thúc.
+    /// </summary>
+    public Task<bool> IsHomeroomAsync(int classId, DateOnly on)
+    {
+        var today = clock.Today;
+        return on == today
+            ? db.HomeroomAssignment.Where(EffectivePeriod.CurrentResponsibility<HomeroomAssignment>(today)).AnyAsync(h => h.ClassId == classId && h.StaffId == user.PersonId)
+            : db.HomeroomAssignment.AnyAsync(h => h.ClassId == classId && h.StaffId == user.PersonId && h.StartDate <= on && (h.EndDate == null || h.EndDate >= on));
+    }
 
     /// <summary>Quản lý đọc được lớp: Hiệu trưởng toàn trường; hiệu phó phân hiệu mình phụ trách.</summary>
     public async Task<bool> ManagerSeesAsync(int campusId) => user.AccountType switch

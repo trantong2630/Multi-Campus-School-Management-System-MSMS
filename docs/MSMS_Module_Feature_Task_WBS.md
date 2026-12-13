@@ -210,7 +210,7 @@ Xem các năm học đã khai, khoảng thời gian, hai học kỳ và năm nà
 
 **4.2.13 — Tạo năm học / Create Academic Year**  
 `BE + Web` · 1 MD · dep: 4.2.12  
-Khai năm học với tên duy nhất, ngày bắt đầu và ngày kết thúc; khoảng thời gian không chồng năm học nào đã có. Năm học đầu tiên tự thành hiện hành. Sửa tên và khoảng thời gian được khi học kỳ và ngày nghỉ đã khai vẫn nằm trong khoảng mới; xóa được năm học nhập nhầm khi chưa có lớp, ngày nghỉ hay thời khóa biểu nào gắn vào và không phải năm hiện hành. Ngày bắt đầu là ngày hiệu lực mặc định của việc xếp lớp khi import học sinh (BR-08, BR-11).
+Khai năm học với tên duy nhất, ngày bắt đầu và ngày kết thúc; khoảng thời gian không chồng năm học nào đã có. Năm học đầu tiên tự thành hiện hành. Sửa tên và khoảng thời gian được khi học kỳ và ngày nghỉ đã khai vẫn nằm trong khoảng mới; đổi ngày kết thúc thì bản chủ nhiệm đang kết thúc đúng ngày cuối năm cũ đi theo ngày mới, rút ngắn tới trước ngày bắt đầu của một bản chủ nhiệm thì bị chặn (BR-09); xóa được năm học nhập nhầm khi chưa có lớp, ngày nghỉ hay thời khóa biểu nào gắn vào và không phải năm hiện hành. Ngày bắt đầu là ngày hiệu lực mặc định của việc xếp lớp khi import học sinh (BR-08, BR-11).
 
 **4.2.14 — Đặt năm học hiện hành / Set Current Academic Year**  
 `BE + Web` · 0.5 MD · dep: 4.2.13  
@@ -270,7 +270,7 @@ Khai lớp thuộc một phân hiệu đang hoạt động và một năm học,
 
 **4.2.27 — Cập nhật lớp / Update Class**  
 `BE + Web` · 0.5 MD · dep: 4.2.26  
-Sửa tên lớp và khối trong cùng phân hiệu và năm học.
+Sửa tên lớp và khối trong cùng phân hiệu và năm học. Khối chỉ đổi được khi lớp chưa có tiết học, bài tập, điểm, rèn luyện hay kết quả năm học và năm học chưa kết thúc; lớp chỉ có học sinh vẫn đổi được (BR-07).
 
 **4.2.28 — Ngừng hoạt động lớp / Deactivate Class**  
 `BE + Web` · 0.5 MD · dep: 4.2.26  
@@ -398,7 +398,7 @@ Một ô sai là không ghi gì; thiếu hoặc sai định dạng số định 
 `BE + Web + Mobile` · 1.5 MD · dep: 4.1.4  
 Xem hồ sơ học sinh cùng lớp đang học, phân hiệu, phụ huynh đại diện và trạng thái Đang học / Đã chuyển trường / Đã tốt nghiệp. Principal xem toàn trường, Vice Principal chỉ học sinh của phân hiệu mình phụ trách.
 
-Bấm tên một học sinh mở trang **Hồ sơ học sinh** (chỉ xem): thông tin cá nhân (ngày sinh, giới tính, số định danh, điện thoại, địa chỉ, ngày nhập học, ngày rời trường), ghi chú đặt nổi bật, lớp và phân hiệu hiện tại, phụ huynh đại diện kèm quan hệ và số điện thoại, và lịch sử lớp qua các năm kèm lý do rời lớp. Không có kết quả bài tập. School Admin, Principal và Vice Principal mở từ danh bạ; giáo viên chủ nhiệm mở từ Danh sách học sinh (4.2.29) và chỉ mở được học sinh từng học ở lớp đang chủ nhiệm. Học sinh ngoài phạm vi báo không tìm thấy. Sửa hồ sơ và đổi phụ huynh vẫn làm ở danh bạ. Danh bạ chỉ có trên web; mobile chỉ có trang Hồ sơ học sinh cho chủ nhiệm, kèm nút mở Báo cáo tuần của em (4.7.13).
+Bấm tên một học sinh mở trang **Hồ sơ học sinh** (chỉ xem): thông tin cá nhân (ngày sinh, giới tính, số định danh, điện thoại, địa chỉ, ngày nhập học, ngày rời trường), ghi chú đặt nổi bật, lớp và phân hiệu hiện tại, phụ huynh đại diện kèm quan hệ và số điện thoại, và lịch sử lớp qua các năm kèm lý do rời lớp. Không có kết quả bài tập. Nhân viên hành chính, Principal và Vice Principal mở từ danh bạ; giáo viên chủ nhiệm mở từ Danh sách học sinh (4.2.29) và chỉ mở được học sinh từng học ở lớp đang chủ nhiệm. Học sinh ngoài phạm vi báo không tìm thấy. Sửa hồ sơ và đổi phụ huynh vẫn làm ở danh bạ. Danh bạ chỉ có trên web; mobile chỉ có trang Hồ sơ học sinh cho chủ nhiệm, kèm nút mở Báo cáo tuần của em (4.7.13).
 
 **4.3.13 — Tìm kiếm và lọc học sinh / Search and Filter Pupils**  
 `BE + Web` · 1 MD · dep: 4.3.12  
@@ -850,7 +850,7 @@ Tổng điểm các phần đúng 10 và chia câu không dư thiếu; phần c�
 
 **4.7.1 — Gửi đơn xin nghỉ / Submit Leave Request**  
 `BE + Web + Mobile` · 2 MD · dep: 4.3.25, 4.3.30  
-Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Dùng chung khung chọn phạm vi với đơn nghỉ của giáo viên (4.4.25): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (ba kiểu sau chỉ trong một ngày, lưu là các khung giờ đã chọn), kèm lý do; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Danh sách đơn ghi phạm vi bằng cùng một nhãn ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"). Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
+Chỉ Parent gửi, chỉ cho con được liên kết đang học ở một lớp. Dùng chung khung chọn phạm vi với đơn nghỉ của giáo viên (4.4.25): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (ba kiểu sau chỉ trong một ngày, lưu là các khung giờ đã chọn), lý do bắt buộc; ngày bắt đầu phải ≥ hôm nay và ngày kết thúc không trước ngày bắt đầu. Danh sách đơn ghi phạm vi bằng cùng một nhãn ("Cả ngày", "Buổi sáng", "Tiết 2, 3 chiều"). Khi gửi, đơn ghi lại lớp học sinh đang học (BR-19).
 
 **4.7.2 — Kiểm xung đột đơn theo ngày và buổi / Check Leave Request Overlap**  
 `BE` · 1.5 MD · dep: 4.7.1  

@@ -52,7 +52,7 @@ export interface CreateLeaveRequestInput {
   toDate: string;
   /** Trống là nghỉ cả ngày trong khoảng ngày; có thì là mã khung giờ của một ngày. */
   slotIds?: number[];
-  reason?: string;
+  reason: string;
 }
 
 /**
