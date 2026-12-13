@@ -240,8 +240,8 @@ SA ghi dữ liệu của module, trừ xếp lớp (HP, phân hiệu mình) và 
 | ID | Feature | Nội dung chính | Ghi | Đọc | BR |
 | --- | --- | --- | --- | --- | --- |
 | PPL-01 | Danh bạ cán bộ | Hồ sơ cán bộ (kèm bằng cấp, chuyên môn giảng dạy, nơi đào tạo, năm tốt nghiệp và ngày vào làm), import Excel, gán viết tắt giáo viên; trang Hồ sơ cán bộ chỉ xem gồm thông tin cá nhân và bằng cấp, trách nhiệm đang giữ và đã kết thúc, giảng dạy học kỳ hiện hành | SA | HT, HP | BR-03, 10, 11 |
-| PPL-02 | Danh bạ học sinh | Hồ sơ học sinh (kèm khối chờ xếp lớp và điểm khảo sát đầu vào), import kèm phụ huynh và xếp lớp nếu có tên lớp, chuyển trường, tốt nghiệp (khối cuối cấp); trang Hồ sơ học sinh chỉ xem gồm thông tin cá nhân, ghi chú, phụ huynh đại diện, lịch sử lớp và kết quả học tập các năm | NVHC, HT, HP (phân hiệu mình) | SA, CN 📱 (hồ sơ học sinh lớp mình) | BR-03, 10, 11 |
-| PPL-03 | Danh bạ phụ huynh & Liên kết | Hồ sơ phụ huynh; mỗi học sinh một phụ huynh đại diện, một phụ huynh nhiều con; đổi phụ huynh đại diện | NVHC, HT, HP (phân hiệu mình) | SA | BR-10 |
+| PPL-02 | Danh bạ học sinh | Hồ sơ học sinh (kèm khối chờ xếp lớp và điểm khảo sát đầu vào), import kèm phụ huynh và xếp lớp nếu có tên lớp, chuyển trường, tốt nghiệp (khối cuối cấp); trang Hồ sơ học sinh chỉ xem gồm thông tin cá nhân, ghi chú, phụ huynh đại diện, lịch sử lớp và kết quả học tập các năm | NVHC, HT, HP (phân hiệu mình) | CN 📱 (hồ sơ học sinh lớp mình) | BR-03, 10, 11 |
+| PPL-03 | Danh bạ phụ huynh & Liên kết | Hồ sơ phụ huynh; mỗi học sinh một phụ huynh đại diện, một phụ huynh nhiều con; đổi phụ huynh đại diện | NVHC, HT, HP (phân hiệu mình) | — | BR-10 |
 | PPL-04 | Trách nhiệm | Gán và thay phụ trách phân hiệu, tổ trưởng, chủ nhiệm; cảnh báo lớp chưa có chủ nhiệm | HT | HP, cán bộ (phần của mình) | BR-09 |
 
 ### SCD — Timetable & Teaching Schedule (4)
