@@ -168,29 +168,33 @@ class _WeekStrip extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: isSel ? AppColor.green700 : AppColor.border, width: isSel ? 2 : 1),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(Fmt.weekdayShort(d), style: TextStyle(fontSize: 12, color: isToday ? Colors.white : AppColor.text3)),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${d.day}',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: fg),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var k = 0; k < count.clamp(0, 4); k++)
-                              Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 1),
-                                width: 4,
-                                height: 4,
-                                decoration: BoxDecoration(color: isToday ? Colors.white : AppColor.green500, shape: BoxShape.circle),
-                              ),
-                          ],
-                        ),
-                      ],
+                    // Ô ngày có kích thước cố định: chữ chỉ phóng tới 1.3 lần để không tràn đáy khi chữ hệ thống rất to.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(Fmt.weekdayShort(d), style: TextStyle(fontSize: 12, color: isToday ? Colors.white : AppColor.text3)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${d.day}',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: fg),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var k = 0; k < count.clamp(0, 4); k++)
+                                Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                                  width: 4,
+                                  height: 4,
+                                  decoration: BoxDecoration(color: isToday ? Colors.white : AppColor.green500, shape: BoxShape.circle),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
