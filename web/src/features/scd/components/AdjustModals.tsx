@@ -44,7 +44,7 @@ export function ChangeTeacherModal({ session, className, onClose, onDone }: Chan
         Giáo viên hiện tại: <strong>{session?.teacherName ?? '—'}</strong>. Chỉ đổi lịch dạy của riêng tiết này, không đổi phụ trách chuyên môn.
       </p>
       <Form.Item name="teacherId" label="Giáo viên mới" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
-        {session && <TeacherSelect date={session.date} slotId={session.periodSlotId} excludeSessionId={session.sessionId} />}
+        {session && <TeacherSelect date={session.date} slotId={session.periodSlotId} excludeSessionId={session.sessionId} subjectId={session.subjectId} />}
       </Form.Item>
     </FormModal>
   );
@@ -78,6 +78,7 @@ export function MakeUpModal({ target, onClose, onDone }: { target: MakeUpTarget 
   });
   const date = Form.useWatch('date', form);
   const slotId = Form.useWatch('periodSlotId', form);
+  const subjectId = Form.useWatch('subjectId', form);
 
   const submit = async (v: MakeUpValues) => {
     const res = await scdApi.addMakeUp({
@@ -111,7 +112,7 @@ export function MakeUpModal({ target, onClose, onDone }: { target: MakeUpTarget 
         />
       </Form.Item>
       <Form.Item name="teacherId" label="Giáo viên" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
-        <TeacherSelect date={date ? toDateString(date) : undefined} slotId={slotId} />
+        <TeacherSelect date={date ? toDateString(date) : undefined} slotId={slotId} subjectId={subjectId} />
       </Form.Item>
     </FormModal>
   );

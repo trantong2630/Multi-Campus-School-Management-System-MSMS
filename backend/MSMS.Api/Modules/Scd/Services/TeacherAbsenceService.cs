@@ -254,7 +254,8 @@ public sealed class TeacherAbsenceService(
                         && departments.Contains(s.TeacherAbsence.Teacher.DepartmentId.Value) && s.TeacherAbsence.TeacherId != user.PersonId));
     }
 
-    private async Task<TeachingSession> LoadDepartmentSessionAsync(long sessionId)
+    /// <summary>Tiết Chờ xử lý của giáo viên thuộc tổ người gọi làm tổ trưởng, kèm tổ đó (tổ của giáo viên vắng).</summary>
+    private async Task<(TeachingSession Session, int DepartmentId)> LoadDepartmentSessionAsync(long sessionId)
     {
         var departments = await RequireHeadAsync();
         var s = await support.LoadSessionAsync(sessionId);
@@ -265,16 +266,25 @@ public sealed class TeacherAbsenceService(
             throw ApiException.Forbidden("Tiết trong đơn nghỉ của chính bạn do hiệu phó phân hiệu xử lý.");
         if (absent?.DepartmentId is not { } d || !departments.Contains(d))
             throw ApiException.Forbidden("Chỉ xử lý tiết của giáo viên thuộc tổ mình làm tổ trưởng.");
-        return s;
+        return (s, d);
     }
 
-    /// <summary>Gợi ý cho tổ trưởng: giáo viên cùng tổ với môn của tiết, rảnh, không nghỉ; tối đa 10, sắp theo tên.</summary>
-    public async Task<List<TeacherAvailabilityDto>> DepartmentSuggestionsAsync(long sessionId) =>
-        await SuggestForAsync(await LoadDepartmentSessionAsync(sessionId));
+    /// <summary>Gợi ý cho tổ trưởng: chỉ giáo viên trong tổ mình, rảnh, không nghỉ; tối đa 10, đúng chuyên môn trước (BR-16).</summary>
+    public async Task<List<TeacherAvailabilityDto>> DepartmentSuggestionsAsync(long sessionId)
+    {
+        var (s, department) = await LoadDepartmentSessionAsync(sessionId);
+        return await SuggestForAsync(s, department);
+    }
 
-    /// <summary>Tổ trưởng xử lý ngay một tiết Chờ xử lý của giáo viên tổ mình: dạy thay hoặc hủy. Áp ngay, kèm thông báo và email.</summary>
-    public async Task<AdjustResultDto> ResolveForDepartmentAsync(long sessionId, ResolvePendingRequest r) =>
-        await ApplyResolveAsync(await LoadDepartmentSessionAsync(sessionId), r);
+    /// <summary>
+    /// Tổ trưởng xử lý ngay một tiết Chờ xử lý của giáo viên tổ mình: dạy thay hoặc hủy. Áp ngay, kèm thông báo và email.
+    /// Người dạy thay phải thuộc tổ mình; cần người tổ khác thì hiệu phó điều động (BR-16).
+    /// </summary>
+    public async Task<AdjustResultDto> ResolveForDepartmentAsync(long sessionId, ResolvePendingRequest r)
+    {
+        var (s, department) = await LoadDepartmentSessionAsync(sessionId);
+        return await ApplyResolveAsync(s, r, department);
+    }
 
     // ---------------------------------------------------------------- Hiệu phó: tiết Chờ xử lý không có tổ trưởng lo
     /// <summary>Tiết Chờ xử lý của phân hiệu từ hôm nay trở đi (Hiệu trưởng, hiệu phó đọc); tiết đã qua bị khóa nên không còn trong danh sách.</summary>
@@ -309,17 +319,27 @@ public sealed class TeacherAbsenceService(
     }
 
     // ---------------------------------------------------------------- Dùng chung
-    private async Task<List<TeacherAvailabilityDto>> SuggestForAsync(TeachingSession s)
+    /// <summary>
+    /// Người rảnh, không nghỉ: hiệu phó thấy người cùng tổ với môn của tiết hoặc đúng chuyên môn môn đó (kể cả khác tổ, khác phân hiệu);
+    /// tổ trưởng (<paramref name="onlyDepartment"/>) chỉ thấy người trong tổ mình. Đúng chuyên môn lên trước, trái chuyên môn xuống cuối.
+    /// </summary>
+    private async Task<List<TeacherAvailabilityDto>> SuggestForAsync(TeachingSession s, int? onlyDepartment = null)
     {
         EnsurePending(s);
         await support.EnsureNotLockedAsync(s);
-        var departmentId = s.Subject.DepartmentId;
+        var departmentId = onlyDepartment ?? s.Subject.DepartmentId;
         var sameDepartment = (await db.StaffProfile.AsNoTracking().Where(t => t.DepartmentId == departmentId).Select(t => t.StaffId).ToListAsync()).ToHashSet();
+        var specializations = await Specializations.MapAsync(db);
         var all = await support.AvailabilityAsync(s.SessionDate, s.PeriodSlot, s.SessionId);
-        return all.Where(t => !t.Busy && !t.Absent && sameDepartment.Contains(t.TeacherId)).Take(10).ToList();
+        return all.Where(t => !t.Busy && !t.Absent
+                              && (sameDepartment.Contains(t.TeacherId)
+                                  || (onlyDepartment is null && Specializations.Matches(specializations, t.TeacherId, s.SubjectId))))
+            .OrderBy(t => Specializations.Rank(specializations, t.TeacherId, s.SubjectId))
+            .Take(10).ToList();
     }
 
-    private async Task<AdjustResultDto> ApplyResolveAsync(TeachingSession s, ResolvePendingRequest r)
+    /// <summary><paramref name="onlyDepartment"/>: tổ trưởng xử lý thì người dạy thay phải thuộc tổ này.</summary>
+    private async Task<AdjustResultDto> ApplyResolveAsync(TeachingSession s, ResolvePendingRequest r, int? onlyDepartment = null)
     {
         EnsurePending(s);
         await support.EnsureNotLockedAsync(s);
@@ -328,6 +348,8 @@ public sealed class TeacherAbsenceService(
             var teacherId = r.TeacherId ?? throw ApiException.BadRequest("Chọn giáo viên dạy thay.");
             var teacher = await support.EnsureEligibleTeacherAsync(teacherId);
             var name = teacher.Staff.FullName;
+            if (onlyDepartment is { } dept && teacher.DepartmentId != dept)
+                throw ApiException.BadRequest($"{name} không thuộc tổ của bạn. Tổ trưởng chỉ chọn người dạy thay trong tổ; cần người tổ khác thì báo hiệu phó.");
             await support.EnsureTeacherFreeAsync(teacherId, name, s.SessionDate, s.PeriodSlotId, s.SessionId);
             await support.EnsureTeacherNotAbsentAsync(teacherId, name, s.SessionDate, s.PeriodSlot);
             audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.ResolvePendingSubstitute, [s.SessionId],

@@ -548,7 +548,7 @@ Một transaction, hai bước: xóa mọi tiết của các lớp có trong b�
 
 **4.4.12 — Thêm, đổi giáo viên, xóa tiết trên bản nháp / Add, Reassign, Remove Lesson in Draft**  
 `BE + Web` · 2.5 MD · dep: 4.4.6  
-Nhấp vào ô của lưới nháp: ô trống thì chọn môn (môn đang dùng của trường) và giáo viên để thêm tiết; ô có tiết thì đổi giáo viên hoặc xóa tiết. Giáo viên phải có viết tắt và là Teacher không bị khóa. Thao tác gây xung đột vẫn lưu và viền đỏ ô (BR-12, BR-13).
+Nhấp vào ô của lưới nháp: ô trống thì chọn môn (môn đang dùng của trường) và giáo viên để thêm tiết; ô có tiết thì đổi giáo viên hoặc xóa tiết. Giáo viên phải có viết tắt và là Teacher không bị khóa. Danh sách giáo viên gồm người cùng tổ với môn và người đúng chuyên môn môn đó, đúng chuyên môn lên trước, kèm nhãn Đúng hoặc Trái chuyên môn. Thao tác gây xung đột vẫn lưu và viền đỏ ô; ô giáo viên trái chuyên môn được gạch chân cam và đếm ở cột bên, không chặn phát hành (BR-10, BR-12, BR-13).
 
 **4.4.13 — Gửi thông báo chung sau Phát hành / Notify After Publish**  
 `BE` · 0.5 MD · dep: 4.4.11  
@@ -582,7 +582,7 @@ Chế độ "Điều chỉnh" ngay trên màn hình Lịch dạy của Vice Prin
 
 **4.4.20 — Đổi giáo viên của tiết / Change Lesson Teacher**  
 `BE + Web` · 1.5 MD · dep: 4.4.19  
-Thay giáo viên của một tiết chưa bị khóa. KHÔNG đổi phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành, 4.4.35) và vẫn kiểm xung đột lịch (BR-13, BR-14, BR-15).
+Thay giáo viên của một tiết chưa bị khóa. KHÔNG đổi phụ trách chuyên môn (tính từ thời khóa biểu đã phát hành, 4.4.35) và vẫn kiểm xung đột lịch (BR-13, BR-14, BR-15). Danh sách giáo viên toàn trường đưa người đúng chuyên môn môn của tiết lên trước, kèm nhãn Đúng hoặc Trái chuyên môn; không chặn (BR-10).
 
 **4.4.21 — Hủy tiết / Cancel Lesson**  
 `BE + Web` · 1 MD · dep: 4.4.19  
@@ -590,7 +590,7 @@ Thay giáo viên của một tiết chưa bị khóa. KHÔNG đổi phụ trách
 
 **4.4.22 — Thêm tiết bù / Add Make-up Lesson**  
 `BE + Web` · 1.5 MD · dep: 4.4.19  
-Tạo tiết mới ở một (ngày, khung giờ) trống của lớp, chọn môn và giáo viên; ngày phải là ngày học của phân hiệu, ≥ hôm nay và trong một học kỳ của năm học. Tiết bù là một tiết thêm mới, không liên kết với tiết đã hủy nào. Đổi giờ một tiết = hủy tiết cũ + thêm tiết bù (BR-15).
+Tạo tiết mới ở một (ngày, khung giờ) trống của lớp, chọn môn và giáo viên; ngày phải là ngày học của phân hiệu, ≥ hôm nay và trong một học kỳ của năm học. Tiết bù là một tiết thêm mới, không liên kết với tiết đã hủy nào. Đổi giờ một tiết = hủy tiết cũ + thêm tiết bù (BR-15). Chọn môn trước thì danh sách giáo viên đưa người đúng chuyên môn lên trước, kèm nhãn Đúng hoặc Trái chuyên môn; không chặn (BR-10).
 
 **4.4.23 — Đặt nguồn tiết thành Chỉnh tay / Mark Lesson as Manually Adjusted**  
 `BE` · 0.5 MD · dep: 4.4.20, 4.4.21, 4.4.22  
@@ -618,7 +618,7 @@ Danh sách tiết Chờ xử lý chưa kết thúc theo phân hiệu (Vice Princ
 
 **4.4.28 — Xem gợi ý giáo viên rảnh / View Free Teacher Suggestions**  
 `BE + Web` · 2 MD · dep: 4.4.27  
-Teacher đủ điều kiện dạy, cùng tổ chuyên môn với môn của tiết, không có tiết Đã xếp lịch tại (ngày, khung giờ) đó ở bất kỳ phân hiệu nào và không có đơn nghỉ đã duyệt phủ ngày và tiết đó. Danh sách sắp theo tên, tối đa 10 người; không xếp hạng ưu tiên.
+Teacher đủ điều kiện dạy — tổ trưởng chỉ thấy và chỉ chọn được người trong tổ của giáo viên nghỉ (chọn người tổ khác bị từ chối); Vice Principal thấy người cùng tổ chuyên môn với môn của tiết hoặc có môn đó trong chuyên môn giảng dạy (kể cả khác tổ, khác phân hiệu) — không có tiết Đã xếp lịch tại (ngày, khung giờ) đó ở bất kỳ phân hiệu nào và không có đơn nghỉ đã duyệt phủ ngày và tiết đó. Tối đa 10 người, đúng chuyên môn trước, chưa khai chuyên môn ở giữa, trái chuyên môn cuối, trong cùng nhóm sắp theo tên; mỗi người gắn nhãn Đúng chuyên môn hoặc Trái chuyên môn (BR-10).
 
 **4.4.29 — Xử lý tiết chờ bằng cách chọn giáo viên dạy thay / Resolve by Substitute Teacher**  
 `BE + Web` · 2 MD · dep: 4.4.28  

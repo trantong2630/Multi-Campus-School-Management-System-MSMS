@@ -343,4 +343,91 @@ public class TeacherLeaveTests
 
         Assert.Equal("Cancelled", env.S(lit).Status);
     }
+
+    // ---------------------------------------------------------------- Chuyên môn khi chọn người dạy (chỉ xếp hạng, không chặn)
+
+    private static void Specialize(Env env, int teacherId, params int[] subjectIds)
+    {
+        env.Db.StaffSpecialization.AddRange(subjectIds.Select(s => new StaffSpecialization { StaffId = teacherId, SubjectId = s }));
+        env.Db.SaveChanges();
+    }
+
+    [Fact(DisplayName = "SCD | Dạy thay | Chuyên môn | đúng chuyên môn lên trước, chưa khai ở giữa, trái chuyên môn xuống cuối")]
+    public async Task Suggestions_RankBySpecialization()
+    {
+        var (env, s1, _, _) = Create();
+        Specialize(env, NotHead, LitSubject);   // cùng tổ Toán nhưng chuyên môn Văn
+        Specialize(env, MathB, MathSubject);
+        await ApprovedLeaveAsync(env, MathA);
+
+        var ids = (await env.HeadSvc.DepartmentSuggestionsAsync(s1)).Select(t => t.TeacherId).ToList();
+
+        Assert.Equal(MathB, ids[0]);
+        Assert.Equal(NotHead, ids[^1]);
+        Assert.True(ids.IndexOf(Head) < ids.IndexOf(NotHead));
+        Assert.DoesNotContain(LitTeacher, ids);   // khác tổ, không có chuyên môn Toán
+    }
+
+    [Fact(DisplayName = "SCD | Dạy thay | Hiệu phó | giáo viên tổ khác nhưng đúng chuyên môn cũng được gợi ý và chọn được")]
+    public async Task Vice_SuggestionsIncludeSpecialistFromOtherDepartment()
+    {
+        var (env, _, _, lit) = Create();
+        Specialize(env, MathB, MathSubject, LitSubject);   // tổ Toán nhưng dạy được cả Văn
+        await ApprovedLeaveAsync(env, LitTeacher);          // tổ Văn không có tổ trưởng nên hiệu phó xử lý
+
+        var list = await env.Vice1Svc.SuggestionsAsync(lit);
+        Assert.Equal(MathB, list[0].TeacherId);
+        Assert.Equal([MathSubject, LitSubject], list[0].SubjectIds!.Order());
+
+        await env.Vice1Svc.ResolveAsync(lit, Sub(MathB));
+        Assert.Equal(("Scheduled", (int?)MathB), (env.S(lit).Status, env.S(lit).TeacherId));
+    }
+
+    [Fact(DisplayName = "SCD | Dạy thay | Tổ trưởng | gợi ý chỉ gồm giáo viên trong tổ, kể cả khi người tổ khác đúng chuyên môn")]
+    public async Task Head_SuggestionsOnlyOwnDepartment()
+    {
+        var (env, s1, _, _) = Create();
+        Specialize(env, LitTeacher, LitSubject, MathSubject);
+        await ApprovedLeaveAsync(env, MathA);
+
+        var ids = (await env.HeadSvc.DepartmentSuggestionsAsync(s1)).Select(t => t.TeacherId).ToList();
+
+        Assert.DoesNotContain(LitTeacher, ids);
+        Assert.Contains(MathB, ids);
+    }
+
+    [Fact(DisplayName = "SCD | Dạy thay | Tổ trưởng | chọn người tổ khác thì bị từ chối, tiết vẫn Chờ xử lý")]
+    public async Task Head_ResolveWithOtherDepartmentTeacher_Rejected()
+    {
+        var (env, s1, _, _) = Create();
+        Specialize(env, LitTeacher, MathSubject);
+        await ApprovedLeaveAsync(env, MathA);
+
+        Assert.Contains("không thuộc tổ", await MessageOf(() => env.HeadSvc.ResolveForDepartmentAsync(s1, Sub(LitTeacher))));
+        Assert.Equal(("Pending", (int?)null), (env.S(s1).Status, env.S(s1).TeacherId));
+    }
+
+    [Fact(DisplayName = "SCD | Dạy thay | Chuyên môn | chọn người trái chuyên môn vẫn xử lý được tiết")]
+    public async Task Resolve_WithOffSpecializationTeacher_Succeeds()
+    {
+        var (env, s1, _, _) = Create();
+        Specialize(env, NotHead, LitSubject);
+        await ApprovedLeaveAsync(env, MathA);
+
+        await env.HeadSvc.ResolveForDepartmentAsync(s1, Sub(NotHead));
+
+        Assert.Equal(("Scheduled", (int?)NotHead), (env.S(s1).Status, env.S(s1).TeacherId));
+    }
+
+    [Fact(DisplayName = "SCD | Đổi giáo viên, tiết bù | Chuyên môn | danh sách giáo viên toàn trường kèm môn chuyên môn")]
+    public async Task Availability_IncludesSpecializations()
+    {
+        var (env, _, _, _) = Create();
+        Specialize(env, MathB, MathSubject);
+
+        var list = await env.Adjust1.AvailableTeachersAsync(Monday, Slot1, null);
+
+        Assert.Equal([MathSubject], list.Single(t => t.TeacherId == MathB).SubjectIds!);
+        Assert.Empty(list.Single(t => t.TeacherId == NotHead).SubjectIds!);
+    }
 }

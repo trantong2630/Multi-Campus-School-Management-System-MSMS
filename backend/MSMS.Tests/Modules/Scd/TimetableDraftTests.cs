@@ -233,4 +233,60 @@ public class TimetableDraftTests
         Assert.Equal(403, ex.StatusCode);
         Assert.NotNull(await f.Db.TimetableVersion.FindAsync(DraftId));
     }
+
+    // ---------------------------------------------------------------- Chuyên môn giảng dạy (chỉ cảnh báo, không chặn)
+
+    private static void Specialize(Fixture f, int teacherId, params int[] subjectIds)
+    {
+        f.Db.StaffSpecialization.AddRange(subjectIds.Select(s => new StaffSpecialization { StaffId = teacherId, SubjectId = s }));
+        f.Db.SaveChanges();
+    }
+
+    [Fact(DisplayName = "SCD | Bản Nháp | Chuyên môn | ô giáo viên trái chuyên môn được đánh dấu, đúng chuyên môn thì không")]
+    public async Task Grid_MarksOffSpecializationCells()
+    {
+        var f = Create();
+        Specialize(f, TeacherA, Subj2);   // A chỉ dạy Văn nhưng đang dạy Toán ở tiết 1
+        Specialize(f, TeacherB, Subj2);
+
+        var grid = await f.Draft.MoveAsync(DraftId, new MoveEntryRequest(Class1, 2, Slot1, 3, Slot1));
+
+        Assert.True(Cell(grid, Class1, Slot1, day: 3)!.OffSpecialization);
+        Assert.False(Cell(grid, Class1, Slot2)!.OffSpecialization);
+    }
+
+    [Fact(DisplayName = "SCD | Bản Nháp | Chuyên môn | giáo viên chưa khai chuyên môn không bị đánh dấu trái chuyên môn")]
+    public async Task Grid_TeacherWithoutSpecialization_NotMarked()
+    {
+        var f = Create();
+
+        var grid = await f.Draft.MoveAsync(DraftId, new MoveEntryRequest(Class1, 2, Slot1, 3, Slot1));
+
+        Assert.False(Cell(grid, Class1, Slot1, day: 3)!.OffSpecialization);
+    }
+
+    [Fact(DisplayName = "SCD | Bản Nháp | Chuyên môn | xếp giáo viên trái chuyên môn vẫn lưu được, chỉ bị đánh dấu")]
+    public async Task AddEntry_OffSpecialization_IsSavedAndMarked()
+    {
+        var f = Create();
+        Specialize(f, TeacherB, Subj2);
+
+        var grid = await f.Draft.AddAsync(DraftId, new AddEntryRequest(Class1, 4, Slot1, Subj1, TeacherB));
+
+        var cell = Cell(grid, Class1, Slot1, day: 4)!;
+        Assert.Equal(TeacherB, cell.TeacherId);
+        Assert.True(cell.OffSpecialization);
+    }
+
+    [Fact(DisplayName = "SCD | Bản Nháp | Chuyên môn | danh sách chọn giáo viên kèm các môn chuyên môn")]
+    public async Task Options_IncludeSpecializations()
+    {
+        var f = Create();
+        Specialize(f, TeacherA, Subj2, Subj1);
+
+        var options = await f.Draft.OptionsAsync(CampusId);
+
+        Assert.Equal([Subj1, Subj2], options.Teachers.Single(t => t.TeacherId == TeacherA).SubjectIds!);
+        Assert.Empty(options.Teachers.Single(t => t.TeacherId == TeacherB).SubjectIds!);
+    }
 }

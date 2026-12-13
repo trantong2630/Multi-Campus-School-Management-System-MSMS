@@ -13,6 +13,7 @@ import type { CellPos } from './TimetableGrid';
 import { PublishPreviewModal } from './PublishPreviewModal';
 import './scd.css';
 import { filterByLabel } from '@/shared/lib/search';
+import { byFit, fitOf, TeacherOptionLine } from './SpecializationFit';
 
 interface Props {
   version: TimetableVersion | null;
@@ -72,6 +73,7 @@ export function DraftEditorModal({ version, onClose }: Props) {
   });
 
   const conflictCount = g?.conflicts.length ?? 0;
+  const offCount = g?.rows.reduce((n, r) => n + r.cells.filter((c) => c?.offSpecialization).length, 0) ?? 0;
 
   return (
     <>
@@ -89,7 +91,7 @@ export function DraftEditorModal({ version, onClose }: Props) {
         <InlineAlert
           type="info"
           title="Kéo tiết sang ô khác trong cùng cột lớp (ô trống thì chuyển, ô có tiết thì đổi chỗ). Nhấp vào ô để thêm tiết, đổi giáo viên hoặc xóa."
-          description="Ô viền đỏ là giáo viên đang bị trùng lịch; ô có chấm vàng khác với file đã tải lên. Mọi thay đổi lưu ngay vào bản Nháp, chưa ảnh hưởng lịch dạy cho tới khi Phát hành."
+          description="Ô viền đỏ là giáo viên đang bị trùng lịch; ô có chấm vàng khác với file đã tải lên; ô gạch chân cam là giáo viên dạy trái chuyên môn. Mọi thay đổi lưu ngay vào bản Nháp, chưa ảnh hưởng lịch dạy cho tới khi Phát hành."
         />
         {grid.isLoading && <Skeleton active paragraph={{ rows: 8 }} />}
         {grid.isError && <InlineAlert type="error" title="Không tải được lưới bản Nháp. Đóng hộp thoại rồi thử lại." />}
@@ -100,10 +102,11 @@ export function DraftEditorModal({ version, onClose }: Props) {
                 ? <InlineAlert type="warning" title="Phiên bản này không có lớp nào." />
                 : <TimetableGrid grid={g} edit={{ onMove: move, onCellClick: (pos, cell) => setEditing({ pos, cell }) }} />}
             </div>
-            {conflictCount > 0 && (
+            {(conflictCount > 0 || offCount > 0) && (
               <div className="tt-editor__side">
-                <InlineAlert type="error" title={`Còn ${conflictCount} xung đột giáo viên — chặn phát hành`} />
+                {conflictCount > 0 && <InlineAlert type="error" title={`Còn ${conflictCount} xung đột giáo viên — chặn phát hành`} />}
                 {g.conflicts.map((c) => <ConflictItem key={`${c.teacherAbbr}|${c.dayOfWeek}|${c.periodNo}|${c.sessionOfDay}|${c.newClassName}|${c.occupiedClassName}`} c={c} />)}
+                {offCount > 0 && <InlineAlert type="warning" title={`${offCount} tiết giáo viên dạy trái chuyên môn`} />}
               </div>
             )}
           </div>
@@ -148,13 +151,15 @@ function CellDialog({ versionId, grid, editing, options, onClose, onChanged }: D
   const slot = grid?.rows.find((r) => r.dayOfWeek === pos?.day && r.periodSlotId === pos?.slotId);
   const where = slot && pos ? `${className} · ${weekdayLabel(pos.day)}, ${sessionOfDayLabel(slot.sessionOfDay)} tiết ${slot.periodNo}` : '';
 
-  // Chỉ đề xuất giáo viên thuộc tổ chuyên môn của môn nên phải biết môn trước. Giáo viên đang giữ ô vẫn có trong danh sách
-  // để ô chọn hiện được tên, kể cả khi khác tổ.
+  // Đề xuất giáo viên thuộc tổ chuyên môn của môn hoặc đúng chuyên môn môn đó (kể cả khác tổ), nên phải biết môn trước;
+  // đúng chuyên môn lên trước. Giáo viên đang giữ ô vẫn có trong danh sách để ô chọn hiện được tên, kể cả khi khác tổ.
   const pickedSubjectId = Form.useWatch('subjectId', form);
   const subject = options?.subjects.find((x) => x.subjectId === (cell?.subjectId ?? pickedSubjectId));
+  const fit = (subjectIds: number[] | null) => fitOf(subjectIds, subject?.subjectId);
   const teacherOptions = subject
-    ? options?.teachers.filter((t) => t.departmentId === subject.departmentId || t.teacherId === cell?.teacherId)
-      .map((t) => ({ value: t.teacherId, label: `${t.name} (${t.abbr})` }))
+    ? byFit(options?.teachers.filter((t) => t.departmentId === subject.departmentId || fit(t.subjectIds) === 'match' || t.teacherId === cell?.teacherId) ?? [],
+      (t) => fit(t.subjectIds))
+      .map((t) => ({ value: t.teacherId, label: `${t.name} (${t.abbr})`, fit: fit(t.subjectIds) }))
     : [];
 
   const submit = async (v: { subjectId?: number; teacherId: number }) => {
@@ -201,8 +206,10 @@ function CellDialog({ versionId, grid, editing, options, onClose, onChanged }: D
       <Form.Item name="teacherId" label="Giáo viên" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
         <Select
           showSearch filterOption={filterByLabel} options={teacherOptions} disabled={!subject}
+          optionRender={(o) => <TeacherOptionLine label={o.label} fit={(o.data as { fit?: ReturnType<typeof fitOf> }).fit} />}
+          labelRender={(o) => <TeacherOptionLine label={o.label ?? o.value} fit={teacherOptions?.find((t) => t.value === o.value)?.fit} />}
           placeholder={subject ? 'Chọn giáo viên' : 'Chọn môn trước'}
-          notFoundContent="Tổ của môn này chưa có giáo viên. Gán tổ ở Hồ sơ → Cán bộ."
+          notFoundContent="Môn này chưa có giáo viên cùng tổ hoặc đúng chuyên môn. Gán tổ hoặc chuyên môn ở Hồ sơ → Cán bộ."
         />
       </Form.Item>
       {cell && <Button danger type="text" onClick={remove}>Xóa tiết khỏi bản Nháp</Button>}
