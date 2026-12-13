@@ -254,7 +254,7 @@ export function HomeroomLeavePage() {
           >
             <Input.TextArea
               rows={4}
-              maxLength={500}
+              maxLength={255}
               placeholder="Nhập lý do từ chối..."
               showCount
             />

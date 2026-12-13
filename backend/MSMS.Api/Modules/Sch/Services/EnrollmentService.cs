@@ -88,7 +88,8 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         if (waiting.Count == 0) throw ApiException.BadRequest($"Không còn học sinh khối {r.GradeLevel} nào chờ xếp lớp ở phân hiệu này.");
 
         var plan = PlacementRules.Distribute(
-            waiting.Select(w => new PlacementPupil(w.StudentId, w.FullName, w.Gender, w.EntranceScore)),
+            // Em ở lại lớp xếp theo thứ tự còn lại như em chưa có điểm (BR-34): điểm khảo sát đầu vào lớp 6 không còn phản ánh trình độ.
+            waiting.Select(w => new PlacementPupil(w.StudentId, w.FullName, w.Gender, w.Retained ? null : w.EntranceScore)),
             classes.Select(c =>
             {
                 var rows = current.Where(x => x.ClassId == c.ClassId).ToList();

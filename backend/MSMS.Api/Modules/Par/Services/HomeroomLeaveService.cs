@@ -91,6 +91,7 @@ public sealed class HomeroomLeaveService(MsmsDbContext db, IClock clock, Current
     {
         if (string.IsNullOrWhiteSpace(dto.DecisionNote))
             throw ApiException.BadRequest("Vui lòng nhập lý do từ chối đơn xin nghỉ.");
+        var note = Guard.Required(dto.DecisionNote, "Lý do từ chối", 255);
 
         var leaveRequest = await db.LeaveRequest.FindAsync(leaveRequestId)
             ?? throw ApiException.NotFound("Không tìm thấy đơn xin nghỉ.");
@@ -107,7 +108,7 @@ public sealed class HomeroomLeaveService(MsmsDbContext db, IClock clock, Current
             throw ApiException.Forbidden("Bạn không phải là giáo viên chủ nhiệm hiện tại của lớp này.");
 
         leaveRequest.Status = "Rejected";
-        leaveRequest.DecisionNote = dto.DecisionNote.Trim();
+        leaveRequest.DecisionNote = note;
         leaveRequest.DecidedByPersonId = currentUser.PersonId;
         leaveRequest.DecidedAt = clock.Now;
 

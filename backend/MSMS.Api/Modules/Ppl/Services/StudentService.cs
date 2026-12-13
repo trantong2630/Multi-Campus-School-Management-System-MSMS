@@ -267,6 +267,6 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             throw ApiException.BadRequest($"Điểm khảo sát đầu vào phải từ 0 đến {PlacementRules.MaxEntranceScore:0} (tổng ba môn Toán, Tiếng Việt, Tiếng Anh).");
 
         return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber),
-            Guard.Optional(r.Address, "Địa chỉ", 255), Guard.Optional(r.Note, "Ghi chú", 500), r.EntranceScore);
+            Guard.Optional(r.Address, "Địa chỉ", 255), Guard.Optional(r.Note, "Ghi chú", 255), r.EntranceScore);
     }
 }

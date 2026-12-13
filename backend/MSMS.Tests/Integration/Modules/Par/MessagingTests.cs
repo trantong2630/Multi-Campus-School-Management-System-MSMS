@@ -62,6 +62,24 @@ public class MessagingTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task MSG_02b_A_homeroom_replaced_today_no_longer_lists_the_class_pupils()
+    {
+        var fam = await FamilyAsync();
+        var hr = await f.LoginAsync(fam.Homeroom.Username);
+        Assert.Contains(fam.Student.FullName, (await hr.GetAsync("/api/par/conversations/my-teaching-students")).Raw);
+
+        // Chủ nhiệm bị thay hôm nay: bản cũ kết thúc hôm nay thì mất quyền ngay (BR-09).
+        await f.WithDbAsync(async db =>
+        {
+            var h = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(
+                db.HomeroomAssignment, x => x.ClassId == fam.ClassId && x.StaffId == fam.Homeroom.PersonId);
+            h.EndDate = f.Clock.Today;
+            await db.SaveChangesAsync();
+        });
+        Assert.DoesNotContain(fam.Student.FullName, (await hr.GetAsync("/api/par/conversations/my-teaching-students")).Raw);
+    }
+
+    [Fact]
     public async Task MSG_03_Creating_a_conversation_is_idempotent()
     {
         var fam = await FamilyAsync();

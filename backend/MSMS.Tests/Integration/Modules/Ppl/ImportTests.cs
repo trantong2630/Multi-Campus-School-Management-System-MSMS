@@ -71,6 +71,25 @@ public class ImportTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task PPLP_08b_Staff_import_keeps_the_leading_zero_of_a_phone_typed_as_a_number()
+    {
+        var admin = await AdminAsync();
+        var campusName = await f.WithDbAsync(db => db.Campus.Where(c => c.CampusId == w.CampusAId).Select(c => c.Name).SingleAsync());
+        var tpl = await admin.GetBytesAsync("/api/ppl/staff/import-template");
+        using (var ms = new MemoryStream(tpl.Bytes))
+        using (var wb = new XLWorkbook(ms))
+            Assert.Equal("@", wb.Worksheets.First().Cell(5, 4).Style.NumberFormat.Format);   // cột Số điện thoại để dạng chữ
+
+        var phone = NewPhone();
+        var name = "Cán bộ số ĐT " + U();
+        // Ô kiểu số như khi Excel tự đổi 0912345678 thành 912345678.
+        object?[] row = [name, new DateOnly(1988, 3, 3), "Nữ", long.Parse(phone), $"sdt{U()}@example.com", null, campusName, null, NewNationalId()];
+        var r = await UploadAsync(admin, "/api/ppl/staff/import", Fill(tpl.Bytes, 5, row));
+        Assert.True(r.Body!["accepted"]!.GetValue<bool>(), r.Raw);
+        Assert.Equal(phone, await f.WithDbAsync(db => db.Person.Where(p => p.FullName == name).Select(p => p.PhoneNumber).SingleAsync()));
+    }
+
+    [Fact]
     public async Task PPLP_18_Student_import_creates_students_with_guardians_and_class_placement()
     {
         var admin = await OfficeAsync();

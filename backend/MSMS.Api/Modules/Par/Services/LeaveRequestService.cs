@@ -13,12 +13,13 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
 {
     /// <summary>
     /// PAR-01: phụ huynh xin nghỉ cho con. Phạm vi như đơn nghỉ của giáo viên (LeaveScope, BR-19): cả ngày trong một khoảng ngày, hoặc buổi / tiết
-    /// của một ngày; chỉ từ hôm nay trở đi và không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của học sinh.
+    /// của một ngày, kèm lý do bắt buộc; chỉ từ hôm nay trở đi và không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của học sinh.
     /// </summary>
     public async Task<LeaveRequest> SubmitAsync(CreateLeaveRequestDto dto)
     {
         var classId = await RequireEnrolledClassIdAsync(dto.StudentId);
         var slotIds = LeaveScope.Validate(dto.FromDate, dto.ToDate, dto.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db));
+        var reason = Guard.Required(dto.Reason, "Lý do", 500);
 
         var existing = await db.LeaveRequest.AsNoTracking()
             .Where(lr => lr.StudentId == dto.StudentId && (lr.Status == "Pending" || lr.Status == "Approved")
@@ -36,7 +37,7 @@ public sealed class LeaveRequestService(MsmsDbContext db, IClock clock, CurrentU
             FromDate = dto.FromDate,
             ToDate = dto.ToDate,
             SlotIds = LeaveScope.Join(slotIds),
-            Reason = string.IsNullOrWhiteSpace(dto.Reason) ? null : dto.Reason.Trim(),
+            Reason = reason,
             Status = "Pending",
             CreatedAt = clock.Now,
         };

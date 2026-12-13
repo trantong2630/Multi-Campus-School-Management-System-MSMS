@@ -210,6 +210,8 @@ public partial class GradeFlowTests(ApiFactory f)
         {
             await Window(c.Sem1, true);
             Assert.Equal(200, (await teacher.PutAsync("/api/grd/gradebook", Cells(c, c.Sem1, 9m, 2m))).Status);
+            var twice = new { term = 1, items = new[] { new { studentId = c.Good.PersonId, level = "Good" }, new { studentId = c.Good.PersonId, level = "Fair" } } };
+            Assert.Equal(400, (await homeroom.PutAsync($"/api/grd/classes/{c.ClassId}/conduct", twice)).Status);   // một học sinh gửi hai lần: báo lỗi, không vỡ máy chủ
             Assert.Equal(200, (await homeroom.PutAsync($"/api/grd/classes/{c.ClassId}/conduct", Conduct(1, "Pass"))).Status);
             Assert.Equal(403, (await teacher.PutAsync($"/api/grd/classes/{c.ClassId}/conduct", Conduct(1, "Pass"))).Status);   // không phải chủ nhiệm
 
