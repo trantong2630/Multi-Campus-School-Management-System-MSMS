@@ -63,6 +63,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
         foreach (var c in RequiredColumns)
             ws.Range(HeaderRow + 1, c, HeaderRow + InputRows, c).Style.Fill.BackgroundColor = ExcelHelpers.RequiredOrange;
 
+        ws.Range(HeaderRow + 1, 4, HeaderRow + InputRows, 4).Style.NumberFormat.Format = "@";
         ws.Range(HeaderRow + 1, 9, HeaderRow + InputRows, 9).Style.NumberFormat.Format = "@";
         ws.SheetView.FreezeRows(HeaderRow);
         return wb.ToFile("MSMS_Mau_Import_Can_bo.xlsx");
@@ -149,7 +150,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 var gender = Genders.Parse(genderText);
                 if (gender == "?") { Err(3, "Giới tính chỉ gồm Nam, Nữ hoặc Khác."); gender = null; }
 
-                var phone = ws.Cell(row, 4).Text();
+                var phone = StudentImportService.ReadPhone(ws.Cell(row, 4));   // ô số mất số 0 đầu thì bù lại
                 if (phone.Length > 0 && !Guard.IsMobilePhone(phone)) Err(4, Guard.PhoneRuleMessage);
 
                 var email = ws.Cell(row, 5).Text();
