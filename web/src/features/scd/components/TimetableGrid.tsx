@@ -149,12 +149,13 @@ function EditableCell({ pos, cell, onClick }: { pos: CellPos; cell: GridCell | n
     active && !accepts && 'tt-cell--nodrop',
     cell?.inConflict && 'tt-cell--conflict',
     cell?.edited && 'tt-cell--edited',
+    cell?.offSpecialization && 'tt-cell--offspec',
   ].filter(Boolean).join(' ');
 
   return (
     <td
       ref={setNodeRef} className={classes} onClick={onClick}
-      title={cell ? `${cell.subjectName} — ${cell.teacherName}${cell.inConflict ? ' (trùng lịch giáo viên)' : ''}` : 'Nhấp để thêm tiết'}
+      title={cell ? `${cell.subjectName} — ${cell.teacherName}${cell.inConflict ? ' (trùng lịch giáo viên)' : ''}${cell.offSpecialization ? ' (trái chuyên môn)' : ''}` : 'Nhấp để thêm tiết'}
     >
       {cell && <DraggableChip pos={pos} cell={cell} />}
     </td>

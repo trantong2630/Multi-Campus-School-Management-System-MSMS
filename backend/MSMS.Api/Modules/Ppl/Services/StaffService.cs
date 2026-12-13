@@ -104,7 +104,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
                 s.Staff.Account == null ? null : s.Staff.Account.Status,
-                s.Qualification, s.Specialization, s.GraduatedFrom, s.GraduationYear, s.HireDate))
+                s.Qualification, s.StaffSpecialization.OrderBy(x => x.Subject.Name).Select(x => new SpecializationDto(x.SubjectId, x.Subject.Name)).ToList(),
+                s.GraduatedFrom, s.GraduationYear, s.HireDate))
             .ToPagedAsync(page, pageSize);
     }
 
@@ -126,8 +127,9 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         {
             Staff = person, PrimaryCampusId = r.PrimaryCampusId, DepartmentId = r.DepartmentId, TeacherAbbr = v.Abbr,
             Position = Guard.Optional(r.Position, "Chức danh", 100), IsActive = true,
-            Qualification = v.Qualification, Specialization = v.Specialization, GraduatedFrom = v.GraduatedFrom, GraduationYear = v.GraduationYear,
+            Qualification = v.Qualification, GraduatedFrom = v.GraduatedFrom, GraduationYear = v.GraduationYear,
             HireDate = r.HireDate,
+            StaffSpecialization = v.Specializations.Select(id => new StaffSpecialization { SubjectId = id }).ToList(),
         });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -136,7 +138,7 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
 
     public async Task<StaffDto> UpdateAsync(int id, StaffRequest r)
     {
-        var staff = await db.StaffProfile.Include(s => s.Staff).FirstOrDefaultAsync(s => s.StaffId == id)
+        var staff = await db.StaffProfile.Include(s => s.Staff).Include(s => s.StaffSpecialization).FirstOrDefaultAsync(s => s.StaffId == id)
             ?? throw ApiException.NotFound("Không tìm thấy hồ sơ cán bộ.");
         var v = await ValidateAsync(id, r);
 
@@ -151,7 +153,10 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         staff.TeacherAbbr = v.Abbr;
         staff.Position = Guard.Optional(r.Position, "Chức danh", 100);
         staff.Qualification = v.Qualification;
-        staff.Specialization = v.Specialization;
+        foreach (var gone in staff.StaffSpecialization.Where(x => !v.Specializations.Contains(x.SubjectId)).ToList())
+            staff.StaffSpecialization.Remove(gone);
+        foreach (var added in v.Specializations.Where(id => staff.StaffSpecialization.All(x => x.SubjectId != id)).ToList())
+            staff.StaffSpecialization.Add(new StaffSpecialization { SubjectId = added });
         staff.GraduatedFrom = v.GraduatedFrom;
         staff.GraduationYear = v.GraduationYear;
         staff.HireDate = r.HireDate;
@@ -203,11 +208,12 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
                 s.Staff.Account == null ? null : s.Staff.Account.AccountId,
                 s.Staff.Account == null ? null : s.Staff.Account.AccountType,
                 s.Staff.Account == null ? null : s.Staff.Account.Status,
-                s.Qualification, s.Specialization, s.GraduatedFrom, s.GraduationYear, s.HireDate))
+                s.Qualification, s.StaffSpecialization.OrderBy(x => x.Subject.Name).Select(x => new SpecializationDto(x.SubjectId, x.Subject.Name)).ToList(),
+                s.GraduatedFrom, s.GraduationYear, s.HireDate))
             .FirstOrDefaultAsync();
 
     private record Validated(string FullName, string? NationalId, string? Gender, string? Phone, string? Email, string? Abbr,
-        string? Qualification = null, string? Specialization = null, string? GraduatedFrom = null, short? GraduationYear = null);
+        IReadOnlyList<int> Specializations, string? Qualification = null, string? GraduatedFrom = null, short? GraduationYear = null);
 
     public const int MinGraduationYear = 1950;
     public static string GraduationYearMessage(int thisYear) => $"Năm tốt nghiệp phải là năm 4 chữ số, từ {MinGraduationYear} tới {thisYear}.";
@@ -290,7 +296,25 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
             throw ApiException.BadRequest(ageError);
 
         return new Validated(name, nationalId, gender, Guard.MobilePhone(r.PhoneNumber), email, abbr,
-            qualification, Guard.Optional(r.Specialization, "Chuyên môn giảng dạy", 150),
-            Guard.Optional(r.GraduatedFrom, "Nơi đào tạo", 150), r.GraduationYear);
+            await ValidateSpecializationsAsync(selfId, r.SpecializationSubjectIds),
+            qualification, Guard.Optional(r.GraduatedFrom, "Nơi đào tạo", 150), r.GraduationYear);
+    }
+
+    /// <summary>
+    /// Chuyên môn giảng dạy: các môn phải có trong danh mục. Môn đã ngừng hoạt động không chọn mới được; cán bộ đang có môn đó vẫn sửa được
+    /// các trường khác mà không phải bỏ môn.
+    /// </summary>
+    private async Task<List<int>> ValidateSpecializationsAsync(int? selfId, IReadOnlyList<int>? subjectIds)
+    {
+        var wanted = (subjectIds ?? []).Distinct().ToList();
+        if (wanted.Count == 0) return wanted;
+        var subjects = await db.Subject.AsNoTracking().Where(s => wanted.Contains(s.SubjectId))
+            .Select(s => new { s.SubjectId, s.Name, s.IsActive }).ToListAsync();
+        if (subjects.Count != wanted.Count)
+            throw ApiException.BadRequest("Có môn trong chuyên môn giảng dạy không còn trong danh mục môn học. Tải lại trang rồi chọn lại.");
+        var current = selfId is null ? [] : await db.StaffSpecialization.Where(x => x.StaffId == selfId).Select(x => x.SubjectId).ToListAsync();
+        if (subjects.FirstOrDefault(s => !s.IsActive && !current.Contains(s.SubjectId)) is { } stopped)
+            throw ApiException.BadRequest($"Môn \"{stopped.Name}\" đã ngừng hoạt động. Chọn môn còn hoạt động.");
+        return wanted;
     }
 }

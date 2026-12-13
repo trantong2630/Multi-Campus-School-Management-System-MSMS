@@ -287,12 +287,19 @@ public class AccountTests(ApiFactory f)
         await f.WithDbAsync(async db =>
         {
             var staff = await db.StaffProfile.SingleAsync(x => x.StaffId == s.Absent.PersonId);
-            (staff.Qualification, staff.Specialization, staff.GraduatedFrom, staff.GraduationYear) = ("Master", "Toán, Tin học", "ĐH Sư phạm Hà Nội", 2015);
+            (staff.Qualification, staff.GraduatedFrom, staff.GraduationYear) = ("Master", "ĐH Sư phạm Hà Nội", 2015);
+            var other = new Subject { DepartmentId = s.DepartmentId, Name = "Âm nhạc kiểm thử " + s.SubjectId, Abbreviation = "AN" + s.SubjectId, IsActive = true };
+            db.Subject.Add(other);
+            await db.SaveChangesAsync();
+            db.StaffSpecialization.AddRange(new StaffSpecialization { StaffId = staff.StaffId, SubjectId = s.SubjectId },
+                new StaffSpecialization { StaffId = staff.StaffId, SubjectId = other.SubjectId });
             await db.SaveChangesAsync();
         });
         var r = await (await f.LoginAsync(s.Absent.Username)).GetAsync("/api/iam/profile");
         Assert.Equal("Master", r.Body!["qualification"]!.GetValue<string>());
-        Assert.Equal("Toán, Tin học", r.Body!["specialization"]!.GetValue<string>());
+        // Tên các môn chuyên môn theo thứ tự tên, ngăn bằng dấu phẩy
+        var subject = await f.WithDbAsync(db => db.Subject.Where(x => x.SubjectId == s.SubjectId).Select(x => x.Name).SingleAsync());
+        Assert.Equal($"Âm nhạc kiểm thử {s.SubjectId}, {subject}", r.Body!["specialization"]!.GetValue<string>());
         Assert.Equal("ĐH Sư phạm Hà Nội", r.Body!["graduatedFrom"]!.GetValue<string>());
         Assert.Equal(2015, r.Body!["graduationYear"]!.GetValue<int>());
     }

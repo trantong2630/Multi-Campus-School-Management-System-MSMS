@@ -145,9 +145,10 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.sm),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (user.isParent) ...[const ChildChip(), const Spacer()],
+                if (user.isParent) ...[const ChildChip(), const SizedBox(height: AppSpacing.sm)],
                 Wrap(
                   spacing: 8,
                   children: [

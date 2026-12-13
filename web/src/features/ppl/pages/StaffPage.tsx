@@ -40,7 +40,7 @@ interface FormValues {
   departmentId?: number;
   teacherAbbr?: string;
   qualification?: string;
-  specialization?: string;
+  specializationSubjectIds?: number[];
   graduatedFrom?: string;
   graduationYear?: number;
   hireDate?: Dayjs;
@@ -171,8 +171,8 @@ export function StaffPage() {
             { title: 'Tổ chuyên môn', dataIndex: 'departmentName', width: 130, render: (v: string | null) => v ?? <span className="muted">—</span> },
             {
               title: 'Bằng cấp', key: 'qualification', width: 150,
-              render: (_: unknown, s: Staff) => s.qualification || s.specialization
-                ? <>{QUALIFICATIONS.find((q) => q.value === s.qualification)?.label ?? <span className="muted">—</span>}{s.specialization && <span className="cell-sub">{s.specialization}</span>}</>
+              render: (_: unknown, s: Staff) => s.qualification || s.specializations.length > 0
+                ? <>{QUALIFICATIONS.find((q) => q.value === s.qualification)?.label ?? <span className="muted">—</span>}{s.specializations.length > 0 && <span className="cell-sub">{s.specializations.map((x) => x.name).join(', ')}</span>}</>
                 : <span className="muted">—</span>,
             },
             { title: 'Viết tắt GV', dataIndex: 'teacherAbbr', width: 96, render: (v: string | null) => v ? <code className="mono">{v}</code> : <span className="muted">Chưa có</span> },
@@ -223,7 +223,7 @@ export function StaffPage() {
           ? { ...editing, nationalId: editing.nationalId ?? undefined, dateOfBirth: editing.dateOfBirth ? dayjs(editing.dateOfBirth) : undefined, gender: editing.gender ?? undefined,
             phoneNumber: editing.phoneNumber ?? undefined, email: editing.email ?? undefined, departmentId: editing.departmentId ?? undefined,
             teacherAbbr: editing.teacherAbbr ?? undefined, qualification: editing.qualification ?? undefined,
-            specialization: editing.specialization ?? undefined, graduatedFrom: editing.graduatedFrom ?? undefined,
+            specializationSubjectIds: editing.specializations.map((x) => x.subjectId), graduatedFrom: editing.graduatedFrom ?? undefined,
             graduationYear: editing.graduationYear ?? undefined, hireDate: editing.hireDate ? dayjs(editing.hireDate) : undefined } as Partial<FormValues>
           : undefined}
       >
@@ -263,8 +263,7 @@ export function StaffPage() {
             <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={(d) => d.isAfter(dayjs(), 'day')} />
           </Form.Item>
           <Form.Item label="Bằng cấp" name="qualification"><Select allowClear options={QUALIFICATIONS} /></Form.Item>
-          <Form.Item label="Chuyên môn giảng dạy" name="specialization" extra="Chọn được nhiều môn."
-            rules={[{ max: 150, message: 'Chọn quá nhiều môn (tối đa 150 ký tự). Bỏ bớt môn.' }]}>
+          <Form.Item label="Chuyên môn giảng dạy" name="specializationSubjectIds" extra="Chọn được nhiều môn.">
             <SpecializationSelect />
           </Form.Item>
           <Form.Item label="Nơi đào tạo" name="graduatedFrom" extra="Ví dụ: ĐH Sư phạm Hà Nội."><Input maxLength={150} /></Form.Item>

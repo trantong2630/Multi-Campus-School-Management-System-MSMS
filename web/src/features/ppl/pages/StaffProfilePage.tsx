@@ -29,11 +29,11 @@ function Fact({ label, value, numeric }: { label: string; value: ReactNode; nume
   );
 }
 
-/** Bằng cấp cao nhất kèm nơi đào tạo, năm tốt nghiệp; chuyên môn giảng dạy tách theo dấu phẩy thành từng môn. */
+/** Bằng cấp cao nhất kèm nơi đào tạo, năm tốt nghiệp; chuyên môn giảng dạy mỗi môn một thẻ. */
 function DegreeCard({ staff }: { staff: Staff }) {
   const degree = QUALIFICATIONS.find((q) => q.value === staff.qualification)?.label;
   const origin = [staff.graduatedFrom, staff.graduationYear && `Tốt nghiệp ${staff.graduationYear}`].filter(Boolean).join(' · ');
-  const subjects = (staff.specialization ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const subjects = staff.specializations.map((s) => s.name);
   return (
     <section className="sp-card">
       <h3 className="sp-card__title">Bằng cấp &amp; chuyên môn</h3>

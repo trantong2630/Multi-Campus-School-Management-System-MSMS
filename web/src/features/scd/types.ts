@@ -46,6 +46,8 @@ export interface GridCell {
   inConflict: boolean;
   /** Ô khác nội dung file import; chỉ có nghĩa ở bản Nháp. */
   edited: boolean;
+  /** Giáo viên đã khai chuyên môn mà không có môn của ô; chỉ cảnh báo, không chặn phát hành. */
+  offSpecialization: boolean;
 }
 
 export interface GridRow {
@@ -173,6 +175,8 @@ export interface TeacherOption {
   name: string;
   abbr: string | null;
   departmentId: number | null;
+  /** Các môn chuyên môn của giáo viên, rỗng là chưa khai. */
+  subjectIds: number[] | null;
 }
 
 export interface StudentClass { className: string; campusName: string }
@@ -251,6 +255,8 @@ export interface TeacherAvailability {
   absent: boolean;
   /** Số tiết Đã xếp lịch của giáo viên trong ngày của tiết, để tránh dồn tiết cho một người. */
   daySessionCount: number;
+  /** Các môn chuyên môn của giáo viên, rỗng là chưa khai. */
+  subjectIds: number[];
 }
 
 export interface MakeUpBody {
