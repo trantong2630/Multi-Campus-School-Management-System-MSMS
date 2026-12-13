@@ -247,6 +247,31 @@
   background: var(--c-danger);
 }
 
+/* Giáo viên dạy trái chuyên môn: gạch chân cam dưới tên giáo viên; chỉ cảnh báo, không chặn phát hành. */
+.tt-cell--offspec .tt-teacher {
+  text-decoration: underline wavy var(--c-amber);
+  text-underline-offset: 3px;
+}
+
+/* Ô chọn giáo viên: tên bên trái, nhãn chuyên môn bên phải. */
+.tt-fit-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tt-fit-line__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-fit-line .ant-tag {
+  margin-inline-end: 0;
+}
+
 /* Ô khác nội dung file import: chấm hổ phách ở góc trái trên. */
 .tt-cell--edited::before {
   content: '';

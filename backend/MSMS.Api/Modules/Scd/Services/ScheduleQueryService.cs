@@ -72,6 +72,7 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
         var original = snapshot?.Select(x => (x.ClassId, x.DayOfWeek, x.PeriodSlotId, x.SubjectId, x.TeacherId)).ToHashSet();
 
         var byKey = entries.ToDictionary(e => (e.ClassId, (int)e.DayOfWeek, e.PeriodSlotId));
+        var specializations = isDraft ? await Specializations.MapAsync(db) : new Dictionary<int, int[]>();
         var rows = new List<GridRowDto>();
         for (var day = 2; day <= 7; day++)
         {
@@ -82,7 +83,8 @@ public sealed class ScheduleQueryService(MsmsDbContext db, CurrentUser user, Sco
                     if (!byKey.TryGetValue((c.ClassId, day, slot.PeriodSlotId), out var e)) return null;
                     var edited = original is not null && !original.Contains((e.ClassId, day, e.PeriodSlotId, e.SubjectId, e.TeacherId));
                     return new GridCellDto(e.SubjectId, e.SubjectAbbr, e.SubjectName, e.TeacherId, e.TeacherAbbr ?? "", e.TeacherName,
-                        conflictCells.Contains((c.ClassId, day, slot.PeriodSlotId)), edited);
+                        conflictCells.Contains((c.ClassId, day, slot.PeriodSlotId)), edited,
+                        isDraft && Specializations.IsOff(specializations, e.TeacherId, e.SubjectId));
                 }).ToList();
                 rows.Add(new GridRowDto(day, slot.PeriodSlotId, slot.SessionOfDay, slot.PeriodNo, cells));
             }

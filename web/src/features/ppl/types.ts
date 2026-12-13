@@ -21,8 +21,8 @@ export interface Staff {
   accountStatus: string | null;
   /** Bằng cấp cao nhất: College, Bachelor, Master hoặc Doctor. */
   qualification: string | null;
-  /** Chuyên môn giảng dạy, ghi tự do, ví dụ "Toán, Tin học". */
-  specialization: string | null;
+  /** Chuyên môn giảng dạy: các môn cán bộ dạy được, theo tên môn. */
+  specializations: { subjectId: number; name: string }[];
   /** Nơi đào tạo và năm tốt nghiệp của bằng cấp cao nhất. */
   graduatedFrom: string | null;
   graduationYear: number | null;

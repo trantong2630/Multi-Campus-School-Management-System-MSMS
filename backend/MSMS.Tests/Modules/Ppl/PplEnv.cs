@@ -25,6 +25,8 @@ internal sealed class PplEnv : IDisposable
     public const int Teacher = 10, ViceP = 11, LockedTeacher = 12, NoAccountStaff = 13, InactiveStaff = 14, PrincipalId = 15, OtherTeacher = 16, Office = 17;
     public const int StudentA = 101, StudentGrade9 = 102, StudentNoClass = 103, StudentGraduated = 104, Parent1 = 201, Parent2 = 202, Admin = 900;
     public const string ExistingNid = "111111111111";
+    /// <summary>Môn trong danh mục (thuộc tổ cũ để không vướng test ngừng tổ 1): Toán, Tin học (hoạt động) và Môn cũ (ngừng), dùng cho chuyên môn giảng dạy.</summary>
+    public const int SubjectMath = 51, SubjectIt = 52, SubjectInactive = 53;
 
     public MsmsDbContext Db { get; } = SchTestSupport.NewDb();
     public IClock Clock { get; } = SchTestSupport.ClockAt(Today);
@@ -60,6 +62,9 @@ internal sealed class PplEnv : IDisposable
         SchTestSupport.AddClass(Db, Class9A, Campus1, Year1, "9A", 9);
         Db.SubjectDepartment.AddRange(new SubjectDepartment { DepartmentId = Dept1, Name = "Tổ Toán", IsActive = true },
             new SubjectDepartment { DepartmentId = DeptInactive, Name = "Tổ cũ", IsActive = false });
+        Db.Subject.AddRange(new Subject { SubjectId = SubjectMath, DepartmentId = DeptInactive, Name = "Toán", Abbreviation = "TOAN", IsActive = true },
+            new Subject { SubjectId = SubjectIt, DepartmentId = DeptInactive, Name = "Tin học", Abbreviation = "TIN", IsActive = true },
+            new Subject { SubjectId = SubjectInactive, DepartmentId = DeptInactive, Name = "Môn cũ", Abbreviation = "CU", IsActive = false });
         Db.PeriodSlot.Add(new PeriodSlot { PeriodSlotId = 1, SessionOfDay = "Morning", PeriodNo = 1, StartTime = new(8, 0), EndTime = new(8, 45), IsActive = true });
         Db.SaveChanges();
 

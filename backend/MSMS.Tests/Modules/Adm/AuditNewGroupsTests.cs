@@ -110,7 +110,7 @@ public class AuditNewGroupsTests
 
     private static long SeedSession(PplEnv e, DateOnly date, int teacherId = PplEnv.Teacher)
     {
-        if (!e.Db.Subject.Any())
+        if (!e.Db.Subject.Any(x => x.SubjectId == 1))
             e.Db.Subject.Add(new Subject { SubjectId = 1, DepartmentId = PplEnv.Dept1, Name = "Toán", Abbreviation = "TO", IsActive = true });
         var s = new TeachingSession
         {

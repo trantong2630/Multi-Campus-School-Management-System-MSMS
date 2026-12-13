@@ -58,7 +58,7 @@ export function DepartmentAbsencePage() {
                             <Button
                               type="text" className="icon-btn" aria-label="Xử lý tiết" icon={<ClipboardPen size={16} />}
                               onClick={() => setResolving({
-                                sessionId: s.sessionId, title: `${s.subjectName} — lớp ${s.className}`,
+                                sessionId: s.sessionId, subjectId: s.subjectId, title: `${s.subjectName} — lớp ${s.className}`,
                                 summary: `${weekdayOfDate(s.date)}, ${formatDate(s.date)} · ${sessionOfDayLabel(s.sessionOfDay)} tiết ${s.periodNo}${s.absentTeacherName ? ` · ${s.absentTeacherName} nghỉ` : ''}`,
                               })}
                             />

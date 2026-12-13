@@ -91,6 +91,7 @@ export function SubmitLeaveModal({ open, onClose, onDone }: { open: boolean; onC
 /** Thông tin tối thiểu của một tiết Chờ xử lý, đủ cho cả lưới Điều chỉnh lẫn danh sách tiết chờ. */
 export interface ResolveTarget {
   sessionId: number;
+  subjectId: number;
   title: string;
   /** Dòng mô tả: ngày, khung giờ, nguyên nhân. */
   summary: string;
@@ -133,8 +134,8 @@ export function ResolveModal({ target, onClose, onDone, department }: {
         <ResolveChoice />
       </Form.Item>
       {action === 'Substitute' && target && (
-        <Form.Item name="teacherId" label="Giáo viên dạy thay (gợi ý giáo viên rảnh trong tổ, tối đa 10, sắp theo tên)" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
-          <TeacherSelect suggestForSessionId={target.sessionId} asDepartmentHead={department} />
+        <Form.Item name="teacherId" label="Giáo viên dạy thay" rules={[{ required: true, message: 'Chọn giáo viên' }]}>
+          <TeacherSelect suggestForSessionId={target.sessionId} asDepartmentHead={department} subjectId={target.subjectId} />
         </Form.Item>
       )}
       {action === 'Cancel' && (

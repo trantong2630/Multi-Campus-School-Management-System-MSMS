@@ -41,7 +41,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
         ws.WriteTitle("MSMS — MẪU IMPORT CÁN BỘ", last);
         ws.WriteNote(2,
             "Bắt buộc (ô tô cam): Họ và tên, Ngày sinh, Email, Phân hiệu chính, Số định danh. Tùy chọn: Giới tính, Số điện thoại, Tổ chuyên môn, Viết tắt GV, "
-            + "Bằng cấp (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ), Chuyên môn giảng dạy (nhiều môn ngăn bằng dấu phẩy, ví dụ Toán, Tin học), "
+            + "Bằng cấp (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ), Chuyên môn giảng dạy (tên môn đã khai trong hệ thống, nhiều môn ngăn bằng dấu phẩy, ví dụ Toán, Tin học), "
             + "Nơi đào tạo, Năm tốt nghiệp (4 chữ số) — ghi theo bằng cấp cao nhất, Ngày vào làm. "
             + "KHÔNG có cột mã hồ sơ — hệ thống tự sinh mã CB và tên đăng nhập. Viết tắt GV chỉ điền cho giáo viên, duy nhất toàn trường, chỉ chữ và số. "
             + "Số định danh là 12 chữ số, duy nhất toàn trường, dùng để nhận diện người đã có (nên định dạng cột là Text để giữ số 0 đầu). Người đã có thì bỏ qua cả dòng. Ngày sinh và Ngày vào làm dd/mm/yyyy. Import chỉ tạo hồ sơ, không tạo tài khoản.",
@@ -93,6 +93,8 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
             var campuses = await db.Campus.AsNoTracking().ToDictionaryAsync(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase);
             var departments = (await db.SubjectDepartment.AsNoTracking().Select(d => new { d.Name, d.DepartmentId, d.IsActive }).ToListAsync())
                 .ToDictionary(d => d.Name, d => (Id: d.DepartmentId, Active: d.IsActive), StringComparer.OrdinalIgnoreCase);
+            var subjects = (await db.Subject.AsNoTracking().Select(s => new { s.Name, s.SubjectId, s.IsActive }).ToListAsync())
+                .ToDictionary(s => s.Name, s => (Id: s.SubjectId, Active: s.IsActive), StringComparer.OrdinalIgnoreCase);
             var existingAbbrs = (await db.StaffProfile.Where(s => s.TeacherAbbr != null).Select(s => s.TeacherAbbr!).ToListAsync())
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var existingIds = await db.Person.Where(p => p.NationalId != null)
@@ -106,7 +108,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
 
             var skipped = new List<StaffImportSkipped>();
             var valid = new List<(int Row, string Name, DateOnly Dob, string NationalId, string? Gender, string? Phone, string? Email, int? DeptId, int CampusId, string? Abbr,
-                string? Qualification, string? Specialization, string? GraduatedFrom, short? GraduationYear, DateOnly? HireDate)>();
+                string? Qualification, List<int> Specializations, string? GraduatedFrom, short? GraduationYear, DateOnly? HireDate)>();
             var fileIds = new Dictionary<string, int>();
             var fileAbbrs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
@@ -193,8 +195,14 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
 
                 var qualification = StaffService.ParseQualification(ws.Cell(row, 10).Text());
                 if (qualification == "?") Err(10, "Bằng cấp chỉ gồm Cao đẳng, Đại học, Thạc sĩ hoặc Tiến sĩ.");
-                var specialization = ws.Cell(row, 11).Text();
-                if (specialization.Length > 150) Err(11, "Chuyên môn giảng dạy tối đa 150 ký tự.");
+                var specializations = new List<int>();
+                foreach (var subjectName in ws.Cell(row, 11).Text().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!subjects.TryGetValue(subjectName, out var sub))
+                        Err(11, $"Môn \"{subjectName}\" chưa khai trong danh mục môn học. Ghi đúng tên môn, nhiều môn ngăn bằng dấu phẩy.");
+                    else if (!sub.Active) Err(11, $"Môn \"{subjectName}\" đã ngừng hoạt động. Chọn môn còn hoạt động.");
+                    else if (!specializations.Contains(sub.Id)) specializations.Add(sub.Id);
+                }
                 var graduatedFrom = ws.Cell(row, 12).Text();
                 if (graduatedFrom.Length > 150) Err(12, "Nơi đào tạo tối đa 150 ký tự.");
                 short? graduationYear = null;
@@ -219,7 +227,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
 
                 if (errors.Count == rowErrors)
                     valid.Add((row, name, dob, nationalId, gender, phone.Length > 0 ? phone : null, email, deptId, campusId, abbr,
-                        qualification, specialization.Length > 0 ? specialization : null,
+                        qualification, specializations,
                         graduatedFrom.Length > 0 ? graduatedFrom : null, graduationYear, hireDate));
             }
 
@@ -238,7 +246,8 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
                 db.StaffProfile.Add(new StaffProfile
                 {
                     Staff = person, PrimaryCampusId = v.CampusId, DepartmentId = v.DeptId, TeacherAbbr = v.Abbr, IsActive = true,
-                    Qualification = v.Qualification, Specialization = v.Specialization,
+                    Qualification = v.Qualification,
+                    StaffSpecialization = v.Specializations.Select(id => new StaffSpecialization { SubjectId = id }).ToList(),
                     GraduatedFrom = v.GraduatedFrom, GraduationYear = v.GraduationYear, HireDate = v.HireDate,
                 });
                 await db.SaveChangesAsync();   // mỗi người một lần lưu để mã hồ sơ tăng đúng thứ tự dòng

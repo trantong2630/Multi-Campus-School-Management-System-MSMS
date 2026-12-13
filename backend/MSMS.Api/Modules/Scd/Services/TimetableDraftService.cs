@@ -78,7 +78,9 @@ public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope,
         var teachers = await db.StaffProfile.AsNoTracking()
             .Where(t => t.IsActive && t.TeacherAbbr != null && t.Staff.Account != null
                         && t.Staff.Account.AccountType == AccountTypes.Teacher && t.Staff.Account.Status != AccountStatuses.Locked)
-            .OrderBy(t => t.Staff.FullName).Select(t => new TeacherOptionDto(t.StaffId, t.Staff.FullName, t.TeacherAbbr, t.DepartmentId)).ToListAsync();
+            .OrderBy(t => t.Staff.FullName)
+            .Select(t => new TeacherOptionDto(t.StaffId, t.Staff.FullName, t.TeacherAbbr, t.DepartmentId,
+                t.StaffSpecialization.OrderBy(x => x.SubjectId).Select(x => x.SubjectId).ToList())).ToListAsync();
         return new DraftOptionsDto(subjects, teachers);
     }
 

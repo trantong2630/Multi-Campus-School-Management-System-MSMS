@@ -74,7 +74,7 @@ export function AdjustView({ campusId, lead, tail }: { campusId: number; lead: R
     if (s.status !== 'Pending' || s.locked || s.awaitingHead || !w?.canManage) { setPicked(s); return; }
     const slot = slots.data?.find((p) => p.periodSlotId === s.periodSlotId);
     setResolving({
-      sessionId: s.sessionId, title: `${s.subjectName} — lớp ${w.className}`,
+      sessionId: s.sessionId, subjectId: s.subjectId, title: `${s.subjectName} — lớp ${w.className}`,
       summary: `${weekdayOfDate(s.date)} ${formatDate(s.date)}${slot ? `, ${slotLabel(slot)}` : ''}. ${s.changeNote ?? ''}`,
     });
   };

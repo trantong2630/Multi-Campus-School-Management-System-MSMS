@@ -136,9 +136,11 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
                 .GroupBy(s => s.TeacherId!.Value).Select(g => new { TeacherId = g.Key, Count = g.Count() }).ToListAsync())
             .ToDictionary(x => x.TeacherId, x => x.Count);
 
+        var specializations = await Specializations.MapAsync(db);
+
         return teachers.Select(t => new TeacherAvailabilityDto(
             t.StaffId, t.Name, t.TeacherAbbr, t.Campus, busy.ContainsKey(t.StaffId), busy.GetValueOrDefault(t.StaffId), absent.Contains(t.StaffId),
-            dayCounts.GetValueOrDefault(t.StaffId))).ToList();
+            dayCounts.GetValueOrDefault(t.StaffId), Specializations.Of(specializations, t.StaffId))).ToList();
     }
 
     /// <summary>

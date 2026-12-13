@@ -13,9 +13,12 @@ public record TimetableVersionDto(
 public record TimetableImportResult(bool Accepted, int? VersionId, int EntryCount, IReadOnlyList<ImportError> Errors, int TotalErrors);
 
 public record GridClassDto(int ClassId, string Name);
-/// <summary>InConflict: ô trùng giáo viên (BR-13). Edited: ô khác với nội dung file import. Cả hai chỉ có nghĩa ở bản Nháp.</summary>
+/// <summary>
+/// InConflict: ô trùng giáo viên (BR-13). Edited: ô khác với nội dung file import. Cả hai chỉ có nghĩa ở bản Nháp.
+/// OffSpecialization: giáo viên đã khai chuyên môn mà không có môn của ô; chỉ cảnh báo, không chặn phát hành.
+/// </summary>
 public record GridCellDto(int SubjectId, string SubjectAbbr, string SubjectName, int TeacherId, string TeacherAbbr, string TeacherName,
-    bool InConflict, bool Edited);
+    bool InConflict, bool Edited, bool OffSpecialization = false);
 public record GridRowDto(int DayOfWeek, int PeriodSlotId, string SessionOfDay, byte PeriodNo, IReadOnlyList<GridCellDto?> Cells);
 public record VersionGridDto(int VersionId, string Status, string CampusName, string SemesterName,
     IReadOnlyList<GridClassDto> Classes, IReadOnlyList<GridRowDto> Rows, IReadOnlyList<TeacherConflictDto> Conflicts, bool CanReset);
@@ -57,7 +60,8 @@ public record DayScheduleDto(DateOnly Date, string? HolidayReason, bool IsHolida
     string? HolidaySessionOfDay = null);
 public record MySessionDto(long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     string ClassName, string CampusName, int SubjectId, string SubjectName, string SubjectAbbr, string Status, string Source);
-public record TeacherOptionDto(int TeacherId, string Name, string? Abbr, int? DepartmentId = null);
+/// <summary>SubjectIds: các môn chuyên môn của giáo viên, rỗng là chưa khai.</summary>
+public record TeacherOptionDto(int TeacherId, string Name, string? Abbr, int? DepartmentId = null, IReadOnlyList<int>? SubjectIds = null);
 public record ViewSessionDto(long SessionId, DateOnly Date, int PeriodSlotId, string SessionOfDay, byte PeriodNo, TimeOnly StartTime, TimeOnly EndTime,
     string ClassName, string CampusName, int SubjectId, string SubjectName, string SubjectAbbr, string? TeacherName, string Status, string Source);
 
@@ -87,7 +91,9 @@ public record MakeUpRequest(int ClassId, DateOnly Date, int PeriodSlotId, int Su
 public record AdjustResultDto(long SessionId, int NotifiedCount);
 
 /// <summary>Busy: đã có tiết Đã xếp lịch cùng khung giờ (BR-13). Absent: có khai báo vắng phủ ngày và tiết đó (BR-16). DaySessionCount: số tiết Đã xếp lịch của giáo viên trong ngày đó, để tránh dồn tiết cho một người.</summary>
-public record TeacherAvailabilityDto(int TeacherId, string Name, string? Abbr, string CampusName, bool Busy, string? BusyNote, bool Absent, int DaySessionCount);
+/// <summary>SubjectIds: các môn chuyên môn của giáo viên, rỗng là chưa khai; giao diện dùng để gắn nhãn đúng hoặc trái chuyên môn.</summary>
+public record TeacherAvailabilityDto(int TeacherId, string Name, string? Abbr, string CampusName, bool Busy, string? BusyNote, bool Absent, int DaySessionCount,
+    IReadOnlyList<int>? SubjectIds = null);
 
 // ---- SCD-03: Đơn nghỉ của giáo viên (BR-16) ----
 /// <summary>

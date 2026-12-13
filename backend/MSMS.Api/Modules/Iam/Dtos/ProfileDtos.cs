@@ -26,7 +26,8 @@ public record OwnProfileDto(
     IReadOnlyList<ResponsibilityDto> ActiveResponsibilities,
     // Phụ huynh không tự sửa số điện thoại vì đó là khóa nhận diện (BR-10)
     bool CanEditPhone,
-    // Bằng cấp cao nhất và chuyên môn của cán bộ, chỉ xem (School Admin quản lý ở PPL); học sinh, phụ huynh để trống
+    // Bằng cấp cao nhất và chuyên môn của cán bộ, chỉ xem (School Admin quản lý ở PPL); học sinh, phụ huynh để trống.
+    // Specialization là tên các môn chuyên môn ngăn bằng dấu phẩy, ví dụ "Tin học, Toán".
     string? Qualification = null,
     string? Specialization = null,
     string? GraduatedFrom = null,
