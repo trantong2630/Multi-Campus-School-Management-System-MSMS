@@ -44,11 +44,14 @@ public sealed class HomeroomService(MsmsDbContext db)
             .ToList();
     }
 
-    /// <summary>Các lớp mà giáo viên đang làm chủ nhiệm tại ngày <paramref name="date"/>.</summary>
-    public async Task<IReadOnlyList<int>> ListHomeroomClassIdsAsync(int staffId, DateOnly date)
+    /// <summary>
+    /// Các lớp giáo viên đang chủ nhiệm hôm nay <paramref name="today"/>, dùng để xét quyền: bản kết thúc hôm nay không còn tính (BR-09),
+    /// nên chủ nhiệm bị thay mất quyền ngay trong ngày thay.
+    /// </summary>
+    public async Task<IReadOnlyList<int>> ListCurrentHomeroomClassIdsAsync(int staffId, DateOnly today)
     {
         return await db.HomeroomAssignment.AsNoTracking()
-            .Where(EffectivePeriod.EffectiveAt<HomeroomAssignment>(date))
+            .Where(EffectivePeriod.CurrentResponsibility<HomeroomAssignment>(today))
             .Where(h => h.StaffId == staffId)
             .Select(h => h.ClassId)
             .ToListAsync();
