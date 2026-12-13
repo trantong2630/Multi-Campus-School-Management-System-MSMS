@@ -79,6 +79,8 @@ public partial class MsmsDbContext : DbContext
 
     public virtual DbSet<StaffProfile> StaffProfile { get; set; }
 
+    public virtual DbSet<StaffSpecialization> StaffSpecialization { get; set; }
+
     public virtual DbSet<Score> Score { get; set; }
 
     public virtual DbSet<GradeUnlock> GradeUnlock { get; set; }
@@ -857,7 +859,6 @@ public partial class MsmsDbContext : DbContext
             entity.Property(e => e.Position).HasMaxLength(100);
             entity.Property(e => e.TeacherAbbr).HasMaxLength(10);
             entity.Property(e => e.Qualification).HasMaxLength(10);
-            entity.Property(e => e.Specialization).HasMaxLength(150);
             entity.Property(e => e.GraduatedFrom).HasMaxLength(150);
             entity.ToTable(t => t.HasCheckConstraint("CK_StaffProfile_Qualification",
                 "[Qualification] IS NULL OR [Qualification] IN (N'College', N'Bachelor', N'Master', N'Doctor')"));
@@ -875,6 +876,21 @@ public partial class MsmsDbContext : DbContext
                 .HasForeignKey<StaffProfile>(d => d.StaffId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__StaffProf__Staff__7D439ABD");
+        });
+
+        modelBuilder.Entity<StaffSpecialization>(entity =>
+        {
+            entity.HasKey(e => new { e.StaffId, e.SubjectId }).HasName("PK_StaffSpecialization");
+
+            entity.HasOne(d => d.Staff).WithMany(p => p.StaffSpecialization)
+                .HasForeignKey(d => d.StaffId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_StaffSpecialization_Staff");
+
+            entity.HasOne(d => d.Subject).WithMany(p => p.StaffSpecialization)
+                .HasForeignKey(d => d.SubjectId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_StaffSpecialization_Subject");
         });
 
         modelBuilder.Entity<StudentProfile>(entity =>

@@ -568,7 +568,7 @@ Read-only page of one staff member at `/ppl/staff/:id`, opened from the name in 
 
 - **Hero band**: avatar, name, profile status badge, code · position · teacher abbreviation. On the right the primary campus and the department.
 - **Left**: Thông tin cá nhân (date of birth, gender, national ID, phone, email, address, hire date, account type).
-- **Right, first card**: **Bằng cấp & chuyên môn** — the degree in large green text, under it "place · Tốt nghiệp year"; on the right the teaching subjects split by comma as green pills. Nothing declared → one muted line "Chưa khai bằng cấp, chuyên môn." instead of empty rows. The directory list shows only Bằng cấp with Chuyên môn giảng dạy as the second line of the same cell.
+- **Right, first card**: **Bằng cấp & chuyên môn** — the degree in large green text, under it "place · Tốt nghiệp year"; on the right one green pill per teaching subject. Nothing declared → one muted line "Chưa khai bằng cấp, chuyên môn." instead of empty rows. The directory list shows only Bằng cấp with Chuyên môn giảng dạy as the second line of the same cell.
 - **Right, below**: **Trách nhiệm** as a vertical timeline, current ones first with the filled green dot (Phụ trách phân hiệu / Tổ trưởng / Chủ nhiệm lớp, with the date range), then ended ones. **Giảng dạy học kỳ này** lists class, subject, campus and periods per week from the latest published timetable; the Vice Principal sees only the campuses in charge.
 
 ### 9.8 Xếp lớp (SCH-05)

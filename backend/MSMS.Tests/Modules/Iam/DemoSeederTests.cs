@@ -63,7 +63,12 @@ public class DemoSeederTests
         Assert.Equal(6, await f.Db.Semester.CountAsync());
         Assert.Equal(9, await f.Db.Class.CountAsync(c => c.AcademicYear.IsCurrent));
         Assert.Equal(30, await f.Db.StaffProfile.CountAsync());
-        Assert.Equal(30, await f.Db.StaffProfile.CountAsync(s => s.Qualification != null && s.Specialization != null && s.HireDate != null));
+        Assert.Equal(30, await f.Db.StaffProfile.CountAsync(s => s.Qualification != null && s.HireDate != null));
+        // Giáo viên nào cũng có chuyên môn; Hiệu trưởng, hiệu phó và nhân viên văn phòng không dạy nên không có
+        Assert.Equal(26, await f.Db.StaffProfile.CountAsync(s => s.TeacherAbbr != null && s.StaffSpecialization.Any()));
+        Assert.False(await f.Db.StaffProfile.AnyAsync(s => s.TeacherAbbr == null && s.StaffSpecialization.Any()));
+        Assert.Equal(["TIN", "TOAN"], await f.Db.StaffSpecialization.Where(x => x.Staff.TeacherAbbr == "HUNGDH01")
+            .Select(x => x.Subject.Abbreviation).OrderBy(a => a).ToListAsync());
         Assert.Equal(45, await f.Db.Enrollment.CountAsync(e => e.Class.AcademicYear.IsCurrent));
         Assert.Equal(75, await f.Db.ParentStudentLink.CountAsync());
         // 18 em lớp 6 mới chờ xếp lớp (12 phân hiệu chính, 6 phân hiệu 2), đều có điểm khảo sát và chưa có lớp

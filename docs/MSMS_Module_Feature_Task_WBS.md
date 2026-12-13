@@ -362,7 +362,7 @@ Lọc theo phân hiệu chính, tổ chuyên môn, loại tài khoản, tình tr
 
 **4.3.4 — Tạo hồ sơ cán bộ / Create Staff Profile**  
 `BE + Web` · 1.5 MD · dep: 4.3.1, 4.3.2  
-Khai hồ sơ cán bộ với Họ tên, Ngày sinh (không ở tương lai), Số định danh cá nhân (12 chữ số, duy nhất, không sửa sau khi tạo) và Phân hiệu chính đang hoạt động bắt buộc; giới tính, điện thoại, email, tổ chuyên môn, viết tắt, chức danh, bằng cấp (Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ), chuyên môn giảng dạy (ghi tự do, nhiều môn ngăn bằng dấu phẩy), nơi đào tạo, năm tốt nghiệp (4 chữ số, từ 1950 tới năm hiện tại) và ngày vào làm (không ở tương lai) không bắt buộc, nhưng có thì phải từ khi cán bộ đủ 18 tuổi (năm tốt nghiệp được sau ngày vào làm vì bằng cao nhất có thể học khi đã đi làm); hệ thống sinh mã hồ sơ. Số định danh là khóa nhận diện khi import (BR-10).
+Khai hồ sơ cán bộ với Họ tên, Ngày sinh (không ở tương lai), Số định danh cá nhân (12 chữ số, duy nhất, không sửa sau khi tạo) và Phân hiệu chính đang hoạt động bắt buộc; giới tính, điện thoại, email, tổ chuyên môn, viết tắt, chức danh, bằng cấp (Cao đẳng, Đại học, Thạc sĩ, Tiến sĩ), chuyên môn giảng dạy (một hoặc nhiều môn chọn từ danh mục môn học), nơi đào tạo, năm tốt nghiệp (4 chữ số, từ 1950 tới năm hiện tại) và ngày vào làm (không ở tương lai) không bắt buộc, nhưng có thì phải từ khi cán bộ đủ 18 tuổi (năm tốt nghiệp được sau ngày vào làm vì bằng cao nhất có thể học khi đã đi làm); hệ thống sinh mã hồ sơ. Số định danh là khóa nhận diện khi import (BR-10).
 
 **4.3.5 — Cập nhật hồ sơ cán bộ / Update Staff Profile**  
 `BE + Web` · 1 MD · dep: 4.3.4  

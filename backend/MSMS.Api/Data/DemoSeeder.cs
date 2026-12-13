@@ -14,7 +14,8 @@ namespace MSMS.Api.Data;
 /// <summary>
 /// Seeder cho demo: dựng sẵn trường THCS Lạc Sơn để demo các luồng chính, chỉ còn thời khóa biểu làm trên giao diện.
 /// Gồm danh mục nền (thông tin trường, 2 phân hiệu, 4 tổ, 5 môn trong đó Giáo dục thể chất đánh giá bằng nhận xét, 10 khung giờ,
-/// năm học 2026-2027 hiện hành và 2027-2028, 11 ngày nghỉ của năm hiện hành, 9 lớp), 30 cán bộ có bằng cấp (có một nhân viên văn phòng), 45 học sinh đã xếp lớp,
+/// năm học 2026-2027 hiện hành và 2027-2028, 11 ngày nghỉ của năm hiện hành, 9 lớp), 30 cán bộ có bằng cấp (có một nhân viên văn phòng; giáo viên
+/// có chuyên môn giảng dạy khớp môn được phân công), 45 học sinh đã xếp lớp,
 /// 18 học sinh lớp 6 mới chờ xếp lớp có điểm khảo sát, 61 phụ huynh đã liên kết (dữ liệu ở <see cref="DemoSeedData"/>), tài khoản cho
 /// mọi người và trách nhiệm (hiệu phó phụ trách phân hiệu, tổ trưởng, chủ nhiệm). Mọi tài khoản ở trạng thái Hoạt động với cùng mật khẩu <see cref="Password"/>.
 /// Sau phần nền là năm học hiện hành đang giữa học kỳ I (DemoSeeder.CurrentYear.cs) và năm học cũ 2025-2026 đã duyệt kết quả, chờ xét hè và
@@ -135,8 +136,9 @@ public static partial class DemoSeeder
             {
                 Staff = person, PrimaryCampusId = campuses[s.Campus].CampusId, IsActive = true, Position = s.Position, TeacherAbbr = s.Abbr,
                 DepartmentId = s.Department is null ? null : departments[s.Department].DepartmentId,
-                Qualification = s.Degree.Qualification, Specialization = s.Degree.Specialization, GraduatedFrom = s.Degree.GraduatedFrom,
+                Qualification = s.Degree.Qualification, GraduatedFrom = s.Degree.GraduatedFrom,
                 GraduationYear = s.Degree.GraduationYear, HireDate = s.Degree.HireDate,
+                StaffSpecialization = s.Degree.Subjects.Select(abbr => new StaffSpecialization { Subject = subjects[abbr] }).ToList(),
             });
             if (s.Abbr is not null) staffByAbbr[s.Abbr] = person;
             if (s.AccountType == AccountTypes.Principal) principal = person;

@@ -1700,10 +1700,6 @@ namespace MSMS.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
-                    b.Property<string>("Specialization")
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
                     b.Property<string>("TeacherAbbr")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
@@ -1723,6 +1719,22 @@ namespace MSMS.Api.Migrations
                         {
                             t.HasCheckConstraint("CK_StaffProfile_Qualification", "[Qualification] IS NULL OR [Qualification] IN (N'College', N'Bachelor', N'Master', N'Doctor')");
                         });
+                });
+
+            modelBuilder.Entity("MSMS.Api.Data.Entities.StaffSpecialization", b =>
+                {
+                    b.Property<int>("StaffId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("StaffId", "SubjectId")
+                        .HasName("PK_StaffSpecialization");
+
+                    b.HasIndex("SubjectId");
+
+                    b.ToTable("StaffSpecialization");
                 });
 
             modelBuilder.Entity("MSMS.Api.Data.Entities.StudentProfile", b =>
@@ -3049,6 +3061,27 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Staff");
                 });
 
+            modelBuilder.Entity("MSMS.Api.Data.Entities.StaffSpecialization", b =>
+                {
+                    b.HasOne("MSMS.Api.Data.Entities.StaffProfile", "Staff")
+                        .WithMany("StaffSpecialization")
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_StaffSpecialization_Staff");
+
+                    b.HasOne("MSMS.Api.Data.Entities.Subject", "Subject")
+                        .WithMany("StaffSpecialization")
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_StaffSpecialization_Subject");
+
+                    b.Navigation("Staff");
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("MSMS.Api.Data.Entities.StudentProfile", b =>
                 {
                     b.HasOne("MSMS.Api.Data.Entities.Campus", "PendingCampus")
@@ -3523,6 +3556,8 @@ namespace MSMS.Api.Migrations
 
                     b.Navigation("HomeroomAssignment");
 
+                    b.Navigation("StaffSpecialization");
+
                     b.Navigation("TeacherAbsence");
 
                     b.Navigation("TeachingSession");
@@ -3552,6 +3587,8 @@ namespace MSMS.Api.Migrations
                     b.Navigation("Assignment");
 
                     b.Navigation("Question");
+
+                    b.Navigation("StaffSpecialization");
 
                     b.Navigation("TeachingSession");
 
