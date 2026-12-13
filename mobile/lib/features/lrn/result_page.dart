@@ -241,14 +241,26 @@ class _QuestionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('Câu ${q.orderNo}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              if (q.difficulty != null) Pill(difficultyLabel[q.difficulty] ?? q.difficulty!, group: BadgeGroup.neutral, dense: true),
-              const Spacer(),
-              Pill(ok ? 'Đúng · ${Fmt.score(q.points)}đ' : 'Sai · 0đ', group: ok ? BadgeGroup.active : BadgeGroup.danger, dense: true),
-            ],
+          // Đủ chỗ thì nhãn Đúng/Sai nằm bên phải; chữ hệ thống to không đủ chỗ thì xuống dòng.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Câu ${q.orderNo}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 8),
+                    if (q.difficulty != null) Pill(difficultyLabel[q.difficulty] ?? q.difficulty!, group: BadgeGroup.neutral, dense: true),
+                  ],
+                ),
+                Pill(ok ? 'Đúng · ${Fmt.score(q.points)}đ' : 'Sai · 0đ', group: ok ? BadgeGroup.active : BadgeGroup.danger, dense: true),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Text(q.content, style: const TextStyle(fontSize: 14.5, height: 1.5)),
