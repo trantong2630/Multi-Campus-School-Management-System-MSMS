@@ -54,6 +54,26 @@ public class StructureGuardTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task STR_14_Grade_of_a_class_changes_only_while_it_has_no_sessions_assignments_or_grades()
+    {
+        var a = await AdminAsync();
+        var s = await w.NewScenarioAsync();
+        // Lớp chỉ có học sinh: sửa khối khai nhầm được
+        var fresh = await w.NewClassAsync(w.CampusAId, "KN" + U(), 6);
+        await w.NewStudentAsync(fresh, "HS khối nhầm " + U());
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/classes/{fresh}", new { name = "KN" + U(), gradeLevel = 7 })).Status);
+        Assert.Equal(7, await f.WithDbAsync(db => db.Class.Where(c => c.ClassId == fresh).Select(c => (int)c.GradeLevel).SingleAsync()));
+        // Lớp đã có tiết học: không đổi khối, vẫn sửa tên được
+        var cls = s.ClassAId;
+        await w.NewSessionAsync(cls, s.SubjectId, s.Absent.PersonId, f.Clock.Today.AddDays(3), 1);
+        var grade = await f.WithDbAsync(db => db.Class.Where(c => c.ClassId == cls).Select(c => c.GradeLevel).SingleAsync());
+        var blocked = await a.PutAsync($"/api/sch/classes/{cls}", new { name = "KD" + U(), gradeLevel = grade == 9 ? 8 : grade + 1 });
+        Assert.Equal(400, blocked.Status);
+        Assert.Contains("đã có tiết học nên không đổi khối được", blocked.Message);
+        Assert.Equal(204, (await a.PutAsync($"/api/sch/classes/{cls}", new { name = "KD" + U(), gradeLevel = grade })).Status);
+    }
+
+    [Fact]
     public async Task STR_17_A_period_slot_used_by_sessions_cannot_be_deactivated()
     {
         var a = await AdminAsync();

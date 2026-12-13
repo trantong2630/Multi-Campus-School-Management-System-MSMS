@@ -69,9 +69,30 @@ public sealed class ClassService(MsmsDbContext db, IClock clock)
         EnsureGrade(r.GradeLevel);
         if (await db.Class.AnyAsync(c => c.ClassId != id && c.CampusId == cls.CampusId && c.AcademicYearId == cls.AcademicYearId && c.Name == name))
             throw ApiException.BadRequest($"Lớp \"{name}\" đã có trong cùng phân hiệu và năm học. Chọn tên khác.");
+        if (r.GradeLevel != cls.GradeLevel) await EnsureGradeChangeableAsync(cls);
         cls.Name = name;
         cls.GradeLevel = r.GradeLevel;
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Đổi khối chỉ để sửa lớp khai nhầm (BR-07): lớp chỉ có học sinh thì đổi được vì khối của học sinh tính theo lớp. Lớp đã có tiết học, bài tập,
+    /// điểm, rèn luyện, kết quả năm học hoặc năm học đã kết thúc thì không, vì kết chuyển, chuyển lớp cùng khối và câu hỏi theo khối đã dựa vào khối cũ.
+    /// </summary>
+    private async Task EnsureGradeChangeableAsync(Class cls)
+    {
+        var id = cls.ClassId;
+        var yearEnd = await db.AcademicYear.Where(y => y.AcademicYearId == cls.AcademicYearId).Select(y => y.EndDate).FirstAsync();
+        string? used = null;
+        if (yearEnd < clock.Today) used = "thuộc năm học đã kết thúc";
+        else if (await db.TeachingSession.AnyAsync(s => s.ClassId == id)) used = "đã có tiết học";
+        else if (await db.Assignment.AnyAsync(a => a.ClassId == id)) used = "đã có bài tập";
+        else if (await db.ConductResult.AnyAsync(c => c.ClassId == id) || await db.YearResult.AnyAsync(y => y.ClassId == id)
+                 || await db.Score.AnyAsync(sc => sc.Semester.AcademicYearId == cls.AcademicYearId
+                     && db.Enrollment.Any(e => e.ClassId == id && e.StudentId == sc.StudentId)))
+            used = "đã có điểm hoặc rèn luyện";
+        if (used is not null)
+            throw ApiException.BadRequest($"Lớp {cls.Name} {used} nên không đổi khối được. Tạo lớp mới đúng khối rồi xếp lại học sinh.");
     }
 
     public async Task SetActiveAsync(int id, bool isActive)

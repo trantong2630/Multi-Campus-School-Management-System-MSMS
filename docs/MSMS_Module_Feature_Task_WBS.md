@@ -270,7 +270,7 @@ Khai lớp thuộc một phân hiệu đang hoạt động và một năm học,
 
 **4.2.27 — Cập nhật lớp / Update Class**  
 `BE + Web` · 0.5 MD · dep: 4.2.26  
-Sửa tên lớp và khối trong cùng phân hiệu và năm học.
+Sửa tên lớp và khối trong cùng phân hiệu và năm học. Khối chỉ đổi được khi lớp chưa có tiết học, bài tập, điểm, rèn luyện hay kết quả năm học và năm học chưa kết thúc; lớp chỉ có học sinh vẫn đổi được (BR-07).
 
 **4.2.28 — Ngừng hoạt động lớp / Deactivate Class**  
 `BE + Web` · 0.5 MD · dep: 4.2.26  
