@@ -254,8 +254,8 @@ function UnlockModal({ open, gb, onClose, onDone }: { open: boolean; gb: Gradebo
         <Form.Item name="until" label="Cho phép sửa đến hết ngày" rules={[{ required: true, message: 'Chọn ngày.' }]}>
           <DatePicker format="DD/MM/YYYY" disabledDate={(d) => d.isBefore(dayjs(), 'day') || d.isAfter(dayjs().add(30, 'day'), 'day')} />
         </Form.Item>
-        <Form.Item name="reason" label="Lý do" rules={[{ required: true, message: 'Nhập lý do.' }, { max: 300, message: 'Tối đa 300 ký tự.' }]}>
-          <Input.TextArea rows={3} maxLength={300} />
+        <Form.Item name="reason" label="Lý do" rules={[{ required: true, message: 'Nhập lý do.' }, { max: 255, message: 'Tối đa 255 ký tự.' }]}>
+          <Input.TextArea rows={3} maxLength={255} />
         </Form.Item>
       </Form>
     </Modal>
