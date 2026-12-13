@@ -92,6 +92,8 @@ public sealed class ClassSummaryService(MsmsDbContext db, IClock clock, GradeAcc
         var lockState = access.ConductLock(LockSemester(year, semesters, r.Term), year);
         if (!lockState.Editable) throw ApiException.BadRequest(lockState.Message ?? "Rèn luyện đang khóa.");
         if (r.Items is not { Count: > 0 }) throw ApiException.BadRequest("Chưa có học sinh nào thay đổi.");
+        if (r.Items.Select(i => i.StudentId).Distinct().Count() != r.Items.Count)
+            throw ApiException.BadRequest("Mỗi học sinh chỉ xếp loại một lần. Tải lại trang rồi nhập lại.");
 
         var pupils = (await data.PupilsAsync(classId, PupilDate(year, semesters, r.Term))).Select(p => p.StudentId).ToHashSet();
         foreach (var i in r.Items)

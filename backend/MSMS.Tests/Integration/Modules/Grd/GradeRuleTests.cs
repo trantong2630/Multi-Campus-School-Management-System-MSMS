@@ -74,6 +74,35 @@ public partial class GradeFlowTests
     }
 
     [Fact]
+    public async Task GRD_08b_A_homeroom_replaced_today_loses_the_class_results_at_once()
+    {
+        var c = await SetupAsync();
+        try
+        {
+            var start = await f.WithDbAsync(db => db.AcademicYear.Where(y => y.AcademicYearId == c.YearId).Select(y => y.StartDate).SingleAsync());
+            var today = start.AddDays(30);
+            f.Clock.Set(today.ToDateTime(new TimeOnly(9, 0)));
+            var summary = $"/api/grd/classes/{c.ClassId}/summary?term=1";
+            var old = await f.LoginAsync(c.Homeroom.Username);
+            Assert.Equal(200, (await old.GetAsync(summary)).Status);
+
+            // Thay chủ nhiệm hôm nay: bản cũ kết thúc hôm nay, bản mới bắt đầu hôm nay (BR-09).
+            var next = await w.NewStaffAsync("GV chủ nhiệm mới " + World.Uniq(), "Teacher", w.CampusAId, null);
+            await f.WithDbAsync(async db =>
+            {
+                var h = await db.HomeroomAssignment.SingleAsync(x => x.ClassId == c.ClassId && x.StaffId == c.Homeroom.PersonId);
+                var yearEnd = h.EndDate;
+                h.EndDate = today;
+                db.HomeroomAssignment.Add(new MSMS.Api.Data.Entities.HomeroomAssignment { ClassId = c.ClassId, StaffId = next.PersonId, StartDate = today, EndDate = yearEnd, CreatedAt = f.Clock.Now });
+                await db.SaveChangesAsync();
+            });
+            Assert.Equal(403, (await old.GetAsync(summary)).Status);
+            Assert.Equal(200, (await (await f.LoginAsync(next.Username)).GetAsync(summary)).Status);
+        }
+        finally { f.Clock.Reset(); }
+    }
+
+    [Fact]
     public async Task GRD_08_Class_summary_export_and_pupil_results_follow_the_viewer_scope()
     {
         var c = await SetupAsync();
