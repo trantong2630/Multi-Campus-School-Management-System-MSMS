@@ -481,6 +481,16 @@ public class F05_StudentService_CreateAsync(ITestOutputHelper output) : UtTest(o
     public Task UTC063() => Fails(Request(classId: Ut.C6A1), "classId = 6A1 (campus PH1)",
         "Chỉ hiệu phó đang phụ trách phân hiệu này (hoặc hiệu trưởng, nhân viên hành chính) mới thao tác được hồ sơ học sinh của phân hiệu.",
         Ppl.Admin, Ut.Admin, 403);
+
+    // Bổ sung 13/12/2026: ghi chú tối đa 255 ký tự như cột Note (PPL-02, commit f8c6a65).
+    [UtSqlFact("UTC105", B, "Ghi chú đúng 255 ký tự → tạo hồ sơ")]
+    public Task UTC105() => Creates(Request() with { Note = new string('x', 255) },
+        "fullName \"Nguyễn Văn An\", born 01/03/2014, nationalId \"001214012345\", gender \"Nam\", note = \"x\" × 255");
+
+    [UtFact("UTC106", B, "Ghi chú 256 ký tự → 400")]
+    public Task UTC106() => Fails(Request() with { Note = new string('x', 256) },
+        "fullName \"Nguyễn Văn An\", born 01/03/2014, nationalId \"001214012345\", note = \"x\" × 256, pendingGradeLevel = 6, pendingCampusId = PH1",
+        "Ghi chú tối đa 255 ký tự. Rút gọn rồi lưu lại.");
 }
 
 [Trait("Module", "PPL")]

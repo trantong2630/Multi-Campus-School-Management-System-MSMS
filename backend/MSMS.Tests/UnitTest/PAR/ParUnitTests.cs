@@ -179,6 +179,36 @@ public class F02_LeaveRequestService_SubmitAsync(ITestOutputHelper output) : UtT
         var x = await E.ReturnsAsync(async () => (await env.Get<LeaveRequestService>().SubmitAsync(Dto(new(2026, 11, 17), new(2026, 11, 17)))).Status);
         Assert.Equal("Pending", x);
     }
+
+    // Bổ sung 13/12/2026: lý do xin nghỉ bắt buộc, tối đa 500 ký tự (PAR-01, commit de31196).
+    private static CreateLeaveRequestDto WithReason(string? reason) => Dto(D12, D12, Morning) with { Reason = reason };
+
+    [UtFact("UTC070", A, "Lý do chỉ có khoảng trắng → 400")]
+    public Task UTC070() => FailsReason(WithReason("   "), "\"   \" (whitespace only)", "Lý do không được để trống. Nhập lý do rồi lưu lại.");
+
+    [UtFact("UTC071", B, "Lý do đúng 500 ký tự → lưu đơn")]
+    public async Task UTC071()
+    {
+        E.Case(Par.Nam, Input(WithReason(null)) + ", reason = \"x\" × 500", "Leave saved: Status Pending, Reason length = 500");
+        await using var env = await Par.EnvAsync(UtEnv.Nov10, Ut.QuangMm);
+        var x = await E.ReturnsAsync(async () =>
+        {
+            var l = await env.Get<LeaveRequestService>().SubmitAsync(WithReason(new string('x', 500)));
+            return new { l.LeaveRequestId, l.Status, ReasonLength = l.Reason?.Length };
+        });
+        Assert.Equal("Pending", x.Status);
+        Assert.Equal(500, x.ReasonLength);
+    }
+
+    [UtFact("UTC072", B, "Lý do 501 ký tự → 400")]
+    public Task UTC072() => FailsReason(WithReason(new string('x', 501)), "\"x\" × 501", "Lý do tối đa 500 ký tự. Rút gọn rồi lưu lại.");
+
+    private async Task FailsReason(CreateLeaveRequestDto d, string reason, string expected)
+    {
+        E.Case(Par.Nam, Input(d) + $", reason = {reason}", $"400 \"{expected}\"");
+        await using var env = await Par.EnvAsync(UtEnv.Nov10, Ut.QuangMm);
+        await E.ThrowsAsync(400, expected, () => env.Get<LeaveRequestService>().SubmitAsync(d));
+    }
 }
 
 [Trait("Module", "PAR")]
@@ -306,6 +336,31 @@ public class F05_HomeroomLeaveService_RejectAsync(ITestOutputHelper output) : Ut
 
     [UtFact("UTC034", A, "Không phải chủ nhiệm 8A1 → 403")]
     public Task UTC034() => Fails(Ut.Huy, "Pending", "  Không đủ lý do  ", "huyhacb100017 (not homeroom of 8A1)", 403, Par.Homeroom);
+
+    // Bổ sung 13/12/2026: lý do từ chối tối đa 255 ký tự như cột DecisionNote (PAR-01, commit de31196).
+    [UtFact("UTC073", B, "Lý do từ chối đúng 255 ký tự → Rejected")]
+    public async Task UTC073()
+    {
+        E.Case(Par.LeavePre, "decisionNote = \"x\" × 255, leave status = Pending, caller = hanhhbcb100023",
+            "Status = Rejected; DecisionNote length = 255");
+        await using var env = await Par.EnvAsync(UtEnv.Nov10, Ut.Hanh);
+        var l = await Par.LeaveAsync(env);
+        await E.SucceedsAsync(() => env.Get<HomeroomLeaveService>().RejectAsync(l.LeaveRequestId, new DecideLeaveRequestDto(new string('x', 255))));
+        var row = await Par.ReloadAsync(env, l.LeaveRequestId);
+        E.Actual($"Status = {row.Status}; DecisionNote length = {row.DecisionNote?.Length}");
+        Assert.Equal("Rejected", row.Status);
+        Assert.Equal(255, row.DecisionNote?.Length);
+    }
+
+    [UtFact("UTC074", B, "Lý do từ chối 256 ký tự → 400")]
+    public async Task UTC074()
+    {
+        const string expected = "Lý do từ chối tối đa 255 ký tự. Rút gọn rồi lưu lại.";
+        E.Case(Par.LeavePre, "decisionNote = \"x\" × 256, leave status = Pending, caller = hanhhbcb100023 (homeroom of 8A1)", $"400 \"{expected}\"");
+        await using var env = await Par.EnvAsync(UtEnv.Nov10, Ut.Hanh);
+        var l = await Par.LeaveAsync(env);
+        await E.ThrowsAsync(400, expected, () => env.Get<HomeroomLeaveService>().RejectAsync(l.LeaveRequestId, new DecideLeaveRequestDto(new string('x', 256))));
+    }
 }
 
 [Trait("Module", "PAR")]

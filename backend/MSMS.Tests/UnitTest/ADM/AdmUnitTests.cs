@@ -466,4 +466,28 @@ public class F06_DepartmentBoardService_GetAsync(ITestOutputHelper output) : UtT
         Assert.Equal("Tổ Ngữ văn", Assert.Single(d.Departments).Name);
         Assert.DoesNotContain(d.Members, m => m.StaffId == Ut.Khoa);
     }
+
+    // Bổ sung 13/12/2026: chỉ đơn nghỉ đã duyệt mới tính vắng hôm nay (ADM-01, commit bea1cd1).
+    private async Task AbsentToday(string status, bool expected)
+    {
+        E.Case($"Caller = khoamgcb100006 (Mai Gia Khoa), current head of Tổ Toán – Tin; test data: kientdcb100005 (Trần Đức Kiên) has a full-day leave on 23/11 with Status = {status}",
+            "(none)", $"Member kientdcb100005: AbsentToday = {expected}; {(expected ? "listed" : "not listed")} in AbsentToday of the board");
+        await using var env = await Adm.EnvAsync(UtEnv.Nov23, Ut.Khoa);
+        var today = DateOnly.FromDateTime(UtEnv.Nov23);
+        await env.ArrangeAsync(db => db.TeacherAbsence.Add(new TeacherAbsence
+            { TeacherId = Ut.Kien, FromDate = today, ToDate = today, Reason = "Ốm", Status = status, CreatedAt = UtArrange.Created }));
+        var d = await E.ReturnsAsync(async () =>
+        {
+            var b = await env.Get<DepartmentBoardService>().GetAsync();
+            return new { Kien = b.Members.Single(m => m.StaffId == Ut.Kien).AbsentToday, b.AbsentToday };
+        });
+        Assert.Equal(expected, d.Kien);
+        Assert.Equal(expected, d.AbsentToday.Contains("Trần Đức Kiên"));
+    }
+
+    [UtFact("UTC039", A, "Giáo viên trong tổ có đơn nghỉ hôm nay đang chờ duyệt → không tính vắng")]
+    public Task UTC039() => AbsentToday("Requested", false);
+
+    [UtFact("UTC040", N, "Giáo viên trong tổ có đơn nghỉ hôm nay đã duyệt → tính vắng")]
+    public Task UTC040() => AbsentToday("Approved", true);
 }

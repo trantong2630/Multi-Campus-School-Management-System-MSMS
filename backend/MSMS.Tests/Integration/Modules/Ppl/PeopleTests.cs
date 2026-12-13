@@ -313,8 +313,9 @@ public class PeopleTests(ApiFactory f)
             Assert.Equal(400, (await roles[role].PostAsync("/api/ppl/guardians", new { })).Status);
         }
         await f.AssertGetByRoleAsync("/api/ppl/staff", Admin, Principal, Vice);
-        await f.AssertGetByRoleAsync("/api/ppl/students", Admin, Principal, Vice);
-        await f.AssertGetByRoleAsync("/api/ppl/guardians", Admin, Principal, Vice);
+        // danh bạ học sinh, phụ huynh: quản trị không đọc (tạo tài khoản qua danh bạ của IAM)
+        await f.AssertGetByRoleAsync("/api/ppl/students", Principal, Vice);
+        await f.AssertGetByRoleAsync("/api/ppl/guardians", Principal, Vice);
     }
 
     [Fact]

@@ -58,7 +58,7 @@ public class F01_SessionLockRules_HasEnded(ITestOutputHelper output) : UtTest(ou
     private void Check(DateTime now, DateOnly date, PeriodSlot slot, string input, bool expected)
     {
         E.Case(Pre, input, $"Return: {expected} ({(expected ? "lesson over / locked" : "still editable")})");
-        var r = E.Returns(() => SessionLockRules.HasEnded(new UtClock(now), date, slot));
+        var r = E.Returns(() => SessionLockRules.HasEnded(new UtClock(now), date, slot.EndTime));
         Assert.Equal(expected, r);
     }
 
