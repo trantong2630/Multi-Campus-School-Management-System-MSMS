@@ -126,7 +126,10 @@ public class PeopleTests(ApiFactory f)
     public async Task PPLP_10_And_11_Create_update_a_student_with_validation_boundaries()
     {
         var a = await OfficeAsync();
-        var ok = await a.PostAsync("/api/ppl/students", StudentBody());
+        var longNote = await a.PostAsync("/api/ppl/students", StudentBody(note: new string('x', 256)));
+        Assert.Equal(400, longNote.Status);   // cột ghi chú tối đa 255 ký tự: báo lỗi rõ, không vỡ máy chủ
+        Assert.Contains("Ghi chú", longNote.Message);
+        var ok = await a.PostAsync("/api/ppl/students", StudentBody(note: new string('x', 255)));
         Assert.Equal(200, ok.Status);
         Assert.Equal("Studying", ok.Body!["status"]!.GetValue<string>());
         var id = ok.Body["studentId"]!.GetValue<int>();
