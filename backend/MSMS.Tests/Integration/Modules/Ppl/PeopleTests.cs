@@ -235,7 +235,10 @@ public class PeopleTests(ApiFactory f)
         var gid = g.Body!["parentId"]!.GetValue<int>();
         var cls = await w.NewClassAsync(w.CampusAId, "PG" + U(), 6);
         var (s, _) = await w.NewStudentAsync(cls, "HS phụ huynh " + U());
-        // PPLP-19: gán đại diện
+        // PPLP-19: gán đại diện; quan hệ tối đa 30 ký tự như cột lưu
+        var longRelation = await a.PutAsync($"/api/ppl/students/{s.PersonId}/guardian", new { existingParentId = gid, relationship = new string('x', 31) });
+        Assert.Equal(400, longRelation.Status);
+        Assert.Contains("Quan hệ", longRelation.Message);
         Assert.True((await a.PutAsync($"/api/ppl/students/{s.PersonId}/guardian", new { existingParentId = gid, relationship = "Bố" })).Ok);
         Assert.True(await f.WithDbAsync(db => db.ParentStudentLink.AnyAsync(l => l.ParentId == gid && l.StudentId == s.PersonId && l.IsPrimary)));
         Assert.Contains(s.FullName, (await a.GetAsync($"/api/ppl/guardians/{gid}/students")).Raw);

@@ -113,7 +113,7 @@ public sealed class GuardianService(MsmsDbContext db, IClock clock, ScopeResolve
         var visible = await scope.FilterStudentsAsync(db.StudentProfile.Where(s => s.StudentId == studentId));
         if (!await visible.AnyAsync()) throw ApiException.NotFound("Không tìm thấy hồ sơ học sinh.");
 
-        var relationship = Guard.Optional(r.Relationship, "Quan hệ", 50);
+        var relationship = Guard.Optional(r.Relationship, "Quan hệ", 30);
         await using var tx = await db.Database.BeginTransactionAsync();
 
         int newParentId;
