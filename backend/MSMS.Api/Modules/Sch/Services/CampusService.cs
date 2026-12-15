@@ -57,6 +57,9 @@ public sealed class CampusService(MsmsDbContext db, IClock clock)
             var classes = await db.Class.CountAsync(c => c.CampusId == id && c.IsActive);
             if (classes > 0)
                 throw ApiException.BadRequest($"Phân hiệu còn {classes} lớp đang hoạt động. Ngừng hoạt động các lớp đó trước.");
+            var waiting = await db.StudentProfile.CountAsync(s => s.PendingCampusId == id && s.Status == "Studying");
+            if (waiting > 0)
+                throw ApiException.BadRequest($"Còn {waiting} học sinh chờ xếp lớp ở phân hiệu này. Đổi phân hiệu chờ ở Hồ sơ › Học sinh trước.");
         }
         campus.IsActive = isActive;
         await db.SaveChangesAsync();

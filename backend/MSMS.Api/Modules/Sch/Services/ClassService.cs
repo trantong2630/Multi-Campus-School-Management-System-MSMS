@@ -49,6 +49,7 @@ public sealed class ClassService(MsmsDbContext db, IClock clock)
         var campus = await db.Campus.FindAsync(r.CampusId) ?? throw ApiException.BadRequest("Chọn phân hiệu cho lớp.");
         if (!campus.IsActive) throw ApiException.BadRequest("Phân hiệu đã ngừng hoạt động. Chọn phân hiệu khác.");
         var year = await db.AcademicYear.FindAsync(r.AcademicYearId) ?? throw ApiException.BadRequest("Chọn năm học cho lớp.");
+        if (year.EndDate < clock.Today) throw ApiException.BadRequest($"Năm học {year.Name} đã kết thúc. Chọn năm khác.");
         if (await db.Class.AnyAsync(c => c.CampusId == r.CampusId && c.AcademicYearId == r.AcademicYearId && c.Name == name))
             throw ApiException.BadRequest($"Lớp \"{name}\" đã có ở {campus.Name}, năm học {year.Name}. Tên lớp phải duy nhất trong phạm vi đó.");
 
@@ -120,6 +121,8 @@ public sealed class ClassService(MsmsDbContext db, IClock clock)
             if (todo.Count > 0)
                 throw ApiException.BadRequest($"Lớp còn {string.Join("; ", todo)}. Dọn xong rồi ngừng hoạt động lớp.");
         }
+        else if (!await db.Campus.AnyAsync(c => c.CampusId == cls.CampusId && c.IsActive))
+            throw ApiException.BadRequest("Phân hiệu của lớp đã ngừng hoạt động. Bật lại phân hiệu trước.");
         cls.IsActive = isActive;
         await db.SaveChangesAsync();
     }

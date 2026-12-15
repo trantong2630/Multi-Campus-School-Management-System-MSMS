@@ -194,6 +194,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
                      ?? throw ApiException.BadRequest("Chọn lớp muốn chuyển đến.");
         await scope.EnsureCanManagePupilsAsync(old.Class.CampusId);
         await scope.EnsureCanManagePupilsAsync(target.CampusId);
+        await EnsureNoAttendanceFromAsync(old, r.EffectiveDate);
         TransferCore(old, target, r.EffectiveDate);
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -212,6 +213,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         foreach (var campusId in items.Select(i => i.Class.CampusId).Distinct()) await scope.EnsureCanManagePupilsAsync(campusId);
         foreach (var old in items)
         {
+            await EnsureNoAttendanceFromAsync(old, r.EffectiveDate);
             try { TransferCore(old, target, r.EffectiveDate); }
             catch (ApiException ex) { throw ApiException.BadRequest($"{old.Student.Student.FullName}: {ex.Message}"); }
         }
@@ -244,6 +246,19 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         EffectivePeriod.CloseBefore(old, effectiveDate);
         old.Reason = EnrollmentCloseReasons.ClassTransfer;
         db.Enrollment.Add(new Enrollment { StudentId = old.StudentId, ClassId = target.ClassId, StartDate = effectiveDate, CreatedAt = clock.Now });
+    }
+
+    /// <summary>
+    /// Không chuyển lùi ngày qua những buổi em đã được điểm danh ở lớp cũ: nếu không thì hồ sơ nói em học lớp mới còn điểm danh nói em ở lớp cũ.
+    /// </summary>
+    private async Task EnsureNoAttendanceFromAsync(Enrollment old, DateOnly effectiveDate)
+    {
+        var last = await db.AttendanceRecord
+            .Where(a => a.StudentId == old.StudentId && a.Session.ClassId == old.ClassId && a.Session.SessionDate >= effectiveDate)
+            .MaxAsync(a => (DateOnly?)a.Session.SessionDate);
+        if (last is { } date)
+            throw ApiException.BadRequest(
+                $"{old.Student.Student.FullName} đã được điểm danh ở lớp {old.Class.Name} đến ngày {date:dd/MM/yyyy}. Chọn ngày hiệu lực từ {date.AddDays(1):dd/MM/yyyy}.");
     }
 
     private async Task<List<Enrollment>> LoadManyAsync(IEnumerable<int> enrollmentIds)
@@ -357,6 +372,14 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
             leftDate = e.EndDate.Value;
         }
 
+        // Rời lớp mà chưa xếp lớp mới giữa năm: vào danh sách chờ của đúng khối, phân hiệu để chia lớp không sót (SCH-05).
+        if (!leaving && today < e.Class.AcademicYear.EndDate && !await db.Enrollment.Where(EnrollmentRules.OpenOrUpcoming(today))
+                .AnyAsync(x => x.StudentId == e.StudentId && x.EnrollmentId != e.EnrollmentId))
+        {
+            e.Student.PendingGradeLevel = e.Class.GradeLevel;
+            e.Student.PendingCampusId = e.Class.CampusId;
+        }
+
         int? lockedAccountId = null;
         if (leaving)
         {
@@ -438,7 +461,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
     }
 
     private async Task<Enrollment> FindEnrollmentAsync(int id) =>
-        await db.Enrollment.Include(e => e.Class).ThenInclude(c => c.AcademicYear).Include(e => e.Student).FirstOrDefaultAsync(e => e.EnrollmentId == id)
+        await db.Enrollment.Include(e => e.Class).ThenInclude(c => c.AcademicYear).Include(e => e.Student).ThenInclude(s => s.Student).FirstOrDefaultAsync(e => e.EnrollmentId == id)
         ?? throw ApiException.NotFound("Không tìm thấy học sinh trong lớp.");
 
     private static void EnsureInYear(AcademicYear year, DateOnly date)

@@ -291,7 +291,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           type="warning"
           title={reason === 'SchoolTransfer' || reason === 'Graduated'
             ? `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name} và khóa ${closeCount} tài khoản học sinh ngay lập tức. Học sinh chuyển sang trạng thái không còn học.`
-            : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh vẫn thuộc lớp ${cls.name} đến hết hôm nay; muốn xếp vào lớp khác thì chọn ngày hiệu lực từ ngày mai.`}
+            : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh vẫn thuộc lớp ${cls.name} đến hết hôm nay; từ ngày mai vào danh sách chờ xếp lớp khối ${cls.gradeLevel}.`}
         />
         <p className="muted">Ngày rời lớp là hôm nay ({dayjs().format('DD/MM/YYYY')}).</p>
       </FormModal>
