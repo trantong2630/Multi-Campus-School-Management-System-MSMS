@@ -141,6 +141,8 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         var staff = await db.StaffProfile.Include(s => s.Staff).Include(s => s.StaffSpecialization).FirstOrDefaultAsync(s => s.StaffId == id)
             ?? throw ApiException.NotFound("Không tìm thấy hồ sơ cán bộ.");
         var v = await ValidateAsync(id, r);
+        if (r.DepartmentId != staff.DepartmentId) await EnsureNotHeadingDepartmentAsync(id);
+        if (staff.TeacherAbbr is not null && v.Abbr is null) await EnsureAbbrUnusedAsync(id);
 
         staff.Staff.FullName = v.FullName;
         staff.Staff.DateOfBirth = r.DateOfBirth;
@@ -162,6 +164,27 @@ public sealed class StaffService(MsmsDbContext db, IClock clock, CurrentUser use
         staff.HireDate = r.HireDate;
         await db.SaveChangesAsync();
         return await GetAsync(id);
+    }
+
+    /// <summary>Tổ trưởng (kể cả lịch hẹn) phải thuộc tổ mình phụ trách: Hiệu trưởng kết thúc trách nhiệm đó rồi mới đổi tổ được.</summary>
+    private async Task EnsureNotHeadingDepartmentAsync(int staffId)
+    {
+        var today = clock.Today;
+        var headed = await db.DepartmentHead.Where(h => h.StaffId == staffId && (h.EndDate == null || h.EndDate > today))
+            .Select(h => h.Department.Name).FirstOrDefaultAsync();
+        if (headed is not null)
+            throw ApiException.BadRequest($"Đang là tổ trưởng {headed}. Đề nghị Hiệu trưởng kết thúc trách nhiệm đó trước khi đổi tổ.");
+    }
+
+    /// <summary>File thời khóa biểu ghi giáo viên bằng viết tắt, bỏ đi khi còn lịch dạy thì file tải về không nạp lại được (BR-12).</summary>
+    private async Task EnsureAbbrUnusedAsync(int staffId)
+    {
+        var today = clock.Today;
+        if (await db.TimetableEntry.AnyAsync(e => e.TeacherId == staffId && e.Version.Semester.EndDate >= today
+                                                   && (e.Version.Status == "Draft" || e.Version.Status == "Published"))
+            || await db.TeachingSession.Where(SessionLockRules.NotEnded(clock))
+                .AnyAsync(s => s.TeacherId == staffId && (s.Status == "Scheduled" || s.Status == "Pending")))
+            throw ApiException.BadRequest("Giáo viên đang có trong thời khóa biểu nên không bỏ viết tắt được. Đổi sang viết tắt khác thì vẫn được.");
     }
 
     public async Task SetActiveAsync(int id, bool isActive)

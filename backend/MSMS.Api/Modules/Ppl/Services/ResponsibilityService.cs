@@ -206,6 +206,13 @@ public sealed class ResponsibilityService(MsmsDbContext db, CurrentUser user, IC
             throw ApiException.BadRequest($"Ngày kết thúc không được trước ngày bắt đầu ({record.StartDate:dd/MM/yyyy}).");
         if (r.Kind == ResponsibilityKinds.Campus && r.EndDate <= clock.Today)
             await EnsureCampusKeepsLeaderAsync((CampusLeadership)record);
+        if (record is HomeroomAssignment homeroom)
+        {
+            var yearEnd = await db.Class.Where(c => c.ClassId == homeroom.ClassId).Select(c => c.AcademicYear.EndDate).FirstAsync();
+            if (r.EndDate > yearEnd && r.EndDate > clock.Today)
+                throw ApiException.BadRequest($"Năm học kết thúc ngày {yearEnd:dd/MM/yyyy}. Chọn ngày không muộn hơn.");
+        }
+
         record.EndDate = r.EndDate;
         if (r.EndDate <= clock.Today) record.EndedAt = clock.Now;   // mất quyền ngay: ghi lại giờ để đọc lịch sử
         audit.Add(AuditCategories.Responsibility, AuditActions.EndResponsibility, null,
