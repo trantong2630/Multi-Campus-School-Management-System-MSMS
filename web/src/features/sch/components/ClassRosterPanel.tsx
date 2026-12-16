@@ -146,6 +146,8 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
   const openRows = roster.data?.students.filter((r) => selected.includes(r.enrollmentId)) ?? [];
   const candidateIds = new Set((candidates.data ?? []).map((c) => c.studentId));
   const closeCount = closing?.length ?? 1;
+  // Ghi danh chưa bắt đầu (lịch chuyển lớp, xếp lớp cho năm sau) thì Rời lớp là hủy nó.
+  const notStarted = !!closing?.length && closing.every((r) => dayjs(r.startDate).isAfter(dayjs(), 'day'));
   // Cảnh báo mềm sĩ số: không chặn, chỉ nhắc khi xếp hoặc chuyển thêm làm lớp vượt mức thường gặp.
   const enrollSizeNotice = classSizeNotice(cls.name, cls.studentCount, chosen.length);
   const toClassId = Form.useWatch('toClassId', transferForm);
@@ -291,9 +293,11 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           type="warning"
           title={reason === 'SchoolTransfer' || reason === 'Graduated'
             ? `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name} và khóa ${closeCount} tài khoản học sinh ngay lập tức. Học sinh chuyển sang trạng thái không còn học.`
-            : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh vẫn thuộc lớp ${cls.name} đến hết hôm nay; từ ngày mai vào danh sách chờ xếp lớp khối ${cls.gradeLevel}.`}
+            : notStarted
+              ? `Sẽ hủy việc xếp ${closeCount} học sinh vào lớp ${cls.name} (chưa bắt đầu). Em đang có lịch chuyển lớp thì ở lại lớp cũ, còn lại vào danh sách chờ xếp lớp khối ${cls.gradeLevel}.`
+              : `Sẽ cho ${closeCount} học sinh rời lớp ${cls.name}. Học sinh vẫn thuộc lớp ${cls.name} đến hết hôm nay; từ ngày mai vào danh sách chờ xếp lớp khối ${cls.gradeLevel}.`}
         />
-        <p className="muted">Ngày rời lớp là hôm nay ({dayjs().format('DD/MM/YYYY')}).</p>
+        {!notStarted && <p className="muted">Ngày rời lớp là hôm nay ({dayjs().format('DD/MM/YYYY')}).</p>}
       </FormModal>
     </>
   );

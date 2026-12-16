@@ -191,6 +191,12 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
         var ids = r.StudentIds?.Distinct().ToList() ?? [];
         if (ids.Count == 0) throw ApiException.BadRequest("Chọn ít nhất một học sinh.");
 
+        if (r.Reason == EnrollmentCloseReasons.SchoolTransfer)
+        {
+            await TransferOutAsync(ids);
+            return;
+        }
+
         var today = clock.Today;
         var open = await db.Enrollment.AsNoTracking().Where(EnrollmentRules.ActiveAt(today))
             .Where(e => ids.Contains(e.StudentId) && e.Student.Status == "Studying")
@@ -205,14 +211,39 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
             throw ApiException.BadRequest($"{string.Join(", ", names)}: không còn học hoặc chưa thuộc lớp nào. Tải lại danh sách rồi chọn lại.");
         }
 
-        if (r.Reason == EnrollmentCloseReasons.Graduated)
-        {
-            var notFinal = open.FirstOrDefault(o => RolloverRules.NextGrade(o.GradeLevel) is not null);
-            if (notFinal is not null)
-                throw ApiException.BadRequest($"{notFinal.StudentName} đang học lớp {notFinal.ClassName}, chưa phải khối cuối cấp nên không cho tốt nghiệp được.");
-        }
+        var notFinal = open.FirstOrDefault(o => RolloverRules.NextGrade(o.GradeLevel) is not null);
+        if (notFinal is not null)
+            throw ApiException.BadRequest($"{notFinal.StudentName} đang học lớp {notFinal.ClassName}, chưa phải khối cuối cấp nên không cho tốt nghiệp được.");
 
         await enrollments.CloseManyAsync(new CloseManyRequest(open.Select(o => o.EnrollmentId).ToList(), r.Reason));
+    }
+
+    /// <summary>Chuyển trường không đòi phải đang có lớp. Phạm vi xét theo phân hiệu của lớp còn mở, rồi phân hiệu chờ, rồi lớp gần nhất.</summary>
+    private async Task TransferOutAsync(List<int> ids)
+    {
+        var today = clock.Today;
+        var students = await db.StudentProfile.Include(s => s.Student).Where(s => ids.Contains(s.StudentId) && s.Status == "Studying").ToListAsync();
+        var missing = ids.Except(students.Select(s => s.StudentId)).ToList();
+        if (missing.Count > 0)
+        {
+            var names = await db.Person.Where(p => missing.Contains(p.PersonId)).Select(p => p.FullName).Take(3).ToListAsync();
+            throw ApiException.BadRequest($"{string.Join(", ", names)}: không còn học. Tải lại danh sách rồi chọn lại.");
+        }
+
+        var enrollmentRows = await db.Enrollment.AsNoTracking().Where(e => ids.Contains(e.StudentId))
+            .Select(e => new { e.StudentId, e.StartDate, e.Class.CampusId, Open = (e.EndDate ?? e.Class.AcademicYear.EndDate) >= today })
+            .ToListAsync();
+        var campusIds = students.SelectMany(s =>
+        {
+            var own = enrollmentRows.Where(e => e.StudentId == s.StudentId).OrderByDescending(e => e.StartDate).ToList();
+            var open = own.Where(e => e.Open).Select(e => e.CampusId).ToList();
+            if (open.Count > 0) return open;
+            var fallback = s.PendingCampusId ?? own.Select(e => (int?)e.CampusId).FirstOrDefault() ?? 0;
+            return [fallback];
+        }).Distinct().ToList();
+        foreach (var campusId in campusIds) await scope.EnsureCanManagePupilsAsync(campusId);
+
+        await enrollments.TransferOutAsync(students);
     }
 
     private async Task<StudentDto> GetAsync(int id)

@@ -374,7 +374,7 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
         <Form.Item label="Ngày kết thúc" name="endDate" rules={[{ required: true, message: 'Chọn ngày kết thúc.' }]}>
           <DatePicker
             format="DD/MM/YYYY" style={{ width: '100%' }}
-            disabledDate={(d) => d.isBefore(dayjs(), 'day') || (!!lastEndDate && d.isAfter(dayjs(lastEndDate), 'day') && d.isAfter(dayjs(), 'day'))}
+            disabledDate={(d) => d.isBefore(dayjs(), 'day') || (!!ending?.nextStartDate && d.isAfter(dayjs(ending.nextStartDate), 'day')) || (!!lastEndDate && d.isAfter(dayjs(lastEndDate), 'day') && d.isAfter(dayjs(), 'day'))}
           />
         </Form.Item>
       </FormModal>
