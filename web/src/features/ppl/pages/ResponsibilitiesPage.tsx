@@ -158,6 +158,8 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
   const [assigning, setAssigning] = useState<ResponsibilityRow | 'new' | null>(null);
   const [picked, setPicked] = useState<number | undefined>();
   const [ending, setEnding] = useState<ResponsibilityRow | null>(null);
+  // Chủ nhiệm không kéo quá ngày cuối năm học của lớp.
+  const lastEndDate = kind === 'homeroom' ? years.data?.find((y) => y.academicYearId === yearId)?.endDate : undefined;
   const [history, setHistory] = useState<ResponsibilityRow | null>(null);
   const historyData = useQuery({
     queryKey: ['ppl', 'resp-history', kind, history?.targetId],
@@ -370,7 +372,10 @@ function KindTable({ kind, rows, loading, canWrite, yearId, onYear }: KindTableP
           description={`Chọn hôm nay hoặc một ngày sau đó. Loại tài khoản không đổi. ${END_EFFECT[kind]}`}
         />
         <Form.Item label="Ngày kết thúc" name="endDate" rules={[{ required: true, message: 'Chọn ngày kết thúc.' }]}>
-          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={(d) => d.isBefore(dayjs(), 'day')} />
+          <DatePicker
+            format="DD/MM/YYYY" style={{ width: '100%' }}
+            disabledDate={(d) => d.isBefore(dayjs(), 'day') || (!!lastEndDate && d.isAfter(dayjs(lastEndDate), 'day') && d.isAfter(dayjs(), 'day'))}
+          />
         </Form.Item>
       </FormModal>
 

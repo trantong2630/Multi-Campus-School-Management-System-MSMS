@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, Input, Select, Switch } from 'antd';
+import dayjs from 'dayjs';
 import { message, modal } from '@/shared/lib/antdStatic';
 import { Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
@@ -41,6 +42,8 @@ export function ClassesPage() {
   const [form] = Form.useForm<FormValues>();
 
   const effectiveYear = yearId ?? current?.academicYearId;
+  // Lớp mới chỉ tạo được ở năm học chưa kết thúc.
+  const openYears = years.data?.filter((y) => !dayjs(y.endDate).isBefore(dayjs(), 'day'));
   const classes = useQuery({
     queryKey: ['sch', 'classes', effectiveYear, campusId, includeInactive],
     queryFn: () => schApi.classes.list({ yearId: effectiveYear, campusId, includeInactive }),
@@ -174,14 +177,14 @@ export function ClassesPage() {
         variant="drawer" width={640}
         open={editing !== null} title={editing === 'new' ? 'Thêm lớp' : 'Sửa lớp'}
         form={form} onClose={() => setEditing(null)} onSubmit={save}
-        initialValues={editing && editing !== 'new' ? editing : { academicYearId: effectiveYear, campusId, gradeLevel }}
+        initialValues={editing && editing !== 'new' ? editing : { academicYearId: openYears?.some((y) => y.academicYearId === effectiveYear) ? effectiveYear : undefined, campusId, gradeLevel }}
       >
         <div className="form-grid">
           <Form.Item label="Phân hiệu" name="campusId" rules={[{ required: true, message: 'Chọn phân hiệu của lớp.' }]}>
             <Select disabled={editing !== 'new'} options={campuses.data?.filter((c) => c.isActive).map((c) => ({ value: c.campusId, label: c.name }))} />
           </Form.Item>
           <Form.Item label="Năm học" name="academicYearId" rules={[{ required: true, message: 'Chọn năm học của lớp.' }]}>
-            <Select disabled={editing !== 'new'} options={years.data?.map((y) => ({ value: y.academicYearId, label: y.name }))} />
+            <Select disabled={editing !== 'new'} options={(editing === 'new' ? openYears : years.data)?.map((y) => ({ value: y.academicYearId, label: y.name }))} />
           </Form.Item>
           <Form.Item label="Tên lớp" name="name" rules={[{ required: true, whitespace: true, message: 'Nhập tên lớp, ví dụ 6A1.' }]}>
             <Input maxLength={50} />

@@ -354,7 +354,7 @@ public sealed class TeacherAbsenceService(
             await support.EnsureTeacherNotAbsentAsync(teacherId, name, s.SessionDate, s.PeriodSlot);
             audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.ResolvePendingSubstitute, [s.SessionId],
                 ("Ngày", s.SessionDate), ("Giáo viên", teacherId), ("Mã đơn nghỉ", s.TeacherAbsenceId));
-            var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.SessionDate, s.PeriodSlot);
+            var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.Class.Campus.Name, s.SessionDate, s.PeriodSlot);
             s.Status = "Scheduled";
             s.TeacherId = teacherId;
             support.MarkManual(s, $"Dạy thay: {name}");
@@ -370,7 +370,7 @@ public sealed class TeacherAbsenceService(
         {
             audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.ResolvePendingCancel, [s.SessionId],
                 ("Ngày", s.SessionDate), ("Mã đơn nghỉ", s.TeacherAbsenceId));
-            var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.SessionDate, s.PeriodSlot);
+            var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.Class.Campus.Name, s.SessionDate, s.PeriodSlot);
             s.Status = "Cancelled";
             support.MarkManual(s, "Hủy tiết Chờ xử lý");
             var notified = await support.NotifyAsync([s.ClassId], s.SessionDate, [], "Tiết đã hủy", $"{what} đã hủy.", "TeachingSession", s.SessionId);

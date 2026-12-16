@@ -65,6 +65,8 @@ export function TimetablePage() {
     queryFn: () => scdApi.draftClasses(effectiveCampus!, effectiveSemester!),
     enabled: creating && ready,
   });
+  const allClassIds = draftClasses.data?.map((c) => c.classId) ?? [];
+  const pickedCount = (Form.useWatch('classIds', createForm) ?? []).length;
 
   // Tạo bản Nháp thủ công (không qua file) rồi mở ngay lưới sửa bản Nháp để xếp tiết.
   const createDraft = async (v: { classIds: number[]; source: 'blank' | 'published' }) => {
@@ -203,8 +205,21 @@ export function TimetablePage() {
         <p className="muted" style={{ marginTop: 0 }}>
           Tạo bản Nháp không cần file Excel, rồi xếp tiết trên lưới (thêm tiết, kéo thả, đổi giáo viên). Lớp được chọn sẽ bị ghi đè khi Phát hành; lớp không chọn giữ nguyên lịch.
         </p>
-        <Form.Item name="classIds" label="Lớp" rules={[{ required: true, type: 'array', min: 1, message: 'Chọn ít nhất một lớp' }]}>
-          <Checkbox.Group options={draftClasses.data?.map((c) => ({ value: c.classId, label: c.name })) ?? []} />
+        <Form.Item label="Lớp" required>
+          {allClassIds.length > 0 && (
+            <div style={{ marginBottom: 8 }}>
+              <Checkbox
+                checked={pickedCount === allClassIds.length}
+                indeterminate={pickedCount > 0 && pickedCount < allClassIds.length}
+                onChange={(e) => createForm.setFieldValue('classIds', e.target.checked ? allClassIds : [])}
+              >
+                Chọn tất cả ({allClassIds.length} lớp)
+              </Checkbox>
+            </div>
+          )}
+          <Form.Item noStyle name="classIds" rules={[{ required: true, type: 'array', min: 1, message: 'Chọn ít nhất một lớp' }]}>
+            <Checkbox.Group options={draftClasses.data?.map((c) => ({ value: c.classId, label: c.name })) ?? []} />
+          </Form.Item>
         </Form.Item>
         {draftClasses.isSuccess && draftClasses.data.length === 0 && (
           <InlineAlert type="warning" title="Phân hiệu chưa có lớp nào đang hoạt động trong năm học này." />

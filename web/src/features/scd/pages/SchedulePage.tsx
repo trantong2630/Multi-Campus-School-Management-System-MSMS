@@ -251,7 +251,7 @@ function MySchedule() {
       </FilterBar>
       {!(department && teacherId === undefined) && (
         <Card className="table-card">
-          <WeekGrid monday={monday} sessions={sessions.data} loading={sessions.isLoading} detail={(s) => s.className} />
+          <WeekGrid monday={monday} sessions={sessions.data} loading={sessions.isLoading} detail={(s) => `${s.className} · ${s.campusName}`} />
         </Card>
       )}
     </>

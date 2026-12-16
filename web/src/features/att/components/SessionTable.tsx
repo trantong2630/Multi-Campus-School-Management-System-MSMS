@@ -33,7 +33,7 @@ export function SessionTable({ sessions, loading, emptyText, showDate, showClass
         columns={[
           ...(showDate ? [{ title: 'Ngày', key: 'date', width: 150, className: 'tabular', render: (_: unknown, s: AttendanceSession) => <DayCell date={s.date} /> }] : []),
           { title: 'Tiết', key: 'slot', width: 220, className: 'tabular', render: (_: unknown, s: AttendanceSession) => <SlotCell s={s} /> },
-          ...(showClass ? [{ title: 'Lớp', dataIndex: 'className', width: 100 }] : []),
+          ...(showClass ? [{ title: 'Lớp', key: 'class', width: 170, render: (_: unknown, s: AttendanceSession) => <>{s.className}<span className="cell-sub">{s.campusName}</span></> }] : []),
           { title: 'Môn', dataIndex: 'subjectName', width: 170 },
           { title: 'Giáo viên', key: 'teacher', width: 190, render: (_: unknown, s: AttendanceSession) => s.teacherName ?? <span className="muted">Chưa có</span> },
           { title: 'Đã điểm danh', key: 'marked', width: 130, align: 'right', render: (_: unknown, s: AttendanceSession) => <MarkedCell s={s} /> },
