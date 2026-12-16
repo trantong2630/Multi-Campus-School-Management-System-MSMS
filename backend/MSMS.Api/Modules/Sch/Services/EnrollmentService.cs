@@ -176,6 +176,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
 
         EnsureInYear(cls.AcademicYear, r.StartDate);
         await EnsureNoOverlapAsync(student, cls.AcademicYear, r.StartDate);
+        EnsureWaitingGrade(student, cls);
 
         db.Enrollment.Add(new Enrollment { StudentId = r.StudentId, ClassId = classId, StartDate = r.StartDate, CreatedAt = clock.Now });
         student.PendingGradeLevel = null;   // đã có lớp thì ra khỏi danh sách chờ xếp lớp
@@ -291,6 +292,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
             if (s.Status != Studying)
                 throw ApiException.BadRequest($"{s.Student.FullName} không còn ở trạng thái Đang học nên không xếp lớp được.");
             await EnsureNoOverlapAsync(s, cls.AcademicYear, r.StartDate);
+            EnsureWaitingGrade(s, cls);
         }
 
         db.Enrollment.AddRange(students.Select(s => new Enrollment { StudentId = s.StudentId, ClassId = classId, StartDate = r.StartDate, CreatedAt = clock.Now }));
@@ -357,6 +359,12 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         if (reason == EnrollmentCloseReasons.Graduated && RolloverRules.NextGrade(e.Class.GradeLevel) is not null)
             throw ApiException.BadRequest($"Lớp {e.Class.Name} chưa phải khối cuối cấp nên không cho tốt nghiệp được. Em rời trường thì chọn lý do Chuyển trường.");
 
+        if (!leaving && e.StartDate > today)
+        {
+            await CancelNotStartedAsync(e, today);
+            return null;
+        }
+
         DateOnly leftDate;
         if (leaving && e.StartDate > today)
         {
@@ -380,20 +388,84 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
             e.Student.PendingCampusId = e.Class.CampusId;
         }
 
-        int? lockedAccountId = null;
-        if (leaving)
+        if (!leaving) return null;
+        await EndOtherEnrollmentsAsync(e.StudentId, e.EnrollmentId, today, reason);
+        return await MarkLeftAsync(e.Student, reason, leftDate);
+    }
+
+    /// <summary>
+    /// Rời lớp trên ghi danh chưa bắt đầu là hủy nó (chưa từng có hiệu lực, để lại thì em nằm trong lớp đúng một ngày). Nếu đó là lịch chuyển lớp
+    /// (lớp cũ kết thúc ngay ngày liền trước và em vẫn đang ở lớp đó) thì mở lại lớp cũ; không thì em vào danh sách chờ xếp lớp.
+    /// </summary>
+    private async Task CancelNotStartedAsync(Enrollment e, DateOnly today)
+    {
+        var dayBefore = e.StartDate.AddDays(-1);
+        var previous = dayBefore < today ? null : await db.Enrollment.FirstOrDefaultAsync(x => x.StudentId == e.StudentId && x.EnrollmentId != e.EnrollmentId
+            && x.Class.AcademicYearId == e.Class.AcademicYearId && x.EndDate == dayBefore && x.Reason == EnrollmentCloseReasons.ClassTransfer);
+        db.Enrollment.Remove(e);
+        if (previous is not null)
         {
-            await EndOtherEnrollmentsAsync(e, today, reason);
-            e.Student.Status = reason == EnrollmentCloseReasons.Graduated ? "Graduated" : "Transferred";
-            e.Student.LeftDate = leftDate;
-            var account = await db.Account.FirstOrDefaultAsync(a => a.PersonId == e.StudentId);
-            if (account is { Status: not AccountStatuses.Locked })
-            {
-                account.Status = AccountStatuses.Locked;
-                lockedAccountId = account.AccountId;
-            }
+            previous.EndDate = null;
+            previous.Reason = null;
         }
-        return lockedAccountId;
+        // Chỉ xét ghi danh từ năm học của lớp bị hủy trở đi: kết chuyển trước ngày cuối năm thì lớp năm cũ còn mở, em vẫn phải vào danh sách chờ.
+        else if (!await db.Enrollment.Where(EnrollmentRules.OpenOrUpcoming(today))
+                     .AnyAsync(x => x.StudentId == e.StudentId && x.EnrollmentId != e.EnrollmentId
+                                    && x.Class.AcademicYear.StartDate >= e.Class.AcademicYear.StartDate))
+        {
+            e.Student.PendingGradeLevel = e.Class.GradeLevel;
+            e.Student.PendingCampusId = e.Class.CampusId;
+        }
+    }
+
+    /// <summary>Đổi hồ sơ sang đã rời trường, ra khỏi danh sách chờ xếp lớp và khóa tài khoản; trả về tài khoản vừa khóa.</summary>
+    private async Task<int?> MarkLeftAsync(StudentProfile student, string reason, DateOnly leftDate)
+    {
+        student.Status = reason == EnrollmentCloseReasons.Graduated ? "Graduated" : "Transferred";
+        student.LeftDate = leftDate;
+        student.PendingGradeLevel = null;
+        student.PendingCampusId = null;
+        var account = await db.Account.FirstOrDefaultAsync(a => a.PersonId == student.StudentId);
+        if (account is not { Status: not AccountStatuses.Locked }) return null;
+        account.Status = AccountStatuses.Locked;
+        return account.AccountId;
+    }
+
+    /// <summary>
+    /// Chuyển trường (PPL-02) cho học sinh đang học, kể cả em chưa có lớp: đang chờ xếp lớp, vừa rời lớp hoặc đã hẹn chuyển lớp. Em đang ở lớp
+    /// thì đóng ghi danh như Rời lớp; em còn lại thì đóng hoặc bỏ mọi ghi danh chưa kết thúc. Một lần lưu cho cả danh sách. Người gọi kiểm phạm vi.
+    /// </summary>
+    public async Task TransferOutAsync(IReadOnlyCollection<StudentProfile> students)
+    {
+        const string reason = EnrollmentCloseReasons.SchoolTransfer;
+        var today = clock.Today;
+        var ids = students.Select(s => s.StudentId).ToList();
+        var active = await db.Enrollment.Include(e => e.Class).ThenInclude(c => c.AcademicYear).Include(e => e.Student)
+            .Where(EnrollmentRules.ActiveAt(today)).Where(e => ids.Contains(e.StudentId) && e.EndDate == null).ToListAsync();
+
+        var locked = new List<int>();
+        var closed = new List<int>();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        foreach (var student in students)
+        {
+            int? accountId;
+            var current = active.FirstOrDefault(e => e.StudentId == student.StudentId);
+            if (current is not null)
+            {
+                closed.Add(current.EnrollmentId);
+                accountId = await CloseCoreAsync(current, reason, today);
+            }
+            else
+            {
+                closed.AddRange(await EndOtherEnrollmentsAsync(student.StudentId, 0, today, reason));
+                accountId = await MarkLeftAsync(student, reason, today);
+            }
+            if (accountId is int lockedId) locked.Add(lockedId);
+        }
+        AuditLocks(locked, reason, closed);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        foreach (var id in locked) await sessions.RevokeAllAsync(id);
     }
 
     /// <summary>
@@ -424,7 +496,7 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
         {
             e.EndDate = year.EndDate;
             e.Reason = EnrollmentCloseReasons.Graduated;
-            await EndOtherEnrollmentsAsync(e, today, EnrollmentCloseReasons.Graduated);
+            await EndOtherEnrollmentsAsync(e.StudentId, e.EnrollmentId, today, EnrollmentCloseReasons.Graduated);
             e.Student.Status = "Graduated";
             e.Student.LeftDate = year.EndDate;
             var account = await db.Account.FirstOrDefaultAsync(a => a.PersonId == e.StudentId);
@@ -442,10 +514,10 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
     }
 
     /// <summary>Học sinh rời trường: đóng ghi danh đang hiệu lực khác của em, bỏ ghi danh chưa bắt đầu. Ghi danh đã kết thúc không đụng tới.</summary>
-    private async Task EndOtherEnrollmentsAsync(Enrollment kept, DateOnly today, string reason)
+    private async Task<List<int>> EndOtherEnrollmentsAsync(int studentId, int keptEnrollmentId, DateOnly today, string reason)
     {
         var others = await db.Enrollment.Include(x => x.Class).ThenInclude(c => c.AcademicYear)
-            .Where(x => x.StudentId == kept.StudentId && x.EnrollmentId != kept.EnrollmentId)
+            .Where(x => x.StudentId == studentId && x.EnrollmentId != keptEnrollmentId)
             .Where(EnrollmentRules.OpenOrUpcoming(today))
             .ToListAsync();
         foreach (var o in others)
@@ -458,11 +530,22 @@ public sealed class EnrollmentService(MsmsDbContext db, IClock clock, CurrentUse
                 o.Reason = reason;
             }
         }
+        return others.Select(o => o.EnrollmentId).ToList();
     }
 
     private async Task<Enrollment> FindEnrollmentAsync(int id) =>
         await db.Enrollment.Include(e => e.Class).ThenInclude(c => c.AcademicYear).Include(e => e.Student).ThenInclude(s => s.Student).FirstOrDefaultAsync(e => e.EnrollmentId == id)
         ?? throw ApiException.NotFound("Không tìm thấy học sinh trong lớp.");
+
+    /// <summary>
+    /// Em đang chờ xếp lớp khối nào thì chỉ vào lớp khối đó: xếp sang khối khác là lên lớp không qua kết quả năm học, và khối chờ ban đầu bị mất.
+    /// Nhập nhầm khối thì sửa khối chờ ở hồ sơ học sinh trước.
+    /// </summary>
+    private static void EnsureWaitingGrade(StudentProfile student, Class cls)
+    {
+        if (student.PendingGradeLevel is { } grade && grade != cls.GradeLevel)
+            throw ApiException.BadRequest($"{student.Student.FullName} đang chờ xếp lớp khối {grade} nên không xếp vào lớp {cls.Name} được.");
+    }
 
     private static void EnsureInYear(AcademicYear year, DateOnly date)
     {

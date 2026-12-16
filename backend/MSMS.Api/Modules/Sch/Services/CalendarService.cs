@@ -71,6 +71,17 @@ public sealed class CalendarService(MsmsDbContext db, CurrentUser user, IClock c
                     $"Có chủ nhiệm được hẹn bắt đầu ngày {late.StartDate:dd/MM/yyyy}, sau ngày kết thúc năm học mới. Hủy lịch hẹn đó trước hoặc chọn ngày kết thúc muộn hơn.");
             foreach (var h in homerooms) h.EndDate = r.EndDate;
         }
+        // Dời ngày khai giảng của năm chưa bắt đầu: ghi danh đặt đúng ngày khai giảng cũ (hoặc rơi ra trước ngày mới) đi theo ngày mới,
+        // nếu không thì danh sách lớp trống cho tới ngày cũ. Em được hẹn vào muộn hơn thì giữ nguyên.
+        if (r.StartDate != year.StartDate && clock.Today < year.StartDate)
+        {
+            var oldStart = year.StartDate;
+            var moving = await db.Enrollment.Where(e => e.Class.AcademicYearId == id && (e.StartDate == oldStart || e.StartDate < r.StartDate)).ToListAsync();
+            if (moving.Any(e => e.EndDate < r.StartDate))
+                throw ApiException.BadRequest(
+                    "Có lịch chuyển lớp kết thúc trước ngày bắt đầu mới. Hủy lịch chuyển lớp đó ở màn Xếp lớp, hoặc chọn ngày bắt đầu sớm hơn.");
+            foreach (var e in moving) e.StartDate = r.StartDate;
+        }
         year.Name = name;
         year.StartDate = r.StartDate;
         year.EndDate = r.EndDate;

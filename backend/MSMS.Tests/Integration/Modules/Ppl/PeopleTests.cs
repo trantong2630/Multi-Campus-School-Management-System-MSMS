@@ -211,7 +211,7 @@ public class PeopleTests(ApiFactory f)
         // PPLP-16: một học sinh không hợp lệ làm hỏng cả lượt
         var left = await a.PostAsync("/api/ppl/students/leave", new { studentIds = new[] { s2.PersonId, s9.PersonId }, reason = "SchoolTransfer" });
         Assert.Equal(400, left.Status);
-        Assert.Contains("không còn học hoặc chưa thuộc lớp nào. Tải lại danh sách rồi chọn lại.", left.Message);
+        Assert.Contains("không còn học. Tải lại danh sách rồi chọn lại.", left.Message);
         Assert.Null(await f.WithDbAsync(db => db.Enrollment.Where(e => e.StudentId == s2.PersonId).Select(e => e.EndDate).SingleAsync()));
         // PPLP-13: chuyển trường
         Assert.Equal(204, (await a.PostAsync("/api/ppl/students/leave", new { studentIds = new[] { s1.PersonId }, reason = "SchoolTransfer" })).Status);

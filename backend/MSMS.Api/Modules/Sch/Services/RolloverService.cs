@@ -56,7 +56,7 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
                              ? targets.FirstOrDefault(t => t.CampusId == s.CampusId && t.GradeLevel == g
                                                            && string.Equals(t.Name, suggestedName, StringComparison.OrdinalIgnoreCase))
                              : null);
-            var handled = list.Count(p => p.Moved || p.Status == "Graduated" || (p.Outcome == Grading.Retained && p.PendingGradeLevel != null));
+            var handled = list.Count(p => p.Moved || p.Status == "Graduated" || p.PendingGradeLevel != null);
             return new RolloverRowDto(s.ClassId, s.Name, s.CampusId, s.Campus.Name, s.GradeLevel,
                 list.Count, list.Count(p => p.Moved), suggestedName, nextGrade,
                 target is null ? null : new RolloverTargetDto(target.ClassId, target.Name, target.GradeLevel, target.IsActive),
@@ -149,16 +149,17 @@ public sealed class RolloverService(MsmsDbContext db, IClock clock, EnrollmentSe
                     Waiting = e.Student.PendingGradeLevel != null,
                 })
                 .Distinct().ToListAsync();
-            // Cùng cách tính "đã kết chuyển xong" với màn tổng quan: mọi em đã có lớp năm sau, đang chờ xếp lớp vì ở lại, hoặc đã tốt nghiệp.
+            // Cùng cách tính "đã kết chuyển xong" với màn tổng quan: mọi em đã có lớp năm sau, đang chờ xếp lớp, hoặc đã tốt nghiệp.
+            // Em đang chờ xếp lớp (ở lại lớp, hoặc hiệu phó vừa hủy lớp năm sau) do hiệu phó quyết: kết chuyển lại không đụng vào.
             var graduatedBefore = await db.Enrollment.AnyAsync(e => e.ClassId == source.ClassId && e.Reason == EnrollmentCloseReasons.Graduated);
-            if ((pupils.Count > 0 || graduatedBefore) && pupils.All(x => x.Placed || x.Outcome == Grading.Retained && x.Waiting))
+            if ((pupils.Count > 0 || graduatedBefore) && pupils.All(x => x.Placed || x.Waiting))
                 throw ApiException.BadRequest($"Lớp {source.Name} đã kết chuyển.");
             var undecided = pupils.FirstOrDefault(x => x.Outcome == null);
             if (undecided is not null)
                 throw ApiException.BadRequest($"Lớp {source.Name}: {undecided.FullName} chưa có kết quả cuối năm (chưa duyệt kết quả hoặc còn chờ xét hè).");
 
-            var promoted = pupils.Where(x => x.Outcome == Grading.Promoted).Select(x => x.StudentId).ToList();
-            var retained = pupils.Where(x => x.Outcome == Grading.Retained && !x.Placed).Select(x => x.StudentId).ToList();
+            var promoted = pupils.Where(x => x.Outcome == Grading.Promoted && !x.Waiting).Select(x => x.StudentId).ToList();
+            var retained = pupils.Where(x => x.Outcome == Grading.Retained && !x.Placed && !x.Waiting).Select(x => x.StudentId).ToList();
             var graduated = pupils.Where(x => x.Outcome == Grading.Graduated).Select(x => x.StudentId).ToList();
 
             var moved = 0;
