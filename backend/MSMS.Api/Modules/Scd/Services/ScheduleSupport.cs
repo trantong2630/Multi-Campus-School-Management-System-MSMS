@@ -183,9 +183,12 @@ public sealed class ScheduleSupport(MsmsDbContext db, ScopeResolver scope, Curre
     public static string WeekdayLabel(DateOnly date) =>
         date.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"Thứ {SchoolCalendarRules.ToVnDay(date.DayOfWeek)}";
 
-    /// <summary>Mô tả tiết ngắn gọn cho thông báo và ghi chú: môn, lớp, ngày, khung giờ.</summary>
-    public static string Describe(string subjectName, string className, DateOnly date, PeriodSlot slot) =>
-        $"{subjectName} lớp {className}, {WeekdayLabel(date)} {date:dd/MM/yyyy}, {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} tiết {slot.PeriodNo}";
+    /// <summary>
+    /// Mô tả tiết ngắn gọn cho thông báo và email: môn, lớp kèm phân hiệu, ngày, khung giờ. Ghi phân hiệu vì tên lớp có thể trùng giữa các
+    /// phân hiệu và giáo viên (nhất là người dạy thay, được xếp cả ở phân hiệu khác) cần biết tới dạy ở đâu.
+    /// </summary>
+    public static string Describe(string subjectName, string className, string campusName, DateOnly date, PeriodSlot slot) =>
+        $"{subjectName} lớp {className} ({campusName}), {WeekdayLabel(date)} {date:dd/MM/yyyy}, {SessionOfDay.Label(slot.SessionOfDay).ToLowerInvariant()} tiết {slot.PeriodNo}";
 }
 
 /// <summary>Đơn nghỉ đã duyệt phủ một (ngày, tiết): ngày nằm trong khoảng, và danh sách tiết trống (cả ngày) hoặc có chứa tiết đó.</summary>

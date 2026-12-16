@@ -80,7 +80,7 @@ public sealed class ScheduleAdjustmentService(
 
         var oldTeacherId = s.TeacherId;
         var oldName = s.Teacher?.Staff.FullName ?? "chưa có giáo viên";
-        var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.SessionDate, s.PeriodSlot);
+        var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.Class.Campus.Name, s.SessionDate, s.PeriodSlot);
         s.TeacherId = teacher.StaffId;
         support.MarkManual(s, $"Đổi giáo viên: {oldName} → {name}");
 
@@ -109,7 +109,7 @@ public sealed class ScheduleAdjustmentService(
 
         s.Status = "Cancelled";
         support.MarkManual(s, "Hủy tiết");
-        var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.SessionDate, s.PeriodSlot);
+        var what = ScheduleSupport.Describe(s.Subject.Name, s.Class.Name, s.Class.Campus.Name, s.SessionDate, s.PeriodSlot);
         audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.CancelSession, [s.SessionId],
             ("Lớp", s.ClassId), ("Ngày", s.SessionDate), ("Giáo viên", s.TeacherId));
         var notified = await support.NotifyAsync([s.ClassId], s.SessionDate, [s.TeacherId],
@@ -165,7 +165,7 @@ public sealed class ScheduleAdjustmentService(
         await db.SaveChangesAsync();   // cần mã tiết mới để audit và thông báo trỏ tới
         audit.AddLong(AuditCategories.ScheduleAdjust, AuditActions.AddMakeUpSession, [makeUp.SessionId],
             ("Lớp", r.ClassId), ("Ngày", r.Date), ("Tiết", r.PeriodSlotId), ("Môn", r.SubjectId), ("Giáo viên", r.TeacherId));
-        var what = ScheduleSupport.Describe(subject.Name, cls.Name, r.Date, slot);
+        var what = ScheduleSupport.Describe(subject.Name, cls.Name, cls.Campus.Name, r.Date, slot);
         var notified = await support.NotifyAsync([r.ClassId], r.Date, [r.TeacherId], "Có tiết bù mới",
             $"Tiết bù: {what}, giáo viên {name}.", "TeachingSession", makeUp.SessionId);
         await mailer.QueueAsync(teacher.StaffId, $"[MSMS] Phân công dạy tiết bù: {what}",
