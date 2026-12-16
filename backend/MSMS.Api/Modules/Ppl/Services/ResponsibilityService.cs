@@ -198,7 +198,8 @@ public sealed class ResponsibilityService(MsmsDbContext db, CurrentUser user, IC
             ResponsibilityKinds.Homeroom => await db.HomeroomAssignment.FindAsync(r.RecordId) ?? throw NotFound(),
             _ => throw ApiException.BadRequest("Loại trách nhiệm không hợp lệ."),
         };
-        if (record.EndDate is not null && record.EndDate < clock.Today)
+        // Kết thúc đúng hôm nay là quyền đã mất: không kéo dài lại được.
+        if (record.EndDate is not null && record.EndDate <= clock.Today)
             throw ApiException.BadRequest("Trách nhiệm này đã kết thúc từ trước.");
         if (r.EndDate < clock.Today)
             throw ApiException.BadRequest("Ngày kết thúc không được trước hôm nay. Chọn hôm nay hoặc một ngày sau đó.");
@@ -213,12 +214,50 @@ public sealed class ResponsibilityService(MsmsDbContext db, CurrentUser user, IC
                 throw ApiException.BadRequest($"Năm học kết thúc ngày {yearEnd:dd/MM/yyyy}. Chọn ngày không muộn hơn.");
         }
 
+        await EnsureNoOverlapWithLaterAsync(record, r.EndDate);
+
         record.EndDate = r.EndDate;
         if (r.EndDate <= clock.Today) record.EndedAt = clock.Now;   // mất quyền ngay: ghi lại giờ để đọc lịch sử
         audit.Add(AuditCategories.Responsibility, AuditActions.EndResponsibility, null,
             ("Loại trách nhiệm", KindLabel(r.Kind)), ("Đối tượng", await TargetNameAsync(r.Kind, TargetIdOf(record))),
             ("Người đảm nhiệm", await StaffNameAsync(record.StaffId)), ("Từ ngày", record.StartDate), ("Kết thúc ngày", r.EndDate));
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Đã hẹn người kế nhiệm (hoặc đã hẹn chính người này nhận đích khác) thì ngày kết thúc không được lấn qua ngày nhận đó, nếu không sẽ có hai
+    /// người cùng giữ một đích, hoặc một người giữ hai đích. Kết thúc đúng ngày người mới nhận là được vì ngày kết thúc đã hết quyền.
+    /// </summary>
+    private async Task EnsureNoOverlapWithLaterAsync(IResponsibilityRecord record, DateOnly end)
+    {
+        (int StaffId, DateOnly StartDate, bool SameTarget)? next = null;
+        switch (record)
+        {
+            case CampusLeadership c:
+                var campus = await db.CampusLeadership.AsNoTracking()
+                    .Where(x => x.Id != c.Id && (x.CampusId == c.CampusId || x.StaffId == c.StaffId) && x.StartDate > c.StartDate && x.StartDate < end)
+                    .OrderBy(x => x.StartDate).FirstOrDefaultAsync();
+                if (campus is not null) next = (campus.StaffId, campus.StartDate, campus.CampusId == c.CampusId);
+                break;
+            case DepartmentHead d:
+                var head = await db.DepartmentHead.AsNoTracking()
+                    .Where(x => x.Id != d.Id && (x.DepartmentId == d.DepartmentId || x.StaffId == d.StaffId) && x.StartDate > d.StartDate && x.StartDate < end)
+                    .OrderBy(x => x.StartDate).FirstOrDefaultAsync();
+                if (head is not null) next = (head.StaffId, head.StartDate, head.DepartmentId == d.DepartmentId);
+                break;
+            case HomeroomAssignment h:
+                var yearId = await db.Class.Where(x => x.ClassId == h.ClassId).Select(x => x.AcademicYearId).FirstAsync();
+                var homeroom = await db.HomeroomAssignment.AsNoTracking()
+                    .Where(x => x.Id != h.Id && (x.ClassId == h.ClassId || x.StaffId == h.StaffId && x.Class.AcademicYearId == yearId)
+                                && x.StartDate > h.StartDate && x.StartDate < end)
+                    .OrderBy(x => x.StartDate).FirstOrDefaultAsync();
+                if (homeroom is not null) next = (homeroom.StaffId, homeroom.StartDate, homeroom.ClassId == h.ClassId);
+                break;
+        }
+        if (next is not { } n) return;
+        var who = await StaffNameAsync(n.StaffId);
+        throw ApiException.BadRequest((n.SameTarget ? $"Đã hẹn {who} nhận từ {n.StartDate:dd/MM/yyyy}." : $"{who} đã được hẹn nhận trách nhiệm khác từ {n.StartDate:dd/MM/yyyy}.")
+                                      + " Chọn ngày không muộn hơn, hoặc hủy lịch hẹn đó trước.");
     }
 
     /// <summary>

@@ -311,19 +311,28 @@ public class StudentFunctionTests
         Assert.Equal("Studying", (await e.Db.StudentProfile.SingleAsync(s => s.StudentId == PplEnv.StudentA)).Status);
     }
 
-    [Theory(DisplayName = "PPL | Học sinh | Chuyển trường/Tốt nghiệp | học sinh chưa có ghi danh mở hoặc đã tốt nghiệp bị từ chối")]
-    [InlineData(PplEnv.StudentNoClass)] [InlineData(PplEnv.StudentGraduated)] [InlineData(9999)]
-    public async Task Leave_WithoutOpenEnrollment_Rejected(int studentId)
+    [Theory(DisplayName = "PPL | Học sinh | Chuyển trường/Tốt nghiệp | học sinh đã tốt nghiệp hoặc không tồn tại bị từ chối")]
+    [InlineData(PplEnv.StudentGraduated)] [InlineData(9999)]
+    public async Task Leave_NotStudying_Rejected(int studentId)
     {
         using var e = new PplEnv();
-        await PplEnv.Rejects(() => e.Students.LeaveAsync(new StudentLeaveRequest([studentId], "SchoolTransfer")), "thuộc lớp");
+        await PplEnv.Rejects(() => e.Students.LeaveAsync(new StudentLeaveRequest([studentId], "SchoolTransfer")), "không còn học");
+    }
+
+    [Fact(DisplayName = "PPL | Học sinh | Chuyển trường | học sinh chưa có lớp vẫn chuyển trường được, tốt nghiệp thì không")]
+    public async Task Leave_WithoutClass_CanTransferButNotGraduate()
+    {
+        using var e = new PplEnv();
+        await PplEnv.Rejects(() => e.Students.LeaveAsync(new StudentLeaveRequest([PplEnv.StudentNoClass], "Graduated")), "thuộc lớp");
+        await e.Students.LeaveAsync(new StudentLeaveRequest([PplEnv.StudentNoClass], "SchoolTransfer"));
+        Assert.Equal("Transferred", (await e.Db.StudentProfile.SingleAsync(s => s.StudentId == PplEnv.StudentNoClass)).Status);
     }
 
     [Fact(DisplayName = "PPL | Học sinh | Chuyển trường/Tốt nghiệp | một em không hợp lệ thì không em nào bị đổi (toàn vẹn)")]
     public async Task Leave_IsAllOrNothing()
     {
         using var e = new PplEnv();
-        await PplEnv.Rejects(() => e.Students.LeaveAsync(new StudentLeaveRequest([PplEnv.StudentA, PplEnv.StudentNoClass], "SchoolTransfer")));
+        await PplEnv.Rejects(() => e.Students.LeaveAsync(new StudentLeaveRequest([PplEnv.StudentA, PplEnv.StudentGraduated], "SchoolTransfer")));
         Assert.Equal("Studying", (await e.Db.StudentProfile.SingleAsync(s => s.StudentId == PplEnv.StudentA)).Status);
         Assert.Equal("Active", (await e.Db.Account.SingleAsync(a => a.PersonId == PplEnv.StudentA)).Status);
     }
