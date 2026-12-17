@@ -1,0 +1,491 @@
+/* Lưới thời khóa biểu — Design_Web §9.1. Khung là một thẻ trắng bo tròn; mỗi tiết là một viên pastel theo màu môn. */
+.tt-scroll {
+  max-height: 68vh;
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.tt-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 13px;
+}
+
+.tt-grid th,
+.tt-grid td {
+  border-right: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+  padding: 6px 10px;
+  text-align: center;
+  background: var(--c-surface);
+}
+
+.tt-grid th:last-child,
+.tt-grid td:last-child {
+  border-right: none;
+}
+
+.tt-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--c-text2);
+  background: var(--c-sunken);
+  border-bottom-color: var(--c-borderStrong);
+}
+
+/* Ba cột đầu dính trái khi cuộn ngang. */
+.tt-sticky {
+  position: sticky;
+  z-index: 2;
+}
+
+.tt-grid thead .tt-sticky {
+  z-index: 4;
+}
+
+.tt-col-day { left: 0; min-width: 64px; width: 64px; }
+.tt-col-session { left: 64px; min-width: 64px; width: 64px; }
+.tt-col-period { left: 128px; min-width: 52px; width: 52px; }
+
+.tt-day {
+  font-weight: 700;
+  color: var(--c-green700);
+  background: var(--c-green50) !important;
+}
+
+.tt-class {
+  min-width: 112px;
+}
+
+.tt-cell {
+  min-width: 112px;
+  height: 56px;
+  padding: 5px !important;
+}
+
+.tt-cell--empty:hover {
+  background: var(--c-hoverBg);
+}
+
+/* Viên tiết: nền và  (subjectColor), chữ một màu, tên môn đậm; hủy/chờ ghi đè bằng màu trạng thái. */
+.tt-chip {
+  height: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--tt-bg, var(--c-surface));
+}
+
+.tt-subject {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--c-text1);
+}
+
+.tt-teacher {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--c-text1);
+}
+
+.tt-band td {
+  height: 8px;
+  padding: 0;
+  background: var(--c-sunken);
+}
+
+.tt-day-start td {
+  border-top: 2px solid var(--c-borderStrong);
+}
+
+/* Lịch dạy một ngày: tiết đã hủy xám và gạch ngang, tiết chờ xử lý viền hổ phách. */
+.tt-chip--cancelled {
+  background: var(--c-neutralBg);
+}
+
+.tt-chip--cancelled .tt-subject,
+.tt-chip--cancelled .tt-teacher {
+  text-decoration: line-through;
+  color: var(--c-text3);
+}
+
+.tt-chip--pending {
+  background: var(--c-surface);
+  box-shadow: 0 0 0 1.5px var(--c-amber);
+}
+
+.tt-time {
+  display: block;
+  font-size: 11px;
+  color: var(--c-text3);
+}
+
+/* Các thẻ số liệu của hộp thoại xem trước */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-tile {
+  padding: 12px 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: var(--c-sunken);
+}
+
+.stat-tile__value {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--c-text1);
+}
+
+.stat-tile__label {
+  font-size: 13px;
+  color: var(--c-text2);
+}
+
+.stat-tile--danger .stat-tile__value {
+  color: var(--c-danger);
+}
+
+/* Lịch dạy của tôi — lưới tuần: sáu cột Thứ 2 → Thứ 7 chia đều bề ngang, cột hôm nay tô xanh. */
+.tt-week {
+  width: 100%;
+  min-width: 860px;
+  table-layout: fixed;
+}
+
+.tt-week .tt-col-session {
+  width: 64px;
+}
+
+.tt-week thead th:nth-child(2) {
+  width: 110px;
+}
+
+.tt-grid thead th.tt-today {
+  color: var(--c-green700);
+  background: var(--c-green50);
+}
+
+.tt-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+}
+
+/* Sửa bản Nháp (Design_Web §9.1): ô nhận thả, ô trùng giáo viên, ô đã khác file import. */
+.tt-cell--editable {
+  position: relative;
+  cursor: pointer;
+}
+
+.tt-draggable {
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tt-draggable:active {
+  cursor: grabbing;
+}
+
+.tt-chip--dragging {
+  opacity: 0.4;
+  outline: 1.5px dashed var(--c-borderStrong);
+  outline-offset: -1.5px;
+}
+
+.tt-chip--overlay {
+  width: 104px;
+  opacity: 0.9;
+  box-shadow: var(--shadow-pop);
+  cursor: grabbing;
+}
+
+.tt-cell--over {
+  background: var(--c-hoverBg);
+  outline: 2px dashed var(--c-green500);
+  outline-offset: -3px;
+}
+
+.tt-cell--nodrop {
+  cursor: not-allowed;
+}
+
+/* Ô trùng giáo viên: viền đỏ 2px và chấm đỏ ở góc phải trên. */
+.tt-cell--conflict .tt-chip {
+  outline: 2px solid var(--c-danger);
+  outline-offset: -2px;
+}
+
+.tt-cell--conflict::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-danger);
+}
+
+/* Giáo viên dạy trái chuyên môn: gạch chân cam dưới tên giáo viên; chỉ cảnh báo, không chặn phát hành. */
+.tt-cell--offspec .tt-teacher {
+  text-decoration: underline wavy var(--c-amber);
+  text-underline-offset: 3px;
+}
+
+/* Ô chọn giáo viên: tên bên trái, nhãn chuyên môn bên phải. */
+.tt-fit-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tt-fit-line__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-fit-line .ant-tag {
+  margin-inline-end: 0;
+}
+
+/* Ô khác nội dung file import: chấm hổ phách ở góc trái trên. */
+.tt-cell--edited::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-amber);
+}
+
+/* Màn sửa bản Nháp: lưới bên trái, danh sách xung đột bên phải. */
+.tt-editor {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.tt-editor__grid {
+  flex: 1;
+  min-width: 0;
+}
+
+.tt-editor__side {
+  width: 300px;
+  flex-shrink: 0;
+  max-height: 68vh;
+  overflow: auto;
+}
+
+.tt-conflict-item {
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.tt-conflict-item + .tt-conflict-item {
+  margin-top: 8px;
+}
+
+/* Tải giảng dạy (SCD-04): mỗi mục một hộp cùng kiểu với ô tiết, tự xuống dòng. */
+.resp-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resp-box {
+  padding: 3px 10px;
+  background: var(--tt-bg, var(--c-surface));
+  color: var(--c-text1);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* SCD-02: điều chỉnh lịch dạy — tiết nhấp được, ô nghỉ gạch chéo, nút thêm tiết bù hiện khi rê chuột. */
+.tt-chip--click {
+  cursor: pointer;
+}
+
+.tt-chip--click:hover {
+  outline: 1.5px solid var(--c-green500);
+  outline-offset: -1.5px;
+}
+
+.tt-tag {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--c-green700);
+  background: var(--c-green50);
+}
+
+.tt-lock {
+  margin-left: 4px;
+  vertical-align: -1px;
+  color: var(--c-text3);
+}
+
+.tt-cell--holiday {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--c-sunken) 6px 12px);
+}
+
+.tt-holiday-tag {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-danger);
+}
+
+.tt-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px dashed var(--c-borderStrong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--c-text2);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.tt-cell--addable:hover .tt-add,
+.tt-add:focus-visible {
+  opacity: 1;
+}
+
+.tt-add:hover {
+  background: var(--c-hoverBg);
+  color: var(--c-text1);
+}
+
+/* Hộp thoại thao tác trên một tiết */
+.tt-detail {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 6px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.tt-detail dt {
+  color: var(--c-text2);
+}
+
+.tt-detail dd {
+  margin: 0;
+  color: var(--c-text1);
+}
+
+.tt-class-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 18px 24px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--c-green200) 0%, var(--c-green100) 55%, var(--c-green50) 100%);
+}
+.tt-class-head__text { display: flex; flex-direction: column; gap: 2px; }
+.tt-class-head__name { font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--c-ink); }
+.tt-class-head__campus { font-size: 14px; color: var(--c-green800); font-weight: 500; }
+.tt-class-head__week { font-size: 15px; font-weight: 600; color: var(--c-green800); }
+
+/* ---------- Chuyển tuần: ba nút chữ, "Tuần này" là viên xanh nổi bật ---------- */
+.wk-nav { display: inline-flex; align-items: center; gap: 6px; }
+.wk-nav__btn, .wk-nav__now {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.wk-nav__btn { padding: 0 12px; background: transparent; color: var(--c-green800); }
+.wk-nav__btn:hover { background: var(--c-green100); }
+.wk-nav__now { background: var(--c-green800); color: #fff; }
+.wk-nav__now:hover:not(:disabled) { filter: brightness(1.1); }
+.wk-nav__now:disabled { background: var(--c-green200); color: var(--c-green800); opacity: .75; cursor: default; }
+
+/* ---------- Khoảng ngày của tuần: cùng tông dải đầu lớp, giữa và ngay trên khung lịch ---------- */
+.wk-title { display: flex; justify-content: center; margin: 2px 0 14px; }
+.wk-title__pill {
+  display: inline-flex; align-items: center; gap: 14px;
+  padding: 9px 28px; border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-green200) 72%, var(--c-green800)) 0%, var(--c-green200) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-green800) 28%, transparent);
+  font-size: 17px; color: var(--c-ink);
+}
+.wk-title__pill b { font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.wk-title__pill i { display: block; width: 22px; height: 2px; border-radius: 2px; background: var(--c-green800); opacity: .5; }
+
+/* ---------- Chọn cách xử lý tiết Chờ xử lý: hai thẻ cạnh nhau, thẻ chọn viền và nền xanh ---------- */
+.rs-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rs-choice__opt {
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 14px 16px; border: 1.5px solid var(--c-border); border-radius: var(--radius-md, 12px);
+  background: var(--c-surface); font: inherit; cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.rs-choice__opt:hover { border-color: var(--c-green200); background: var(--c-green50); }
+.rs-choice__opt--on { border-color: var(--c-green800); background: var(--c-green50); }
+.rs-choice__opt--danger.rs-choice__opt--on { border-color: var(--c-danger); background: var(--c-dangerBg, var(--c-sunken)); }
+.rs-choice__title { font-size: 15px; font-weight: 700; color: var(--c-ink); }
+.rs-choice__hint { font-size: 13px; color: var(--c-text2); line-height: 18px; }
+
+/* Nút bật chế độ Điều chỉnh nằm ở cuối hàng điều khiển, tách khỏi nhóm tab xem. */
+.tt-adjust-toggle {
+  margin-left: auto;
+}
+
+/* Quyết định tiết cho tổ trưởng: thẻ thông tin tiết và tiến độ trong ngăn kéo bên phải. */
+.dc-card { display: grid; gap: 10px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--c-border); border-radius: var(--radius-md, 12px); background: var(--c-sunken, var(--c-surface)); }
+.dc-card__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 16px; font-weight: 700; color: var(--c-ink); }
+.dc-card__title small { font-size: 13px; font-weight: 500; color: var(--c-text2); }
+.dc-card__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 0; }
+.dc-card__grid div { display: grid; gap: 1px; }
+.dc-card__grid dt { font-size: 12px; color: var(--c-text2); }
+.dc-card__grid dd { margin: 0; font-size: 14px; color: var(--c-ink); }
+.dc-card__wide { grid-column: 1 / -1; }
+.dc-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; color: var(--c-text2); }
+.dc-progress .ant-progress { flex: 1; margin: 0; }

@@ -1,0 +1,37 @@
+# Cline AI Configuration
+.clineignore
+.clinerules
+.cline/
+
+# Build & Dependencies
+bin/
+obj/
+node_modules/
+dist/
+
+# Visual Studio & User settings
+.vs/
+*.user
+
+# Configs, Logs & Data
+appsettings.Development.json
+logs/
+App_Data/
+prompt/
+test/
+Multi-Campus-School-Management-System-MSMS/
+
+doc2/
+
+# Test folder for PAR
+backend/MSMS.Tests/ParTests/
+
+# SGK source PDFs for RAG experiments (copyrighted, not committed)
+sgk-source/
+
+windows/
+/web/dist
+/web/node_modules
+# IDE and test run output
+.idea/
+backend/MSMS.Tests/TestResults/

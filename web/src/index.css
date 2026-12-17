@@ -1,0 +1,104 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text1);
+  font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Panel (AntD Card): card trắng bo 20, viền mảnh, bóng rất nhẹ — cùng họ với các ô bento (Design_Web §4). */
+.ant-card {
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.ant-card .ant-card-head {
+  border-bottom-color: var(--c-border);
+}
+
+/* Tiêu đề panel, hộp thoại, ngăn kéo (Design_Web §3). */
+.ant-card .ant-card-head-title,
+.ant-modal .ant-modal-title,
+.ant-drawer .ant-drawer-title {
+  font-weight: 600;
+  color: var(--c-text1);
+}
+
+/* Cột chứa số, điểm, giờ, mã phải dùng chữ số đều nhau để không nhảy khi cuộn. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vòng focus luôn nhìn thấy được, phục vụ thao tác bàn phím (Design_Web §10). */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.ant-table-wrapper .ant-table {
+  background: transparent;
+}
+
+/* Mũi tên giữa hai ô ngày: icon mặc định bị cắt mất một nét nên thay bằng ký tự (Design_Web §8.4). */
+.ant-picker-range-separator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ant-picker-range-separator .anticon {
+  display: none;
+}
+
+.ant-picker-range-separator::after {
+  content: '→';
+  font-size: 14px;
+  line-height: 1;
+  color: var(--c-text3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/*
+ * Dấu tích của checkbox AntD vẽ bằng viền xoay 45° với kích thước lẻ (5,7 × 9,1px) nên lệch về góc dưới trái khi trình duyệt
+ * phóng 110/125/150%. Thay bằng dấu tích SVG căn giữa tuyệt đối, đúng ở mọi tỷ lệ.
+ */
+.ant-checkbox.ant-checkbox-checked:not(.ant-checkbox-indeterminate)::after {
+  top: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6L12 5.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transform: none;
+  opacity: 1;
+}
+
+/* Dòng phụ của ô bảng (giờ của tiết, ngày tháng): rõ hơn dòng phụ của lưới TKB */
+.cell-sub { display: block; font-size: 13px; line-height: 18px; color: var(--c-text2); }
+.cell-sub--date { font-size: 12px; line-height: 17px; }
+
+/* Công tắc nhỏ trong thanh lọc: nhãn bên phải công tắc */
+.filter-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--c-text2); cursor: pointer; }

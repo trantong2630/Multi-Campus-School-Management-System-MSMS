@@ -1,0 +1,95 @@
+/* Khu Học tập và dải cuối năm của màn Tình hình (tiền tố ld-). */
+
+/* Dải cuối năm: ba bước nối nhau */
+.ld-stage { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--c-borderMint); border-radius: 16px; background: var(--c-green50); }
+.ld-stage__year { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-green800); }
+.ld-stage ol { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.ld-stage li { display: flex; align-items: center; gap: 6px; }
+.ld-stage li + li::before { content: ''; width: 22px; height: 2px; border-radius: 2px; background: var(--c-border); }
+.ld-stage li.is-done + li::before { background: var(--c-green600); }
+.ld-stage li > span, .ld-stage li > button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface); font: inherit; font-size: 13px; color: var(--c-text2); }
+.ld-stage li > button { cursor: pointer; }
+.ld-stage li i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c-neutralBg); font-size: 11px; font-style: normal; font-weight: 700; }
+.ld-stage li em { font-style: normal; font-weight: 700; }
+.ld-stage li.is-done > span { border-color: transparent; background: transparent; color: var(--c-green800); }
+.ld-stage li.is-done i { background: var(--c-green600); color: #fff; }
+.ld-stage li.is-now > span, .ld-stage li.is-now > button { border-color: var(--c-amber); background: #fff8e8; color: var(--c-text1); font-weight: 600; }
+.ld-stage li.is-now i { background: var(--c-amber); color: #fff; }
+.ld-stage li.is-now > button:hover { background: #fff1d1; }
+
+/* Việc của hiệu phó: hai ô nhỏ */
+.ld-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ld-chips li > button, .ld-chips li > div { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: 1px solid var(--c-border); border-radius: 16px; background: var(--c-surface); font: inherit; text-align: left; color: var(--c-text2); }
+.ld-chips li > button { cursor: pointer; transition: border-color .15s; }
+.ld-chips li > button:hover { border-color: var(--c-borderStrong); }
+.ld-chips b { font-size: 24px; line-height: 30px; font-weight: 700; color: var(--c-ink); }
+.ld-chips li.is-on b { color: var(--c-amberInk); }
+.ld-chips span { display: flex; flex-direction: column; font-size: 14px; font-weight: 600; color: var(--c-text1); }
+.ld-chips small { font-size: 12px; font-weight: 500; color: var(--c-text2); }
+.ld-chips em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--c-text2); }
+
+/* Sổ điểm nhập chậm */
+.ld-books { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ld-books li > button, .ld-books li > div { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(80px, 1fr) 56px; align-items: center; gap: 14px; width: 100%; padding: 7px 8px; border: 0; border-radius: 10px; background: none; font: inherit; text-align: left; }
+.ld-books li > button { cursor: pointer; }
+.ld-books li > button:hover { background: var(--c-neutralBg); }
+.ld-books__what { min-width: 0; }
+.ld-books__what strong { display: block; font-size: 14px; font-weight: 600; color: var(--c-text1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-books__what small { display: block; font-size: 12px; color: var(--c-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-books b { font-size: 14px; text-align: right; color: var(--c-ink); }
+
+/* Thẻ Chuyên cần: dòng vắng không phép dưới mức thay đổi */
+.ld-sub { display: block; }
+
+/* Chuyên cần theo phân hiệu / khối: hai cột cho đỡ dài */
+.ld-rates .bd-mlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
+@media (max-width: 900px) { .ld-rates .bd-mlist { grid-template-columns: minmax(0, 1fr); } }
+
+/* Khối ngắn đứng đầu hàng, không kéo cao theo khối bên cạnh */
+.bd-row > .ld-top { align-self: start; }
+
+/* Cần chú ý */
+.ld-risk { display: flex; align-items: baseline; gap: 10px; }
+.ld-risk b { font-size: 40px; line-height: 46px; font-weight: 700; color: var(--c-ink); }
+.ld-risk span { font-size: 14px; color: var(--c-text2); }
+.ld-risk__grades { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.ld-risk__grades li { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--c-neutralBg); font-size: 13px; color: var(--c-text2); }
+.ld-risk__grades b { color: var(--c-danger); }
+
+/* Mức học tập, rèn luyện theo khối */
+.ld-levels { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ld-levels li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; gap: 12px; font-size: 14px; color: var(--c-text1); }
+.ld-levels li b { text-align: right; font-size: 13px; color: var(--c-text2); }
+.ld-levels__bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--c-neutralBg); }
+.ld-levels__bar i { display: block; min-width: 3px; transform-origin: left; animation: bd-grow .6s cubic-bezier(.2, .8, .2, 1) both; }
+.ld-levels__legend { margin-top: 14px; }
+.ld-levels__legend b { color: var(--c-text1); }
+@media (prefers-reduced-motion: reduce) { .ld-levels__bar i { animation: none; } }
+
+/* Dòng nối dưới danh sách môn chưa đủ điểm (rèn luyện chưa xếp) */
+.ld-more { display: flex; align-items: center; gap: 8px; width: 100%; margin: 10px 0 0; padding: 10px 8px 0; border: 0; border-top: 1px dashed var(--c-border); background: none; font: inherit; font-size: 13px; font-weight: 600; text-align: left; color: var(--c-amberInk); }
+button.ld-more { cursor: pointer; }
+.ld-more--quiet { font-weight: 500; color: var(--c-text2); }
+.ld-more em { margin-left: auto; font-style: normal; color: var(--c-text2); }
+
+/* Em cần chú ý: tên, các môn dưới 5 dạng nhãn nhỏ */
+.ld-pupils { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ld-pupils li { display: flex; flex-direction: column; gap: 6px; padding: 9px 2px; }
+.ld-pupils li + li { border-top: 1px solid var(--c-border); }
+.ld-pupils strong { font-size: 14px; font-weight: 600; color: var(--c-text1); }
+.ld-pupils span { display: flex; flex-wrap: wrap; gap: 6px; }
+.ld-pupils em { display: inline-flex; gap: 6px; padding: 2px 10px; border-radius: 999px; background: #fdeceb; font-size: 12px; font-style: normal; color: var(--c-text2); }
+.ld-pupils em b { color: var(--c-danger); }
+
+/* Việc hè của chủ nhiệm: một dải mỏng */
+.ld-summer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; width: 100%; padding: 10px 16px; border: 1px solid var(--c-amber); border-radius: 16px; background: #fff8e8; font: inherit; font-size: 14px; text-align: left; color: var(--c-text1); }
+button.ld-summer { cursor: pointer; }
+button.ld-summer:hover { background: #fff1d1; }
+.ld-summer .ld-stage__year { color: var(--c-amberInk); }
+.ld-summer b { color: var(--c-amberInk); }
+.ld-summer em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--c-text2); }
+
+/* Tỷ lệ cần chú ý theo lớp của một môn */
+.ld-share { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ld-share li { display: grid; grid-template-columns: 56px minmax(0, 1fr) 52px; align-items: center; gap: 12px; font-size: 14px; color: var(--c-text1); }
+.ld-share b { text-align: right; font-size: 13px; color: var(--c-text2); }

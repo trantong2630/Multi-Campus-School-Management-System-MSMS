@@ -1,0 +1,156 @@
+/* Thời hạn nhập điểm (BR-31): thẻ học kỳ với dải thời gian, rồi danh sách sổ mở lại riêng. */
+
+.gw-terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.gw-term {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 24px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.gw-term__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gw-term__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text2);
+  letter-spacing: .01em;
+}
+
+.gw-pill {
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gw-pill--Open { color: var(--c-green800); background: var(--c-green100); }
+.gw-pill--NotYet { color: var(--c-skyFg); background: var(--c-skyBg); }
+.gw-pill--Expired { color: var(--c-amberInk); background: var(--c-amberSoft); }
+.gw-pill--Locked { color: var(--c-ink); background: var(--c-neutralBg); }
+
+.gw-term__range {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.gw-term__arrow { color: var(--c-text3); }
+
+/* Dải thời gian: nền là học kỳ, khối xanh là khoảng được nhập điểm, vạch hổ phách là hôm nay. */
+.gw-track {
+  position: relative;
+  height: 12px;
+  margin: 26px 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--c-sunken);
+}
+
+.gw-track__sem {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--c-border);
+}
+
+.gw-track__win {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--c-green300);
+}
+.gw-term--Open .gw-track__win { background: var(--c-green500); }
+.gw-term--Locked .gw-track__win { background: var(--c-disabled); }
+
+.gw-track__today {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--c-amber);
+}
+
+.gw-track__today span {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-amberInk);
+  white-space: nowrap;
+}
+
+.gw-track__labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--c-text3);
+}
+
+.gw-term__actions,
+.gw-term__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Danh sách sổ mở lại riêng. */
+.gw-unlocks .ant-card-body { padding: 20px 24px; }
+
+.gw-unlocks__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.gw-unlocks__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--c-text1);
+}
+
+.gw-count {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-amberInk);
+  background: var(--c-amberSoft);
+}
+
+.gw-soon { color: var(--c-amberInk) !important; font-weight: 600; }

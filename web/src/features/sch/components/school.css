@@ -1,0 +1,841 @@
+.school-logo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.school-logo--image {
+  object-fit: contain;
+  background: var(--c-surface);
+}
+
+.school-logo--fallback {
+  color: var(--c-surface);
+  background: var(--c-green700);
+}
+
+/* Form học kỳ: ngày bắt đầu + số tuần, ngày kết thúc tự tính. */
+.semester-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.roster-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.roster-toolbar .muted {
+  margin-left: auto;
+}
+
+.roster-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roster-reason {
+  font-size: 12px;
+  color: var(--c-text3);
+}
+
+/* Lịch tháng của ngày nghỉ — Design_Web §9.1: thẻ trắng bo tròn, tiêu đề nền lõm, viên pastel bo góc. */
+.hol-cal {
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.hol-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.hol-cal__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hol-cal__title {
+  min-width: 170px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--c-text1);
+}
+
+.hol-cal__legend {
+  display: flex;
+  gap: 8px;
+}
+
+.hol-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.hol-grid th {
+  height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--c-text2);
+  background: var(--c-sunken);
+  border-bottom: 1px solid var(--c-borderStrong);
+  border-right: 1px solid var(--c-border);
+}
+
+.hol-grid th:last-child,
+.hol-cell:last-child {
+  border-right: none;
+}
+
+.hol-cell {
+  height: 124px;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-right: 1px solid var(--c-border);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface);
+}
+
+.hol-grid tbody tr:last-child .hol-cell {
+  border-bottom: none;
+}
+
+.hol-cell--blank,
+.hol-cell--out {
+  background: var(--c-sunken);
+}
+
+.hol-cell--out .hol-cell__day {
+  color: var(--c-disabled);
+}
+
+.hol-cell--sunday .hol-cell__day {
+  color: var(--c-text3);
+}
+
+.hol-cell--clickable {
+  cursor: pointer;
+}
+
+.hol-cell--clickable:hover,
+.hol-cell--clickable:focus-visible {
+  background: var(--c-hoverBg);
+  outline: none;
+}
+
+.hol-cell__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--c-text1);
+}
+
+.hol-cell__day--today {
+  color: var(--c-green700);
+  background: var(--c-green50);
+}
+
+.hol-cell__chips {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.hol-chip {
+  display: block;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  text-align: left;
+  color: var(--c-text1);
+  /* Tên ngày nghỉ dài thì xuống dòng, không cắt bằng dấu "…"; ô lịch tự cao theo nội dung. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+button.hol-chip {
+  cursor: pointer;
+}
+
+.hol-chip--school {
+  background: var(--c-amberBg);
+  box-shadow: inset 3px 0 0 var(--c-amberFg);
+}
+
+.hol-chip--campus {
+  background: var(--c-skyBg);
+  box-shadow: inset 3px 0 0 var(--c-skyFg);
+}
+
+.hol-more {
+  font-size: 14px;
+  color: var(--c-text3);
+}
+
+.rollover-grade.ant-select {
+  width: 110px;
+}
+
+.school-logo-hint {
+  margin: 0 0 16px;
+  text-align: center;
+  color: var(--c-text2);
+}
+
+.school-logo-note {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.roster-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--c-skyBg);
+}
+
+.roster-bulkbar > span {
+  margin-right: auto;
+}
+
+/* Ô bảng hai dòng: tên đậm, dòng phụ nhỏ (người phụ trách) */
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cell-stack > span {
+  font-size: 12px;
+}
+
+.text-warn {
+  color: var(--c-amberInk);
+}
+
+/* Học sinh theo khối trong ô chỉ số: cột nhỏ, chiều cao theo số học sinh */
+.grade-bars { display: flex; align-items: flex-end; gap: 10px; height: 74px; margin: 6px 0 0; padding: 0; list-style: none; }
+.grade-bars li { white-space: nowrap; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; min-width: 0; font-size: 12px; color: var(--c-text2); }
+.grade-bars b { font-size: 13px; color: var(--c-ink); }
+.grade-bars i { display: block; width: 100%; max-width: 30px; min-height: 4px; border-radius: 6px 6px 3px 3px; background: var(--cell, var(--c-green600)); opacity: .85; }
+
+/* Kết chuyển năm học (kiểu mẫu mới): đầu mỗi bảng có biểu tượng, tiêu đề, dòng phụ và số học sinh; nền đầu bảng theo vai trò. */
+/* Chế độ chỉ xem: giữ chữ đậm màu thường, không phủ xám cả form. */
+.school-form--readonly .ant-input-disabled,
+.school-form--readonly .ant-input[disabled],
+.school-form--readonly .ant-select-disabled,
+.school-form--readonly .ant-select-disabled .ant-select-selector {
+  color: var(--c-text1);
+  -webkit-text-fill-color: var(--c-text1);
+  background: var(--c-surface);
+  cursor: default;
+}
+
+/* Ruột của Select (antd v6) trong suốt để nền khung ngoài liền một màu, không thành dải trắng trên nền xám. */
+.school-form--readonly .ant-select-disabled .ant-select-content,
+.school-form--readonly .ant-select-disabled input {
+  color: var(--c-text1);
+  -webkit-text-fill-color: var(--c-text1);
+  background: transparent;
+  cursor: default;
+}
+
+.school-form--readonly .ant-input-disabled,
+.school-form--readonly .ant-select-disabled,
+.school-form--readonly .ant-select-disabled .ant-select-selector {
+  border-color: var(--c-borderMint);
+}
+
+.school-form--readonly .ant-select-disabled .ant-select-suffix {
+  display: none;
+}
+
+/* Danh sách học sinh của chủ nhiệm: khung đầu có tên lớp, ngày xem và ba số liệu (sĩ số, nam nữ, sinh nhật trong tháng). */
+.homeroom-hero {
+  margin-bottom: 12px;
+  border-radius: var(--radius-xl);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+/* Phần trên có nền bạc hà nhạt loang sang trắng để khoảng trống không bị trơ. */
+.homeroom-hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 26px 32px;
+  background: linear-gradient(100deg, var(--c-green50) 0%, var(--c-surface) 60%);
+}
+
+/* Đọc liền một cụm "Lớp chủ nhiệm 6A1" cùng màu mực, tên lớp lớn hơn; dòng dưới cách ra cho thoáng. */
+.homeroom-hero__title {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.homeroom-hero__title h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  line-height: 1;
+  color: var(--c-ink);
+}
+
+.homeroom-hero__title h2 span {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.homeroom-hero__title h2 b {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: var(--c-green700);
+}
+
+/* Phân hiệu và năm học trong một khung viên thuốc chia đôi, chữ xanh đậm nhỏ hơn để tách khỏi dòng tên lớp. */
+.homeroom-hero__title p {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: stretch;
+  margin: 0;
+  border: 1px solid var(--c-borderMint);
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  box-shadow: 0 1px 2px rgba(16, 42, 48, .04);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-green800);
+  overflow: hidden;
+}
+
+.homeroom-hero__title p span {
+  padding: 5px 14px;
+}
+
+.homeroom-hero__title p span + span {
+  border-left: 1px solid var(--c-borderMint);
+  background: var(--c-green50);
+}
+
+.homeroom-hero__date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text3);
+}
+
+.homeroom-hero__facts {
+  display: grid;
+  grid-template-columns: 140px 280px minmax(0, 1fr);
+  border-top: 1px solid var(--c-border);
+}
+
+.homeroom-fact {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 32px;
+}
+
+.homeroom-fact + .homeroom-fact {
+  border-left: 1px solid var(--c-border);
+}
+
+.homeroom-fact__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text3);
+}
+
+.homeroom-fact__value {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--c-ink);
+}
+
+.homeroom-fact__gender {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--c-text1);
+}
+
+.homeroom-fact__empty {
+  font-size: 14px;
+  color: var(--c-text3);
+}
+
+/* Tỉ lệ nam nữ: thanh mảnh, màu nhạt, chỉ để nhìn nhanh; con số nằm ngay bên cạnh. */
+.gender-split {
+  display: flex;
+  gap: 2px;
+  width: 96px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--c-neutralBg);
+  overflow: hidden;
+}
+
+.gender-split i {
+  display: block;
+  flex-basis: 0;
+}
+
+.gender-split__male {
+  background: var(--c-skyFg);
+  opacity: .7;
+}
+
+.gender-split__female {
+  background: var(--c-coralFg);
+  opacity: .7;
+}
+
+.birthday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--c-text1);
+}
+
+.birthday-list b {
+  color: var(--c-amberInk);
+}
+
+.dob-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dob-cell__tag {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--c-amberSoft);
+  color: var(--c-amberInk);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Chủ nhiệm nhiều lớp: chuyển lớp bằng dãy nút bo tròn ở đầu trang. */
+.homeroom-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.homeroom-switch button {
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--c-text2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.homeroom-switch button.is-active {
+  background: var(--c-green600);
+  color: var(--c-surface);
+}
+
+/* Màn Xếp lớp: cột trái là danh sách lớp nhóm theo khối, cột phải là học sinh của lớp đang chọn. */
+.placement { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.placement-side { position: sticky; top: 16px; max-height: calc(100vh - 140px); overflow: auto; }
+.placement-side .ant-card-body { padding: 8px; }
+.placement-group + .placement-group { margin-top: 12px; }
+.placement-group__title { display: flex; justify-content: space-between; margin: 0; padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--c-text3); }
+.placement-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--c-text1); text-align: left; cursor: pointer; font: inherit; }
+.placement-item:hover { background: var(--c-green50); }
+.placement-item.is-active { background: var(--c-green100); border-color: var(--c-green300); color: var(--c-green800); }
+.placement-item.is-muted { opacity: .6; }
+.placement-item__name { display: block; font-weight: 600; }
+.placement-item__sub { display: block; font-size: 12px; font-weight: 400; color: var(--c-text2); }
+.placement-item__count { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--c-text2); }
+.placement-title { margin: 0 0 12px; font-size: 15px; }
+@media (max-width: 1100px) {
+  .placement { grid-template-columns: 1fr; }
+  .placement-side { position: static; max-height: 280px; }
+}
+
+/* Trang Ngày nghỉ: các ngày bên trong một đợt nghỉ khi mở dòng. */
+.holiday-days { list-style: none; margin: 0; padding: 0 0 0 8px; display: grid; gap: 4px; }
+.holiday-days li { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+
+/* Phạm vi ghi bằng chữ ngay trên viên ngày nghỉ (không chỉ dựa vào màu): "Toàn trường" hoặc mã phân hiệu. */
+.hol-chip__scope { font-weight: 700; margin-right: 2px; }
+.hol-chip--school .hol-chip__scope { color: var(--c-amberFg); }
+.hol-chip--campus .hol-chip__scope { color: var(--c-skyFg); }
+/* Dùng viên phạm vi làm nhãn trong bảng Danh sách. */
+.hol-chip--inline { display: inline-block; }
+/* Nghỉ nửa ngày: nhãn Sáng/Chiều dạng viền gạch để khác hẳn viên nghỉ cả ngày, không chỉ dựa vào màu. */
+.hol-chip__half { padding: 0 4px; margin-right: 2px; border: 1px dashed currentColor; border-radius: var(--radius-sm); font-weight: 600; }
+
+
+
+
+
+/* ---------- Trang Thông tin trường ---------- */
+/* Một khối trắng duy nhất: đầu khối là nhận diện trường, dưới là danh sách phân hiệu, ngăn bằng đường kẻ mảnh. */
+.school-block {
+  border: 1px solid var(--c-border); border-radius: var(--radius-xl); background: var(--c-surface); box-shadow: var(--shadow-card);
+  padding: 24px 28px;
+}
+/* Khối chữ căn giữa theo chiều cao logo; không kẻ đường dưới, phần phân hiệu tách ra bằng khoảng trống. */
+.school-hero { display: flex; align-items: center; gap: 40px; }
+/* Lúc sửa, form dài hơn logo nên logo neo ở đầu. */
+.school-hero:has(.school-hero__form) { align-items: flex-start; }
+
+/* Logo cỡ vừa: đủ nhận ra, không lấn tên trường. Ảnh ngang (logo chữ) vẫn nằm gọn nhờ contain. */
+.school-hero__logo { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.school-hero__logo-frame {
+  width: 172px; height: 172px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 1px solid var(--c-borderMint); border-radius: var(--radius-lg); background: var(--c-surface); padding: 8px;
+}
+.school-hero__logo-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.school-hero__logo-actions { display: flex; gap: 2px; }
+.school-hero__logo-actions .ant-btn { padding: 0 8px; font-size: 14px; font-weight: 600; }
+
+.school-hero__body, .school-hero__form { flex: 1; min-width: 0; }
+.school-hero__title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.school-hero__title h2 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 700; color: var(--c-ink); overflow-wrap: anywhere; }
+
+/* Lưới 3 cột, 2 hàng: Hiệu trưởng, Số điện thoại, Email / Địa chỉ (chiếm 2 cột), Website. Không kẻ vạch. */
+.school-hero__facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 48px;
+  max-width: 1000px; margin: 18px 0 0;
+}
+.school-hero__facts > .school-hero__fact--wide { grid-column: span 2; }
+.school-hero__facts dt { font-size: 14px; line-height: 20px; color: var(--c-text2); }
+.school-hero__facts dd { margin: 4px 0 0; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--c-text1); overflow-wrap: anywhere; }
+.school-form__actions { display: flex; gap: 8px; }
+
+/* Danh sách phân hiệu: mỗi phân hiệu một dòng, bấm để mở chi tiết ngay bên dưới. */
+.campus-list { padding-top: 32px; }
+.campus-list__title { margin: 0 0 12px; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--c-ink); }
+.campus-list__rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.campus-row--empty { padding: 8px 0; }
+.campus-row--add { padding-top: 6px; }
+
+/* Mỗi phân hiệu một thẻ trắng viền mảnh, cùng một tông xanh; mở ra thì đầu thẻ phủ nền xanh nhạt. */
+.campus-row:not(.campus-row--empty):not(.campus-row--add) {
+  overflow: hidden; border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface);
+  transition: box-shadow .16s ease;
+}
+.campus-row.is-open { box-shadow: var(--shadow-card); }
+
+.campus-row__summary {
+  display: flex; align-items: center; gap: 18px; width: 100%; padding: 16px 20px; margin: 0;
+  border: none; background: transparent; font: inherit; color: inherit; text-align: left;
+}
+button.campus-row__summary { cursor: pointer; transition: background .16s ease; }
+button.campus-row__summary:hover { background: var(--c-green50); }
+button.campus-row__summary:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+.campus-row.is-open > .campus-row__summary { background: var(--c-green50); }
+.campus-row.is-off .campus-row__summary { opacity: .65; }
+
+.campus-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.campus-row__name { display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 24px; font-weight: 700; color: var(--c-ink); }
+.campus-row__off { padding: 0 8px; border-radius: var(--radius-sm); background: var(--c-sunken); color: var(--c-text2); font-size: 12px; line-height: 20px; font-weight: 600; }
+
+/* Hiệu phó · điện thoại · địa chỉ: nhãn nhỏ trên, giá trị dưới, ngăn bằng vạch đứng mảnh như hàng liên hệ của trường. */
+.campus-row__facts { display: flex; flex-wrap: wrap; row-gap: 8px; }
+.campus-row__facts > span { display: flex; flex-direction: column; flex: none; min-width: 0; padding: 0 20px; border-left: 1px solid var(--c-border); }
+.campus-row__facts > span:first-child { padding-left: 0; border-left: none; }
+.campus-row__facts > .campus-row__fact--wide { flex: 1 1 220px; }
+.campus-row__label { font-size: 12px; line-height: 18px; color: var(--c-text2); }
+.campus-row__facts b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--c-text1); overflow-wrap: anywhere; }
+.campus-row__facts b.text-warn { color: var(--c-amberFg); }
+
+/* Số liệu: số lớn trên, chữ nhỏ dưới, mỗi ô ngăn bằng vạch mảnh. */
+.campus-row__numbers { flex: none; display: flex; }
+.campus-row__numbers > span { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 0 14px; font-size: 12px; color: var(--c-text2); }
+.campus-row__numbers > span + span { border-left: 1px solid var(--c-border); }
+.campus-row__numbers b { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--c-ink); }
+.campus-row__chevron { flex: none; color: var(--c-text3); transition: transform .16s ease; }
+.campus-row.is-open .campus-row__chevron { transform: rotate(180deg); color: var(--c-green700); }
+
+/* Phần mở ra: lớp theo khối, cuối là thao tác của School Admin. */
+.campus-detail { padding: 16px 20px; border-top: 1px solid var(--c-border); }
+.campus-detail__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.campus-detail__head h4 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--c-ink); }
+.campus-detail__head > span { font-size: 14px; font-weight: 600; color: var(--c-text2); }
+.campus-detail__empty { margin: 8px 0; }
+.campus-detail__grades { list-style: none; margin: 0; padding: 0; }
+.campus-detail__grades li { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px dashed var(--c-border); }
+.campus-detail__grade { flex: none; width: 64px; font-weight: 700; color: var(--c-green700); }
+.campus-detail__classes { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.campus-detail__class { padding: 0 10px; border-radius: var(--radius-pill); background: var(--c-green50); color: var(--c-text1); font-size: 13px; line-height: 24px; font-weight: 600; cursor: default; }
+.campus-detail__students { flex: none; font-size: 13px; color: var(--c-text2); }
+.campus-detail__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .school-hero { flex-direction: column; }
+  .school-hero__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campus-row__summary { flex-wrap: wrap; }
+  .campus-row__numbers { width: 100%; }
+}
+
+/* Xếp lớp › Danh sách lớp: công tắc lớp ngừng hoạt động nằm đầu cột lớp */
+.placement-side__switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 8px;
+  font-size: 12px;
+  color: var(--c-text2);
+}
+
+/* Xếp lớp › Chia lớp đầu năm: thẻ tóm tắt mỗi lớp (bấm để lọc) và bảng học sinh chờ xếp lớp */
+.pboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pboard__bar,
+.pboard__auto,
+.pboard__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pboard__badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fdf0dc;
+  font-size: 11px;
+  color: #c26a0a;
+}
+
+.pboard__summary {
+  color: var(--c-text2);
+}
+
+.pboard__auto {
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.pboard__label {
+  font-size: 13px;
+  color: var(--c-text3);
+}
+
+.pboard__sep {
+  width: 1px;
+  height: 24px;
+  background: var(--c-border);
+}
+
+.pboard__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.pboard__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  background: var(--c-surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text3);
+  cursor: pointer;
+}
+
+.pboard__chip:hover {
+  border-color: var(--c-green500);
+}
+
+.pboard__chip.is-on {
+  border-color: var(--c-green500);
+  background: var(--c-green50);
+  color: var(--c-green700);
+}
+
+/* Mỗi tiêu chí một khung riêng, chữ trước công tắc sau, để hai tiêu chí không đọc lẫn vào nhau. */
+.pboard__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--c-text3);
+  cursor: pointer;
+}
+
+.pboard__switch.is-on {
+  border-color: var(--c-green100);
+  background: var(--c-green50);
+  color: var(--c-text1);
+}
+
+.pboard__auto .ant-btn {
+  margin-left: auto;
+}
+
+.pboard__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.pboard__card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.pboard__card:hover {
+  border-color: var(--c-green500);
+}
+
+.pboard__card.is-waiting {
+  background: #fffaf2;
+}
+
+.pboard__card.is-active {
+  border-color: var(--c-green500);
+  background: var(--c-green50);
+}
+
+.pboard__card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.pboard__card-big {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--c-green800);
+}
+
+.pboard__card.is-waiting .pboard__card-big {
+  color: #c26a0a;
+}
+
+.pboard__card-sub {
+  font-size: 12px;
+  color: var(--c-text2);
+}
+
+.pboard__plus {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-green700);
+}
+
+.pboard__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pboard__bulk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: var(--c-green50);
+  font-size: 13px;
+}
+
+.pboard__unplaced .ant-select-selector {
+  border-color: #f0c98a !important;
+  background: #fffaf2 !important;
+}
+
+.pboard__footer {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.pboard__footer .muted {
+  margin-right: auto;
+}
