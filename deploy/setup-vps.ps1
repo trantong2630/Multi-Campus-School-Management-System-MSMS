@@ -6,7 +6,7 @@
   và site MSMS ở cổng 80, mở tường lửa 80/443, bật OpenSSH Server và tạo khóa cho GitHub Actions, tạo file
   C:\msms\site\appsettings.Production.json (JWT key sinh ngẫu nhiên, các khóa khác để ô DIEN_... cho bạn điền).
   Chạy lại nhiều lần không sao: phần nào đã có thì bỏ qua (khóa SSH chỉ tạo mới khi thêm -NewDeployKey).
-  SQL Server Express cài tay trước khi chạy script (xem docs/MSMS_Deploy_VPS.md).
+  SQL Server Express cài tay trước khi chạy script.
 #>
 param(
     [string]$SqlInstance = '.\SQLEXPRESS',

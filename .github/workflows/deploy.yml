@@ -1,7 +1,7 @@
 # Deploy MSMS lên VPS Windows mỗi khi có code mới trên main (hoặc bấm "Run workflow" trong tab Actions).
 # Build chạy trên máy của GitHub; VPS chỉ nhận gói đã build qua SSH (repo public nên không cài runner lên VPS).
 # Không chạy test: chạy test ở máy trước khi merge vào main (cd backend && dotnet test MSMS.Tests).
-# Cần 3 secret trong Settings > Secrets and variables > Actions: VPS_HOST, VPS_USER, VPS_SSH_KEY (xem docs/MSMS_Deploy_VPS.md).
+# Cần 3 secret trong Settings > Secrets and variables > Actions: VPS_HOST, VPS_USER, VPS_SSH_KEY.
 name: Deploy
 
 on:
@@ -88,7 +88,7 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
-            echo "Chưa có đủ secret VPS_HOST, VPS_USER, VPS_SSH_KEY (xem docs/MSMS_Deploy_VPS.md)."; exit 1
+            echo "Chưa có đủ secret VPS_HOST, VPS_USER, VPS_SSH_KEY."; exit 1
           fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/msms_deploy
