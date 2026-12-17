@@ -1,0 +1,99 @@
+# Deploy MSMS lên VPS Windows mỗi khi có code mới trên main (hoặc bấm "Run workflow" trong tab Actions).
+# Build chạy trên máy của GitHub; VPS chỉ nhận gói đã build qua SSH (repo public nên không cài runner lên VPS).
+# Không chạy test: chạy test ở máy trước khi merge vào main (cd backend && dotnet test MSMS.Tests).
+# Cần 3 secret trong Settings > Secrets and variables > Actions: VPS_HOST, VPS_USER, VPS_SSH_KEY (xem docs/MSMS_Deploy_VPS.md).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Hai lần deploy không chạy chồng lên nhau; lần sau chờ lần trước xong.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # Tạo gói migration cần dựng cấu hình của ứng dụng, mà ứng dụng dừng khi thiếu Cloudinary. Giá trị giả, không dùng tới.
+      Cloudinary__CloudName: build
+      Cloudinary__ApiKey: build
+      Cloudinary__ApiSecret: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build web
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish API (kèm web trong wwwroot)
+        shell: pwsh
+        run: |
+          dotnet publish backend/MSMS.Api/MSMS.Api.csproj -c Release -r win-x64 --self-contained false -o package/app
+          New-Item -ItemType Directory -Path package/app/wwwroot -Force | Out-Null
+          Copy-Item web/dist/* package/app/wwwroot -Recurse -Force
+
+      - name: Gói migration CSDL
+        shell: pwsh
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.13
+          dotnet ef migrations bundle --project backend/MSMS.Api/MSMS.Api.csproj --configuration Release --runtime win-x64 --self-contained --output package/efbundle.exe --force
+
+      - name: Nén gói
+        shell: pwsh
+        run: Compress-Archive -Path package/* -DestinationPath msms.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msms
+          path: |
+            msms.zip
+            deploy/deploy.ps1
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: msms
+
+      - name: Gửi lên VPS và cập nhật
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "Chưa có đủ secret VPS_HOST, VPS_USER, VPS_SSH_KEY (xem docs/MSMS_Deploy_VPS.md)."; exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/msms_deploy
+          chmod 600 ~/.ssh/msms_deploy
+          opts="-i $HOME/.ssh/msms_deploy -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=30"
+          # -O: giao thức scp cũ, nhận đường dẫn dạng C:/... của OpenSSH trên Windows.
+          scp -O $opts msms.zip deploy/deploy.ps1 "$VPS_USER@$VPS_HOST:C:/msms/incoming/"
+          ssh $opts "$VPS_USER@$VPS_HOST" "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\msms\\incoming\\deploy.ps1 -Package C:\\msms\\incoming\\msms.zip -Version ${GITHUB_SHA::7}"
