@@ -53,7 +53,8 @@ public static partial class DemoSeeder
         // ---- Danh mục nền ----
         db.SchoolProfile.Add(new SchoolProfile
         {
-            Name = "THCS Lạc Sơn", Address = "Phố Hữu Nghị, Xã Lạc Sơn, Tỉnh Phú Thọ", PhoneNumber = "0974024744", Email = "THCSLacSon@gmail.com", UpdatedAt = now,
+            SchoolProfileId = SchoolProfileService.ProfileId, Name = "THCS Lạc Sơn", Address = "Phố Hữu Nghị, Xã Lạc Sơn, Tỉnh Phú Thọ",
+            PhoneNumber = "0974024744", Email = "THCSLacSon@gmail.com", Website = "https://msms.io.vn", UpdatedAt = now,
         });
         var campuses = new Dictionary<string, Campus>
         {

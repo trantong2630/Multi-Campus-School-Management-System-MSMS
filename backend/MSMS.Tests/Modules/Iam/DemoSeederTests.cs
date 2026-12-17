@@ -5,6 +5,7 @@ using MSMS.Api.Common.Rules;
 using MSMS.Api.Data;
 using MSMS.Api.Modules.Grd.Services;
 using MSMS.Api.Modules.Iam.Dtos;
+using MSMS.Api.Modules.Sch.Services;
 
 namespace MSMS.Tests.Modules.Iam;
 
@@ -180,6 +181,19 @@ public class DemoSeederTests
         // chưa kết chuyển: chưa em nào có lớp năm hiện hành
         var ids = results.Values.Select(r => r.StudentId).ToList();
         Assert.False(await f.Db.Enrollment.AnyAsync(e => ids.Contains(e.StudentId) && e.Class.AcademicYear.IsCurrent));
+    }
+
+    [Fact]
+    public async Task EmptyDatabase_StoresTheSchoolProfileWhereTheScreenReadsIt()
+    {
+        using var f = new AuthTestFixture();
+
+        await Run(f);
+
+        var profile = await f.Db.SchoolProfile.SingleAsync();
+        Assert.Equal(SchoolProfileService.ProfileId, profile.SchoolProfileId);   // màn thông tin trường chỉ đọc bản ghi Id này
+        Assert.Equal("THCS Lạc Sơn", profile.Name);
+        Assert.Equal("https://msms.io.vn", profile.Website);
     }
 
     [Fact]
