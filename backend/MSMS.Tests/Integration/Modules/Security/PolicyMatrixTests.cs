@@ -188,7 +188,7 @@ public class PolicyMatrixTests(ApiFactory f)
     [Fact]
     public async Task TC_SEC_013_Management_and_CampusReader_policy()
     {
-        await AssertMatrixAsync("GET", "/api/ppl/guardians", null, Admin, Principal, Vice);
+        await AssertMatrixAsync("GET", "/api/ppl/guardians", null, Principal, Vice);   // danh bạ phụ huynh không mở cho quản trị
         await AssertMatrixAsync("GET", "/api/ppl/responsibilities/history?kind=homeroom&targetId=1", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/att/sessions", null, Admin, Principal, Vice);
         await AssertMatrixAsync("GET", "/api/sch/stats/catalog", null, Admin, Principal, Vice);

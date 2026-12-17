@@ -241,11 +241,11 @@ public class GuardianFunctionTests
         await PplEnv.Rejects(() => e.Guardians.ChangeRepresentativeAsync(PplEnv.StudentA, new ChangeGuardianRequest(PplEnv.Parent1, null, null)), "đang là phụ huynh đại diện");
     }
 
-    [Fact(DisplayName = "PPL | Phụ huynh | Đổi phụ huynh đại diện | quan hệ quá 50 ký tự bị từ chối")]
+    [Fact(DisplayName = "PPL | Phụ huynh | Đổi phụ huynh đại diện | quan hệ quá 30 ký tự bị từ chối")]
     public async Task ChangeRepresentative_RelationshipTooLong()
     {
         using var e = new PplEnv();
-        await PplEnv.Rejects(() => e.Guardians.ChangeRepresentativeAsync(PplEnv.StudentA, new ChangeGuardianRequest(PplEnv.Parent2, null, PplEnv.Text(51))), "50");
+        await PplEnv.Rejects(() => e.Guardians.ChangeRepresentativeAsync(PplEnv.StudentA, new ChangeGuardianRequest(PplEnv.Parent2, null, PplEnv.Text(31))), "30");   // bằng độ dài cột
     }
 
     [Fact(DisplayName = "PPL | Phụ huynh | Đổi phụ huynh đại diện | học sinh hoặc phụ huynh không tồn tại trả 404")]

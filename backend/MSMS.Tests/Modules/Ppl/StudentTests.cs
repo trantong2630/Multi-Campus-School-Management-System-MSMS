@@ -116,12 +116,12 @@ public class StudentFieldTests
         await PplEnv.Rejects(() => Update(e, Valid() with { Address = PplEnv.Text(256) }), "255");
     }
 
-    [Fact(DisplayName = "PPL | Học sinh | Ghi chú | đúng 500 ký tự được chấp nhận, 501 bị từ chối")]
+    [Fact(DisplayName = "PPL | Học sinh | Ghi chú | đúng 255 ký tự được chấp nhận, 256 bị từ chối")]
     public async Task Note_Boundary()
     {
         using var e = new PplEnv();
-        Assert.Equal(500, (await Update(e, Valid() with { Note = PplEnv.Text(500) })).Note!.Length);
-        await PplEnv.Rejects(() => Update(e, Valid() with { Note = PplEnv.Text(501) }), "500");
+        Assert.Equal(255, (await Update(e, Valid() with { Note = PplEnv.Text(255) })).Note!.Length);   // bằng độ dài cột
+        await PplEnv.Rejects(() => Update(e, Valid() with { Note = PplEnv.Text(256) }), "255");
     }
 
     [Theory(DisplayName = "PPL | Học sinh | Số định danh | thiếu, sai độ dài hoặc không phải số bị từ chối khi tạo")]
