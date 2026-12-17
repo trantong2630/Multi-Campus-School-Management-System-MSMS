@@ -12,7 +12,7 @@ flutter pub get
 flutter run
 ```
 
-Emulator gọi máy tính qua `10.0.2.2`, nên không cần cấu hình gì thêm. Tài khoản mẫu do `DevSeeder` tạo, mật khẩu chung `Msms@123`.
+Emulator gọi máy tính qua `10.0.2.2`, nên không cần cấu hình gì thêm. Tài khoản mẫu do `DemoSeeder` tạo (mặc định `Seed:Demo=true`), mật khẩu chung `Msms123#`; khi `Seed:Demo=false` thì do `DevSeeder` tạo, mật khẩu chung `Msms@123`.
 
 ## Build APK
 
