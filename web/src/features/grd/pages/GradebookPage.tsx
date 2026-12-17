@@ -13,7 +13,7 @@ import { blobErrorMessage, downloadFile } from '@/shared/lib/download';
 import { showError } from '@/shared/lib/feedback';
 import { formatDate, toDateString } from '@/shared/lib/format';
 import { grdApi, type BookKey } from '../api';
-import { ClassFacts, PickSelect, type PickItem } from '../components/ClassSelect';
+import { ClassFacts, GradeFilter, PickSelect, PupilSearch, gradesOf, matchesPupil, type PickItem } from '../components/ClassSelect';
 import { PeriodBar } from '../components/PeriodBar';
 import '../components/grd.css';
 import { lockLabel } from '../labels';
@@ -56,9 +56,13 @@ export function GradebookPage() {
   const options = useQuery({ queryKey: ['grd', 'gradebooks', semesterId], queryFn: () => grdApi.gradebooks(semesterId!), enabled: !!semesterId });
   const books = useMemo(() => options.data ?? [], [options.data]);
   const teacher = books.some((o) => o.mine);
+  const grades = useMemo(() => gradesOf(books), [books]);
+  const [grade, setGrade] = useState<number>();
+  const [search, setSearch] = useState('');
   const classItems = useMemo<PickItem[]>(() => {
     const byClass = new Map<number, { o: GradebookOption; mine: boolean }>();
     for (const o of books) {
+      if (grade !== undefined && o.gradeLevel !== grade) continue;
       const e = byClass.get(o.classId);
       if (!e) byClass.set(o.classId, { o, mine: o.mine });
       else if (o.mine) e.mine = true;
@@ -66,7 +70,7 @@ export function GradebookPage() {
     return [...byClass.values()]
       .sort((a, b) => Number(b.mine) - Number(a.mine) || a.o.gradeLevel - b.o.gradeLevel || a.o.className.localeCompare(b.o.className, 'vi'))
       .map(({ o, mine }) => ({ value: o.classId, label: o.className, group: teacher ? (mine ? 'Lớp tôi dạy' : 'Lớp chủ nhiệm') : o.campusName }));
-  }, [books, teacher]);
+  }, [books, teacher, grade]);
   const classId = classItems.find((c) => c.value === pickedClass)?.value ?? classItems[0]?.value;
   const subjects = books.filter((o) => o.classId === classId)
     .sort((a, b) => Number(b.mine) - Number(a.mine) || a.subjectName.localeCompare(b.subjectName, 'vi'));
@@ -125,7 +129,7 @@ export function GradebookPage() {
   };
 
   const columns = [
-    { title: 'STT', width: 56, render: (_: unknown, __: GradebookRow, i: number) => i + 1 },
+    { title: 'STT', width: 56, render: (_: unknown, r: GradebookRow) => (gb?.rows ?? []).indexOf(r) + 1 },
     { title: 'Họ và tên', dataIndex: 'fullName', fixed: 'left' as const, width: 220, render: (v: string, r: GradebookRow) => <><strong>{v}</strong><div className="muted">{r.personCode}</div></> },
     ...(gb?.columns ?? []).map((col) => ({
       title: col.label,
@@ -179,8 +183,10 @@ export function GradebookPage() {
       />
       <FilterBar>
         <PeriodBar period={period} />
+        <GradeFilter grades={grades} value={grade} onChange={setGrade} />
         <PickSelect label="Lớp" placeholder="Chọn lớp" loading={options.isLoading} items={classItems} value={classId} onChange={setPickedClass} />
         <PickSelect label="Môn" placeholder="Chọn môn" width={190} items={subjectItems} value={selected?.subjectId} onChange={setPickedSubject} />
+        <PupilSearch value={search} onChange={setSearch} />
       </FilterBar>
 
       {!selected && !options.isLoading && (
@@ -208,7 +214,7 @@ export function GradebookPage() {
           {gb.lockMessage && <InlineAlert type="info" title={gb.lockMessage} />}
           <Card className="table-card">
             <Table<GradebookRow>
-              rowKey="studentId" size="small" pagination={false} loading={data.isFetching} columns={columns} dataSource={gb.rows}
+              rowKey="studentId" size="small" pagination={false} loading={data.isFetching} columns={columns} dataSource={gb.rows.filter((r) => matchesPupil(r, search))}
               scroll={{ x: 'max-content' }}
             />
           </Card>

@@ -118,6 +118,14 @@ export function AttendanceSheetPage() {
 
   const s = data.session;
   const unmarked = liveCounts.NotMarked;
+  // Phải điểm danh đủ cả lớp mới lưu: còn em chưa chọn thì chỉ báo bằng thông báo nổi, không gửi lên.
+  const trySave = () => {
+    if (unmarked > 0) {
+      message.warning(`Còn ${unmarked} học sinh chưa điểm danh. Chọn trạng thái cho tất cả học sinh hoặc bấm Còn lại có mặt rồi lưu.`);
+      return;
+    }
+    save.mutate();
+  };
 
   return (
     <>
@@ -129,7 +137,7 @@ export function AttendanceSheetPage() {
             {editable && (
               <>
                 <Button icon={<CheckCheck size={16} />} onClick={markAllPresent} disabled={unmarked === 0}>Còn lại có mặt</Button>
-                <Button type="primary" icon={<Save size={16} />} loading={save.isPending} disabled={!dirty} onClick={() => save.mutate()}>Lưu</Button>
+                <Button type="primary" icon={<Save size={16} />} loading={save.isPending} disabled={!dirty} onClick={trySave}>Lưu</Button>
               </>
             )}
           </div>
