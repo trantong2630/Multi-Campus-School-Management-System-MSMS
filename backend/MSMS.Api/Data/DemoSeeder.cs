@@ -18,7 +18,7 @@ namespace MSMS.Api.Data;
 /// có chuyên môn giảng dạy khớp môn được phân công), 45 học sinh đã xếp lớp,
 /// 18 học sinh lớp 6 mới chờ xếp lớp có điểm khảo sát, 61 phụ huynh đã liên kết (dữ liệu ở <see cref="DemoSeedData"/>), tài khoản cho
 /// mọi người và trách nhiệm (hiệu phó phụ trách phân hiệu, tổ trưởng, chủ nhiệm). Mọi tài khoản ở trạng thái Hoạt động với cùng mật khẩu <see cref="Password"/>.
-/// Sau phần nền là năm học hiện hành đang giữa học kỳ I (DemoSeeder.CurrentYear.cs) và năm học cũ 2025-2026 đã duyệt kết quả, chờ xét hè và
+/// Sau phần nền là năm học hiện hành đang giữa học kỳ I (DemoSeeder.CurrentYear.cs), bài tập về nhà (DemoSeeder.Homework.cs) và năm học cũ 2025-2026 đã duyệt kết quả, chờ xét hè và
 /// kết chuyển (DemoSeeder.PastYear.cs). Mọi mốc ngày của dữ liệu năm hiện hành tính theo hôm nay lúc chạy seeder.
 /// Chỉ chạy ở Development khi <c>Seed:Demo=true</c>, thay cho <see cref="DevSeeder"/>; chỉ chạy khi chưa có tài khoản nào.
 /// </summary>
@@ -53,7 +53,8 @@ public static partial class DemoSeeder
         // ---- Danh mục nền ----
         db.SchoolProfile.Add(new SchoolProfile
         {
-            Name = "THCS Lạc Sơn", Address = "Phố Hữu Nghị, Xã Lạc Sơn, Tỉnh Phú Thọ", PhoneNumber = "0974024744", Email = "THCSLacSon@gmail.com", UpdatedAt = now,
+            SchoolProfileId = SchoolProfileService.ProfileId, Name = "THCS Lạc Sơn", Address = "Phố Hữu Nghị, Xã Lạc Sơn, Tỉnh Phú Thọ",
+            PhoneNumber = "0974024744", Email = "THCSLacSon@gmail.com", Website = "https://msms.io.vn", UpdatedAt = now,
         });
         var campuses = new Dictionary<string, Campus>
         {
@@ -226,6 +227,7 @@ public static partial class DemoSeeder
             Slots = await db.PeriodSlot.Where(p => p.SessionOfDay == SessionOfDay.Morning).ToDictionaryAsync(p => (int)p.PeriodNo),
         };
         await SeedCurrentYearAsync(ctx);
+        await SeedHomeworkAsync(ctx);
         await SeedPastYearAsync(ctx);
         logger.LogInformation("DemoSeeder: đã tạo {Count} tài khoản demo.", 1 + Staff.Length + Pupils.Length + NewPupils.Length + PastPupils.Length + parentsByPhone.Count);
     }

@@ -1,0 +1,340 @@
+{
+  "code": "van7-t1",
+  "subject": "Ngữ văn",
+  "grade": 7,
+  "volume": 1,
+  "title": "Ngữ văn 7 – tập một",
+  "pageOffset": 1,
+  "pdfPageCount": 142,
+  "lessons": [
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · ĐỌC",
+      "order": 1,
+      "title": "Bầy chim chìa vôi (Nguyễn Quang Thiều)",
+      "startPage": 9,
+      "endPage": 16
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · ĐỌC",
+      "order": 2,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 17,
+      "endPage": 17
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · ĐỌC",
+      "order": 3,
+      "title": "Đi lấy mật (trích Đất rừng phương Nam, Đoàn Giỏi)",
+      "startPage": 18,
+      "endPage": 23
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · ĐỌC",
+      "order": 4,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 24,
+      "endPage": 24
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · ĐỌC",
+      "order": 5,
+      "title": "Ngàn sao làm việc (Võ Quảng)",
+      "startPage": 25,
+      "endPage": 26
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · VIẾT",
+      "order": 6,
+      "title": "Tóm tắt văn bản theo những yêu cầu khác nhau về độ dài",
+      "startPage": 27,
+      "endPage": 29
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · NÓI VÀ NGHE",
+      "order": 7,
+      "title": "Trao đổi về một vấn đề mà em quan tâm",
+      "startPage": 30,
+      "endPage": 31
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · CỦNG CỐ, MỞ RỘNG",
+      "order": 8,
+      "title": "Củng cố, mở rộng",
+      "startPage": 32,
+      "endPage": 32
+    },
+    {
+      "chapter": "BÀI 1. BẦU TRỜI TUỔI THƠ · THỰC HÀNH ĐỌC",
+      "order": 9,
+      "title": "Ngôi nhà trên cây (trích Tốt-tô-chan bên cửa sổ, Cu-rô-ya-na-gi Tê-sư-cô)",
+      "startPage": 33,
+      "endPage": 37
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · ĐỌC",
+      "order": 10,
+      "title": "Đồng dao mùa xuân (Nguyễn Khoa Điềm)",
+      "startPage": 38,
+      "endPage": 41
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · ĐỌC",
+      "order": 11,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 42,
+      "endPage": 42
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · ĐỌC",
+      "order": 12,
+      "title": "Gặp lá cơm nếp (Thanh Thảo)",
+      "startPage": 43,
+      "endPage": 43
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · ĐỌC",
+      "order": 13,
+      "title": "Trở gió (Nguyễn Ngọc Tư)",
+      "startPage": 44,
+      "endPage": 46
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · ĐỌC",
+      "order": 14,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 47,
+      "endPage": 47
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · VIẾT",
+      "order": 15,
+      "title": "Tập làm một bài thơ bốn chữ hoặc năm chữ",
+      "startPage": 48,
+      "endPage": 49
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · VIẾT",
+      "order": 16,
+      "title": "Viết đoạn văn ghi lại cảm xúc sau khi đọc một bài thơ bốn chữ hoặc năm chữ",
+      "startPage": 50,
+      "endPage": 52
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · NÓI VÀ NGHE",
+      "order": 17,
+      "title": "Trình bày suy nghĩ về một vấn đề đời sống (được gợi ra từ tác phẩm văn học đã đọc)",
+      "startPage": 53,
+      "endPage": 54
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · CỦNG CỐ, MỞ RỘNG",
+      "order": 18,
+      "title": "Củng cố, mở rộng",
+      "startPage": 55,
+      "endPage": 55
+    },
+    {
+      "chapter": "BÀI 2. KHÚC NHẠC TÂM HỒN · THỰC HÀNH ĐỌC",
+      "order": 19,
+      "title": "Chiều sông Thương (Hữu Thỉnh)",
+      "startPage": 56,
+      "endPage": 56
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · ĐỌC",
+      "order": 20,
+      "title": "Vừa nhắm mắt vừa mở cửa sổ (trích, Nguyễn Ngọc Thuần)",
+      "startPage": 57,
+      "endPage": 63
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · ĐỌC",
+      "order": 21,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 64,
+      "endPage": 64
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · ĐỌC",
+      "order": 22,
+      "title": "Người thầy đầu tiên (trích, Trin-ghi-dơ Ai-tơ-ma-tốp)",
+      "startPage": 65,
+      "endPage": 71
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · ĐỌC",
+      "order": 23,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 72,
+      "endPage": 72
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · ĐỌC",
+      "order": 24,
+      "title": "Quê hương (Tế Hanh)",
+      "startPage": 73,
+      "endPage": 73
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · VIẾT",
+      "order": 25,
+      "title": "Viết bài văn phân tích đặc điểm nhân vật trong một tác phẩm văn học",
+      "startPage": 74,
+      "endPage": 80
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · NÓI VÀ NGHE",
+      "order": 26,
+      "title": "Trình bày ý kiến về một vấn đề đời sống (được gợi ra từ một nhân vật văn học)",
+      "startPage": 81,
+      "endPage": 82
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · CỦNG CỐ, MỞ RỘNG",
+      "order": 27,
+      "title": "Củng cố, mở rộng",
+      "startPage": 83,
+      "endPage": 83
+    },
+    {
+      "chapter": "BÀI 3. CỘI NGUỒN YÊU THƯƠNG · THỰC HÀNH ĐỌC",
+      "order": 28,
+      "title": "Trong lòng mẹ (trích Những ngày thơ ấu, Nguyên Hồng)",
+      "startPage": 84,
+      "endPage": 86
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · ĐỌC",
+      "order": 29,
+      "title": "Mùa xuân nho nhỏ (Thanh Hải)",
+      "startPage": 88,
+      "endPage": 91
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · ĐỌC",
+      "order": 30,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 92,
+      "endPage": 92
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · ĐỌC",
+      "order": 31,
+      "title": "Gò Me (trích, Hoàng Tố Nguyên)",
+      "startPage": 93,
+      "endPage": 94
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · ĐỌC",
+      "order": 32,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 95,
+      "endPage": 95
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · ĐỌC",
+      "order": 33,
+      "title": "Bài thơ “Đường núi” của Nguyễn Đình Thi (Vũ Quần Phương)",
+      "startPage": 96,
+      "endPage": 97
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · VIẾT",
+      "order": 34,
+      "title": "Viết bài văn biểu cảm về con người hoặc sự việc",
+      "startPage": 98,
+      "endPage": 100
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · NÓI VÀ NGHE",
+      "order": 35,
+      "title": "Trình bày ý kiến về những hoạt động thiện nguyện vì cộng đồng",
+      "startPage": 101,
+      "endPage": 102
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · CỦNG CỐ, MỞ RỘNG",
+      "order": 36,
+      "title": "Củng cố, mở rộng",
+      "startPage": 103,
+      "endPage": 103
+    },
+    {
+      "chapter": "BÀI 4. GIAI ĐIỆU ĐẤT NƯỚC · THỰC HÀNH ĐỌC",
+      "order": 37,
+      "title": "Chiều biên giới (Lò Ngân Sủn)",
+      "startPage": 104,
+      "endPage": 104
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · ĐỌC",
+      "order": 38,
+      "title": "Tháng Giêng, mơ về trăng non rét ngọt (trích, Vũ Bằng)",
+      "startPage": 105,
+      "endPage": 109
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · ĐỌC",
+      "order": 39,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 110,
+      "endPage": 110
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · ĐỌC",
+      "order": 40,
+      "title": "Chuyện cơm hến (Hoàng Phủ Ngọc Tường)",
+      "startPage": 111,
+      "endPage": 115
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · ĐỌC",
+      "order": 41,
+      "title": "Thực hành tiếng Việt",
+      "startPage": 116,
+      "endPage": 116
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · ĐỌC",
+      "order": 42,
+      "title": "Hội lồng tồng (Trần Quốc Vượng – Lê Văn Hảo – Dương Tất Từ)",
+      "startPage": 117,
+      "endPage": 119
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · VIẾT",
+      "order": 43,
+      "title": "Viết văn bản tường trình",
+      "startPage": 120,
+      "endPage": 122
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · NÓI VÀ NGHE",
+      "order": 44,
+      "title": "Trình bày ý kiến về vấn đề văn hoá truyền thống trong xã hội hiện đại",
+      "startPage": 123,
+      "endPage": 125
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · CỦNG CỐ, MỞ RỘNG",
+      "order": 45,
+      "title": "Củng cố, mở rộng",
+      "startPage": 126,
+      "endPage": 126
+    },
+    {
+      "chapter": "BÀI 5. MÀU SẮC TRĂM MIỀN · THỰC HÀNH ĐỌC",
+      "order": 46,
+      "title": "Những khuôn cửa dấu yêu (Trương Anh Ngọc)",
+      "startPage": 126,
+      "endPage": 128
+    },
+    {
+      "chapter": "ÔN TẬP HỌC KÌ I",
+      "order": 47,
+      "title": "Ôn tập học kì I",
+      "startPage": 130,
+      "endPage": 134
+    }
+  ]
+}

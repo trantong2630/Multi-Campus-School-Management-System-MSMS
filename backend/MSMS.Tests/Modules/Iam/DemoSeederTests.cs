@@ -5,6 +5,8 @@ using MSMS.Api.Common.Rules;
 using MSMS.Api.Data;
 using MSMS.Api.Modules.Grd.Services;
 using MSMS.Api.Modules.Iam.Dtos;
+using MSMS.Api.Modules.Lrn.Services;
+using MSMS.Api.Modules.Sch.Services;
 
 namespace MSMS.Tests.Modules.Iam;
 
@@ -180,6 +182,85 @@ public class DemoSeederTests
         // chưa kết chuyển: chưa em nào có lớp năm hiện hành
         var ids = results.Values.Select(r => r.StudentId).ToList();
         Assert.False(await f.Db.Enrollment.AnyAsync(e => ids.Contains(e.StudentId) && e.Class.AcademicYear.IsCurrent));
+    }
+
+    [Fact]
+    public async Task EmptyDatabase_StoresTheSchoolProfileWhereTheScreenReadsIt()
+    {
+        using var f = new AuthTestFixture();
+
+        await Run(f);
+
+        var profile = await f.Db.SchoolProfile.SingleAsync();
+        Assert.Equal(SchoolProfileService.ProfileId, profile.SchoolProfileId);   // màn thông tin trường chỉ đọc bản ghi Id này
+        Assert.Equal("THCS Lạc Sơn", profile.Name);
+        Assert.Equal("https://msms.io.vn", profile.Website);
+    }
+
+    [Fact]
+    public async Task EmptyDatabase_SeedsAQuestionBankAndGradedHomework()
+    {
+        using var f = new AuthTestFixture();
+
+        await Run(f);
+
+        // Ngân hàng câu hỏi: mọi câu Sẵn dùng, có độ khó, bộ lựa chọn hợp lệ; đủ bốn mức độ
+        var questions = await f.Db.Question.Include(q => q.QuestionOption).ToListAsync();
+        Assert.True(questions.Count >= 40);
+        Assert.All(questions, q =>
+        {
+            Assert.Equal(QuestionStatuses.Ready, q.Status);
+            Assert.True(Difficulties.IsValid(q.Difficulty));
+            Assert.Null(QuizRules.CheckOptions(q.QuestionOption.OrderBy(o => o.OptionLabel).Select(o => new OptionInput(o.OptionLabel, o.Content, o.IsCorrect)).ToList()));
+        });
+        Assert.Equal(Difficulties.All.Order(), questions.Select(q => q.Difficulty!).Distinct().Order());
+
+        var assignments = await f.Db.Assignment.Include(a => a.Class).Include(a => a.AssignmentQuestion).ThenInclude(x => x.Question)
+            .Include(a => a.AssignmentRecipient).ToListAsync();
+        Assert.True(assignments.Count >= 8);
+        Assert.Equal(2, assignments.Select(a => a.Class.CampusId).Distinct().Count());
+        var entries = await f.Db.TimetableEntry.Select(e => new { e.ClassId, e.SubjectId, e.TeacherId }).ToListAsync();
+        foreach (var a in assignments)
+        {
+            Assert.Equal(QuizRules.TotalPoints, a.AssignmentQuestion.Sum(x => x.Points));
+            Assert.All(a.AssignmentQuestion, x => Assert.Equal(a.Class.GradeLevel, x.Question.GradeLevel));
+            Assert.All(a.AssignmentQuestion, x => Assert.Equal(a.SubjectId, x.Question.SubjectId));
+            // người giao bài là giáo viên dạy môn đó ở lớp theo thời khóa biểu, nên thấy bài trong danh sách của mình
+            Assert.Contains(entries, e => e.ClassId == a.ClassId && e.SubjectId == a.SubjectId && e.TeacherId == a.AssignedByPersonId);
+            Assert.Equal(5, a.AssignmentRecipient.Count);
+        }
+
+        // Bài nộp: trong thời gian mở bài, chấm đúng quy tắc (chọn đúng và đủ mới được điểm), điểm bằng tổng điểm câu đúng
+        var submissions = await f.Db.Submission.Include(s => s.Assignment)
+            .Include(s => s.SubmissionAnswer).ThenInclude(x => x.SubmissionAnswerOption)
+            .Include(s => s.SubmissionAnswer).ThenInclude(x => x.AssignmentQuestion).ThenInclude(x => x.Question).ThenInclude(q => q.QuestionOption)
+            .ToListAsync();
+        Assert.NotEmpty(submissions);
+        foreach (var s in submissions)
+        {
+            Assert.InRange(s.SubmittedAt!.Value, s.Assignment.OpenAt, s.Assignment.DueAt);
+            Assert.True(s.StartedAt < s.SubmittedAt);
+            Assert.Equal(s.Assignment.AssignmentQuestion.Count, s.SubmissionAnswer.Count);
+            var earned = 0m;
+            foreach (var ans in s.SubmissionAnswer)
+            {
+                var correct = ans.AssignmentQuestion.Question.QuestionOption.Where(o => o.IsCorrect).Select(o => o.OptionId).ToList();
+                var expected = QuizRules.IsAnswerCorrect(ans.SubmissionAnswerOption.Select(o => o.OptionId).ToList(), correct);
+                Assert.Equal(expected, ans.IsCorrect);
+                if (expected) earned += ans.AssignmentQuestion.Points;
+            }
+            Assert.Equal(QuizRules.ScoreOutOfTen(earned, QuizRules.TotalPoints), s.Score);
+            Assert.Equal((short)s.SubmissionAnswer.Count(x => x.IsCorrect == true), s.CorrectCount);
+        }
+        Assert.Contains(assignments, a => a.AssignmentRecipient.Count > submissions.Count(s => s.AssignmentId == a.AssignmentId) && a.DueAt < f.Clock.Now);
+
+        // Bài Toán 8A1 đang mở, em Mai Xuân Đạt chưa làm để demo làm bài
+        var dat = await f.Db.Person.SingleAsync(p => p.FullName == "Mai Xuân Đạt" && p.PersonType == "Student");
+        var open = assignments.Single(a => a.DueAt > f.Clock.Now);
+        Assert.Equal("8A1", open.Class.Name);
+        Assert.True(open.OpenAt < f.Clock.Now);
+        Assert.Contains(open.AssignmentRecipient, r => r.StudentId == dat.PersonId);
+        Assert.DoesNotContain(submissions, s => s.AssignmentId == open.AssignmentId && s.StudentId == dat.PersonId);
     }
 
     [Fact]

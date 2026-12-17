@@ -15,7 +15,8 @@ namespace MSMS.Api.Modules.Sch.Services;
 /// </summary>
 public sealed class SchoolProfileService(MsmsDbContext db, CurrentUser user, IClock clock, IImageStorage storage)
 {
-    private const int ProfileId = 1;
+    /// <summary>Trường chỉ có một bản thông tin, luôn ở Id này (cột không tự tăng); seeder cũng ghi vào Id này.</summary>
+    public const int ProfileId = 1;
     private const long MaxLogoBytes = 2 * 1024 * 1024;   // cùng giới hạn ảnh với bảng tin (BR-27)
 
     public async Task<SchoolProfileDto> GetAsync()
