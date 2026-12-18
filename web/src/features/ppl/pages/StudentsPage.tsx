@@ -46,6 +46,7 @@ const PAGE_SIZE = 20;
 const GENDERS = [{ value: 'Male', label: 'Nam' }, { value: 'Female', label: 'Nữ' }, { value: 'Other', label: 'Khác' }];
 const STATUSES = [
   { value: 'Studying', label: 'Đang học' },
+  { value: 'Waiting', label: 'Chờ xếp lớp' },
   { value: 'Transferred', label: 'Đã chuyển trường' },
   { value: 'Graduated', label: 'Đã tốt nghiệp' },
 ];
@@ -180,10 +181,13 @@ export function StudentsPage() {
           options={campuses.data?.map((c) => ({ value: c.campusId, label: c.name }))} />
         <Select allowClear placeholder="Mọi khối" value={gradeLevel} onChange={(v) => { setGradeLevel(v); setClassId(undefined); reset(); }}
           options={GRADE_FILTER_OPTIONS} />
-        <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
-          disabled={classYearId === undefined}
-          options={classOptions?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
-        <Select allowClear placeholder="Trạng thái" value={status} onChange={(v) => { setStatus(v); reset(); }} options={STATUSES} />
+        {status !== 'Waiting' && (
+          <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
+            disabled={classYearId === undefined}
+            options={classOptions?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
+        )}
+        <Select allowClear placeholder="Trạng thái" value={status}
+          onChange={(v) => { setStatus(v); if (v === 'Waiting') setClassId(undefined); reset(); }} options={STATUSES} />
       </FilterBar>
 
       <Card className="table-card">

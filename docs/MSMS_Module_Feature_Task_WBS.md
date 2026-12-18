@@ -396,7 +396,7 @@ Một ô sai là không ghi gì; thiếu hoặc sai định dạng số định 
 
 **4.3.12 — Xem danh bạ học sinh / View Pupil Directory**  
 `BE + Web + Mobile` · 1.5 MD · dep: 4.1.4  
-Xem hồ sơ học sinh cùng lớp đang học, phân hiệu, phụ huynh đại diện và trạng thái Đang học / Đã chuyển trường / Đã tốt nghiệp. Principal xem toàn trường, Vice Principal chỉ học sinh của phân hiệu mình phụ trách.
+Xem hồ sơ học sinh cùng lớp đang học, phân hiệu, phụ huynh đại diện và trạng thái Đang học / Đã chuyển trường / Đã tốt nghiệp. Principal xem toàn trường, Vice Principal chỉ học sinh của phân hiệu mình phụ trách. Lọc theo năm học, phân hiệu, khối, lớp và trạng thái, trong đó trạng thái có thêm Chờ xếp lớp (học sinh đang học chưa có lớp; khi chọn thì ẩn ô Lớp). Học sinh chờ xếp lớp khớp bộ lọc phân hiệu và khối theo phân hiệu, khối đang chờ, chỉ thuộc năm học hiện hành và không thuộc lớp nào.
 
 Bấm tên một học sinh mở trang **Hồ sơ học sinh** (chỉ xem): thông tin cá nhân (ngày sinh, giới tính, số định danh, điện thoại, địa chỉ, ngày nhập học, ngày rời trường), ghi chú đặt nổi bật, lớp và phân hiệu hiện tại, phụ huynh đại diện kèm quan hệ và số điện thoại, và lịch sử lớp qua các năm kèm lý do rời lớp. Không có kết quả bài tập. Nhân viên hành chính, Principal và Vice Principal mở từ danh bạ; giáo viên chủ nhiệm mở từ Danh sách học sinh (4.2.29) và chỉ mở được học sinh từng học ở lớp đang chủ nhiệm. Học sinh ngoài phạm vi báo không tìm thấy. Sửa hồ sơ và đổi phụ huynh vẫn làm ở danh bạ. Danh bạ chỉ có trên web; mobile chỉ có trang Hồ sơ học sinh cho chủ nhiệm, kèm nút mở Báo cáo tuần của em (4.7.13).
 
