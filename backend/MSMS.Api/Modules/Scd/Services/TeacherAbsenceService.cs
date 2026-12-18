@@ -39,7 +39,8 @@ public sealed class TeacherAbsenceService(
                           .FirstOrDefaultAsync(t => t.StaffId == user.PersonId)
                       ?? throw ApiException.Forbidden("Chỉ giáo viên có hồ sơ cán bộ mới gửi được đơn nghỉ.");
         var reason = Guard.Required(r.Reason, "Lý do", 255);
-        var slotIds = LeaveScope.Validate(r.FromDate, r.ToDate, r.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db));
+        // Giáo viên xin nghỉ từ ngày mai để kịp xếp người dạy thay; phụ huynh vẫn xin được trong ngày.
+        var slotIds = LeaveScope.Validate(r.FromDate, r.ToDate, r.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db), fromTomorrow: true);
         if (r.ToDate.DayNumber - r.FromDate.DayNumber + 1 > MaxDays) throw ApiException.BadRequest($"Một đơn tối đa {MaxDays} ngày. Chia thành nhiều đơn.");
 
         var overlaps = await db.TeacherAbsence.AsNoTracking()
@@ -54,6 +55,9 @@ public sealed class TeacherAbsenceService(
             TeacherId = user.PersonId, FromDate = r.FromDate, ToDate = r.ToDate, SlotIds = AbsenceQueries.JoinSlots(slotIds), Reason = reason,
             DeclaredByPersonId = user.PersonId, CreatedAt = clock.Now, Status = Requested,
         };
+        // Đơn nghỉ để xếp người dạy thay: không có tiết nào phải dạy trong khoảng xin nghỉ thì không nhận đơn.
+        if (!await AffectedByApproval(db.TeachingSession.AsNoTracking(), absence).AnyAsync())
+            throw ApiException.BadRequest("Bạn không có tiết dạy nào trong thời gian xin nghỉ nên không cần gửi đơn.");
         db.TeacherAbsence.Add(absence);
         await db.SaveChangesAsync();
 

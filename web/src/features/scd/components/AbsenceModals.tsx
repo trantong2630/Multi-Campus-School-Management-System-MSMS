@@ -77,7 +77,7 @@ export function SubmitLeaveModal({ open, onClose, onDone }: { open: boolean; onC
       okText="Gửi đơn" cancelText="Đóng" onOk={submit} confirmLoading={submitting} okButtonProps={{ disabled: !ready }}
     >
       <Form layout="vertical" requiredMark={false} onValuesChange={() => setError(null)}>
-        <LeaveScopeFields value={scope} onChange={(v) => { setScope(v); setError(null); }} slots={slots.data ?? []} />
+        <LeaveScopeFields value={scope} onChange={(v) => { setScope(v); setError(null); }} slots={slots.data ?? []} fromTomorrow />
         <Form.Item label="Lý do" required>
           <Input.TextArea rows={3} maxLength={255} showCount value={reason} onChange={(e) => setReason(e.target.value)} />
         </Form.Item>
