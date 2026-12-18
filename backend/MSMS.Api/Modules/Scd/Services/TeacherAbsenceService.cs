@@ -55,6 +55,9 @@ public sealed class TeacherAbsenceService(
             TeacherId = user.PersonId, FromDate = r.FromDate, ToDate = r.ToDate, SlotIds = AbsenceQueries.JoinSlots(slotIds), Reason = reason,
             DeclaredByPersonId = user.PersonId, CreatedAt = clock.Now, Status = Requested,
         };
+        // Đơn nghỉ để xếp người dạy thay: không có tiết nào phải dạy trong khoảng xin nghỉ thì không nhận đơn.
+        if (!await AffectedByApproval(db.TeachingSession.AsNoTracking(), absence).AnyAsync())
+            throw ApiException.BadRequest("Bạn không có tiết dạy nào trong thời gian xin nghỉ nên không cần gửi đơn.");
         db.TeacherAbsence.Add(absence);
         await db.SaveChangesAsync();
 
