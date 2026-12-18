@@ -135,7 +135,7 @@ export function YearReviewPage() {
       <FilterBar>
         <PeriodBar period={period} withSemester={false} />
         <GradeFilter grades={grades} value={grade} onChange={pickGrade} />
-        {classOptions.length > 1 && (
+        {(classOptions.length > 1 || (grade !== undefined && classOptions.length > 0)) && (
           <PickSelect label="Lớp" placeholder="Tất cả lớp" allowClear items={classOptions} value={classId} onChange={setClassId} />
         )}
         <PupilSearch value={search} onChange={setSearch} />
