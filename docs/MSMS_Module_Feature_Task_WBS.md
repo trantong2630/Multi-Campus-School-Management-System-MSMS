@@ -1104,7 +1104,7 @@ Màn Kết quả học tập: chọn học kỳ I, II hoặc cả năm và lớp
 
 **4.10.7 — Duyệt kết quả năm học / Approve Year Results**  
 `BE + Web` · 3 MD · dep: 4.10.6  
-Màn Xét duyệt cuối năm: trước khi duyệt hiện kết quả dự kiến của từng học sinh và các ô đếm Lên lớp / Kiểm tra lại / Rèn luyện hè / Ở lại lớp / Chưa đủ dữ liệu (bấm ô để lọc danh sách). Principal duyệt khi mọi học sinh đủ điểm và rèn luyện cả năm: chụp mức học tập, rèn luyện, số ngày nghỉ, danh hiệu Xuất sắc hoặc Giỏi và quyết định lên lớp, ở lại, kiểm tra lại, rèn luyện hè vào kết quả năm học; nghỉ quá 45 ngày thì ở lại lớp; sổ điểm và rèn luyện khóa hẳn. Hủy duyệt chỉ khi chưa duyệt sau hè và chưa kết chuyển (BR-33).
+Màn Xét duyệt cuối năm: trước khi duyệt hiện kết quả dự kiến của từng học sinh và các ô đếm Lên lớp / Kiểm tra lại / Rèn luyện hè / Ở lại lớp / Chưa đủ dữ liệu (bấm ô để lọc danh sách); lọc thêm theo phân hiệu (chỉ hiện khi danh sách có từ hai phân hiệu, tức Principal), khối, lớp và tìm học sinh. Principal duyệt khi mọi học sinh đủ điểm và rèn luyện cả năm: chụp mức học tập, rèn luyện, số ngày nghỉ, danh hiệu Xuất sắc hoặc Giỏi và quyết định lên lớp, ở lại, kiểm tra lại, rèn luyện hè vào kết quả năm học; nghỉ quá 45 ngày thì ở lại lớp; sổ điểm và rèn luyện khóa hẳn. Hủy duyệt chỉ khi chưa duyệt sau hè và chưa kết chuyển (BR-33).
 
 **4.10.8 — Xét sau hè / Summer Review**  
 `BE + Web` · 2 MD · dep: 4.10.7  
