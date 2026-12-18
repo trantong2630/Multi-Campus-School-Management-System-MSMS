@@ -38,13 +38,13 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
         ws.ShowGridLines = false;
         var last = Headers.Length;
 
-        ws.WriteTitle("MSMS — MẪU IMPORT CÁN BỘ", last);
+        ws.WriteTitle("MSMS — MẪU NHẬP CÁN BỘ", last);
         ws.WriteNote(2,
             "Bắt buộc (ô tô cam): Họ và tên, Ngày sinh, Email, Phân hiệu chính, Số định danh. Tùy chọn: Giới tính, Số điện thoại, Tổ chuyên môn, Viết tắt GV, "
             + "Bằng cấp (Cao đẳng / Đại học / Thạc sĩ / Tiến sĩ), Chuyên môn giảng dạy (tên môn đã khai trong hệ thống, nhiều môn ngăn bằng dấu phẩy, ví dụ Toán, Tin học), "
             + "Nơi đào tạo, Năm tốt nghiệp (4 chữ số) — ghi theo bằng cấp cao nhất, Ngày vào làm. "
             + "KHÔNG có cột mã hồ sơ — hệ thống tự sinh mã CB và tên đăng nhập. Viết tắt GV chỉ điền cho giáo viên, duy nhất toàn trường, chỉ chữ và số. "
-            + "Số định danh là 12 chữ số, duy nhất toàn trường, dùng để nhận diện người đã có (nên định dạng cột là Text để giữ số 0 đầu). Người đã có thì bỏ qua cả dòng. Ngày sinh và Ngày vào làm dd/mm/yyyy. Import chỉ tạo hồ sơ, không tạo tài khoản.",
+            + "Số định danh là 12 chữ số, duy nhất toàn trường, dùng để nhận diện người đã có (nên định dạng cột là Text để giữ số 0 đầu). Người đã có thì bỏ qua cả dòng. Ngày sinh và Ngày vào làm dd/mm/yyyy. Nhập từ Excel chỉ tạo hồ sơ, không tạo tài khoản.",
             last, 40);
 
         for (var i = 0; i < Headers.Length; i++)
@@ -66,7 +66,7 @@ public sealed class StaffImportService(MsmsDbContext db, IClock clock)
         ws.Range(HeaderRow + 1, 4, HeaderRow + InputRows, 4).Style.NumberFormat.Format = "@";
         ws.Range(HeaderRow + 1, 9, HeaderRow + InputRows, 9).Style.NumberFormat.Format = "@";
         ws.SheetView.FreezeRows(HeaderRow);
-        return wb.ToFile("MSMS_Mau_Import_Can_bo.xlsx");
+        return wb.ToFile("MSMS_Mau_Nhap_Can_bo.xlsx");
     }
 
     public async Task<StaffImportResult> ImportAsync(Stream stream)

@@ -3,7 +3,7 @@ import { Button, Card, DatePicker, Form, Input, InputNumber, Select } from 'antd
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import { FileDown, GraduationCap, LogOut, Pencil, Plus, Upload, UserRoundCog } from 'lucide-react';
+import { FileDown, FileUp, GraduationCap, LogOut, Pencil, Plus, UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthProvider';
@@ -46,6 +46,7 @@ const PAGE_SIZE = 20;
 const GENDERS = [{ value: 'Male', label: 'Nam' }, { value: 'Female', label: 'Nữ' }, { value: 'Other', label: 'Khác' }];
 const STATUSES = [
   { value: 'Studying', label: 'Đang học' },
+  { value: 'Waiting', label: 'Chờ xếp lớp' },
   { value: 'Transferred', label: 'Đã chuyển trường' },
   { value: 'Graduated', label: 'Đã tốt nghiệp' },
 ];
@@ -164,7 +165,7 @@ export function StudentsPage() {
         extra={canWrite && (
           <>
             <Button icon={<FileDown size={16} />} onClick={template}>Tải file mẫu</Button>
-            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>Import Excel</Button>
+            <Button icon={<FileUp size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
             <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditing('new')}>Thêm học sinh</Button>
           </>
         )}
@@ -180,10 +181,13 @@ export function StudentsPage() {
           options={campuses.data?.map((c) => ({ value: c.campusId, label: c.name }))} />
         <Select allowClear placeholder="Mọi khối" value={gradeLevel} onChange={(v) => { setGradeLevel(v); setClassId(undefined); reset(); }}
           options={GRADE_FILTER_OPTIONS} />
-        <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
-          disabled={classYearId === undefined}
-          options={classOptions?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
-        <Select allowClear placeholder="Trạng thái" value={status} onChange={(v) => { setStatus(v); reset(); }} options={STATUSES} />
+        {status !== 'Waiting' && (
+          <Select allowClear showSearch filterOption={filterByLabel} placeholder="Lớp" value={classId} onChange={(v) => { setClassId(v); reset(); }}
+            disabled={classYearId === undefined}
+            options={classOptions?.map((c) => ({ value: c.classId, label: `${c.name} · ${c.campusName}` }))} />
+        )}
+        <Select allowClear placeholder="Trạng thái" value={status}
+          onChange={(v) => { setStatus(v); if (v === 'Waiting') setClassId(undefined); reset(); }} options={STATUSES} />
       </FilterBar>
 
       <Card className="table-card">

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Form, Input, Skeleton, Tooltip } from 'antd';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/app/AuthProvider';
 import { AddressInput } from '@/shared/components/AddressInput';
@@ -221,7 +221,7 @@ function CampusDetail({ campus, canWrite, onEdit, onToggle }: {
       )}
       {canWrite && (
         <div className="campus-detail__foot">
-          <Button size="small" onClick={onEdit}>Sửa thông tin</Button>
+          <Button size="small" icon={<Pencil size={14} />} onClick={onEdit}>Sửa</Button>
           <Button size="small" danger={campus.isActive} onClick={onToggle}>
             {campus.isActive ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
           </Button>

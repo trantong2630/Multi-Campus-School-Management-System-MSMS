@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, Input, Segmented, Select, Space } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
-import { KeyRound, Lock, LockOpen, Repeat } from 'lucide-react';
+import { KeyRound, Lock, LockOpen, Repeat, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { useCampuses } from '@/features/sch/hooks/useCatalogs';
 import { DataTable } from '@/shared/components/DataTable';
@@ -86,7 +86,7 @@ export function AccountsPage() {
     <>
       <PageHeader
         title="Tài khoản"
-        extra={<Space><Button onClick={() => setCreateMode('bulk')}>Tạo hàng loạt</Button><Button type="primary" onClick={() => setCreateMode('single')}>Tạo tài khoản</Button></Space>}
+        extra={<Space><Button icon={<UsersRound size={16} />} onClick={() => setCreateMode('bulk')}>Tạo hàng loạt</Button><Button type="primary" icon={<KeyRound size={16} />} onClick={() => setCreateMode('single')}>Tạo tài khoản</Button></Space>}
       />
       <FilterBar>
         <Segmented<string>

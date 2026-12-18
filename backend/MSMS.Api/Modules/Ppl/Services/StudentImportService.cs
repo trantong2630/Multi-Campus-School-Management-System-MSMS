@@ -47,7 +47,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock, ScopeRe
         ws.ShowGridLines = false;
         var last = Headers.Length;
 
-        ws.WriteTitle("MSMS — MẪU IMPORT HỌC SINH (GỒM XẾP LỚP VÀ PHỤ HUYNH)", last);
+        ws.WriteTitle("MSMS — MẪU NHẬP HỌC SINH (GỒM XẾP LỚP VÀ PHỤ HUYNH)", last);
         ws.WriteNote(2,
             "Mỗi dòng là một học sinh MỚI kèm phụ huynh đại diện. Khai Năm học và Phân hiệu ở hai ô meta bên dưới — mỗi file một phân hiệu. "
             + "KHÔNG có cột mã: hệ thống tự sinh mã HS, mã PH và tên đăng nhập. Cột Tên lớp có giá trị thì xếp lớp luôn, hiệu lực từ ngày bắt đầu năm học; "
@@ -79,7 +79,7 @@ public sealed class StudentImportService(MsmsDbContext db, IClock clock, ScopeRe
         ws.Range(HeaderRow + 1, ColNationalId, HeaderRow + InputRows, ColNationalId).Style.NumberFormat.Format = "@";
         ws.Range(HeaderRow + 1, ColDob, HeaderRow + InputRows, ColDob).Style.NumberFormat.Format = "dd/mm/yyyy";
         ws.SheetView.FreezeRows(HeaderRow);
-        return wb.ToFile("MSMS_Mau_Import_Hoc_sinh.xlsx");
+        return wb.ToFile("MSMS_Mau_Nhap_Hoc_sinh.xlsx");
     }
 
     private static void WriteMeta(IXLWorksheet ws, int row, string label, string? value, string hint)

@@ -37,7 +37,7 @@ export function PostDetailDrawer({ postId, onClose, onEdit, onHide, onUnhide, on
           {p.canDelete && <Button danger icon={<Trash2 size={16} />} onClick={() => onDelete(p)}>Xóa</Button>}
           {p.canHide && <Button icon={<EyeOff size={16} />} onClick={() => onHide(p)}>Ẩn bài</Button>}
           {p.canUnhide && <Button icon={<Eye size={16} />} onClick={() => onUnhide(p)}>Hiện lại</Button>}
-          {p.canEdit && <Button type="primary" icon={<Pencil size={16} />} onClick={() => onEdit(p)}>Sửa</Button>}
+          {p.canEdit && <Button icon={<Pencil size={16} />} onClick={() => onEdit(p)}>Sửa</Button>}
         </div>
       )}
     >
