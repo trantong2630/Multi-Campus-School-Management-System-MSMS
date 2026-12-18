@@ -3,7 +3,7 @@ import { Button, Card, DatePicker, Form, Input, InputNumber, Modal, Segmented, S
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import { FileDown, KeyRound, Pencil, Plus, Power, Upload } from 'lucide-react';
+import { FileDown, FileUp, KeyRound, Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 import { PersonCell } from '@/shared/components/PersonCell';
 import { useAuth } from '@/app/AuthProvider';
@@ -124,7 +124,7 @@ export function StaffPage() {
         extra={canWrite && (
           <>
             <Button icon={<FileDown size={16} />} onClick={template}>Tải file mẫu</Button>
-            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
+            <Button icon={<FileUp size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
             <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditing('new')}>Thêm cán bộ</Button>
           </>
         )}

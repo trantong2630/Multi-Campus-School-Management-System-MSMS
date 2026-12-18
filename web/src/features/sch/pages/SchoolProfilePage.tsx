@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Form, Input, Skeleton } from 'antd';
 import { AddressInput } from '@/shared/components/AddressInput';
 import { InlineAlert } from '@/shared/components/InlineAlert';
-import { Pencil, Save } from 'lucide-react';
+import { ImageUp, Pencil, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { getErrorMessage } from '@/app/apiClient';
 import { useAuth } from '@/app/AuthProvider';
@@ -95,18 +95,18 @@ export function SchoolProfilePage() {
               {/* Đổi, gỡ logo là việc chỉnh sửa nên chỉ hiện khi đang sửa; lúc xem cột trái chỉ có logo, cao bằng khối chữ. */}
               {isEditing && profile?.name && (
                 <div className="school-hero__logo-actions">
-                  <FileButton accept=".png,.jpg,.jpeg" type="link" size="small" loading={upload.isPending} onFile={pickLogo}>
+                  <FileButton accept=".png,.jpg,.jpeg" size="small" icon={<ImageUp size={14} />} loading={upload.isPending} onFile={pickLogo}>
                     {logoSrc ? 'Đổi logo' : 'Tải logo'}
                   </FileButton>
                   {logoSrc && (
                     <Button
-                      type="link" size="small" danger
+                      size="small" danger icon={<Trash2 size={14} />}
                       onClick={() => confirmAction({
                         title: 'Gỡ logo trường?', content: 'Trang chủ sẽ dùng biểu tượng mặc định.',
                         okText: 'Gỡ logo', danger: true, onOk: () => remove.mutateAsync().catch(() => undefined),
                       })}
                     >
-                      Gỡ
+                      Gỡ logo
                     </Button>
                   )}
                 </div>
@@ -148,7 +148,7 @@ export function SchoolProfilePage() {
               <div className="school-hero__body">
                 <div className="school-hero__title">
                   <h2>{profile?.name ?? 'Chưa cập nhật tên trường'}</h2>
-                  {canWrite && <Button icon={<Pencil size={16} />} onClick={startEdit}>Chỉnh sửa</Button>}
+                  {canWrite && <Button icon={<Pencil size={16} />} onClick={startEdit}>Sửa</Button>}
                 </div>
                 {/* Lưới 3 cột: Hiệu trưởng, Số điện thoại, Email / Địa chỉ (chiếm 2 cột), Website. Hiệu trưởng lấy từ tài khoản Principal chưa khóa. */}
                 <dl className="school-hero__facts">

@@ -3,7 +3,7 @@ import { Button, Card, DatePicker, Form, Input, InputNumber, Select } from 'antd
 import { message } from '@/shared/lib/antdStatic';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import { FileDown, GraduationCap, LogOut, Pencil, Plus, Upload, UserRoundCog } from 'lucide-react';
+import { FileDown, FileUp, GraduationCap, LogOut, Pencil, Plus, UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthProvider';
@@ -165,7 +165,7 @@ export function StudentsPage() {
         extra={canWrite && (
           <>
             <Button icon={<FileDown size={16} />} onClick={template}>Tải file mẫu</Button>
-            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
+            <Button icon={<FileUp size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
             <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditing('new')}>Thêm học sinh</Button>
           </>
         )}

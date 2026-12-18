@@ -588,7 +588,7 @@ Read-only page of one staff member at `/ppl/staff/:id`, opened from the name in 
 
 - **Semester cards**, one per semester side by side (plain white cards, no coloured edge): the semester name with a state pill ("Đang mở · còn N ngày", "Mở sau N ngày", "Đã hết hạn", "Khóa hẳn"), the entry window in large tabular digits `dd/mm/yyyy → dd/mm/yyyy`, and a **timeline bar**: grey = semester, green = entry window (it may run past the semester end), amber tick labelled *Hôm nay*.
   - **Đổi hạn** turns the card's footer into an inline range picker with **Đóng** / **Lưu** (dates outside the semester start … end + 30 days are disabled); **Về theo ngày học kỳ** appears when a custom window is set. A year whose results are approved shows a one-line success alert and no edit buttons.
-- **Sổ đang mở lại riêng** card: title with an amber count, primary **Mở lại một sổ** on the right. Table: Sổ điểm (subject · class, sub-line semester · campus), Mở đến (date, sub-line "còn N ngày", amber when ≤ 1), Lý do, Người mở (name, sub-line time), and a small **Đóng sổ** button with confirm.
+- **Sổ đang mở lại riêng** card: title with an amber count, a default **Mở lại một sổ** button on the right (the same style as **Mở lại sổ** in the gradebook). Table: Sổ điểm (subject · class, sub-line semester · campus), Mở đến (date, sub-line "còn N ngày", amber when ≤ 1), Lý do, Người mở (name, sub-line time), and a small **Đóng sổ** button with confirm.
   - The open dialog: semester as a `Segmented` (Học kỳ I / Học kỳ II), Lớp grouped by grade (only classes in the published timetable), Môn of that class, **Mở đến hết ngày** with presets 3 / 7 / 14 / 30 ngày, Lý do (required).
 
 ### 9.10 Sổ điểm (GRD-01, GRD-04, BR-30)

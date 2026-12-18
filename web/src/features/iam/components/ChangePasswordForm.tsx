@@ -1,4 +1,5 @@
 import { Button, Form, Input } from 'antd';
+import { Save } from 'lucide-react';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import { message } from '@/shared/lib/antdStatic';
 import { useState } from 'react';
@@ -80,7 +81,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
 
       {error && <InlineAlert type="error" title={error} />}
 
-      <Button type="primary" htmlType="submit" loading={submitting}>
+      <Button type="primary" htmlType="submit" icon={<Save size={16} />} loading={submitting}>
         Lưu
       </Button>
     </Form>

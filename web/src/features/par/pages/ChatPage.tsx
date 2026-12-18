@@ -715,7 +715,7 @@ export function ChatPage() {
               <h3 style={{ marginTop: 16, color: '#595959' }}>Chưa chọn cuộc hội thoại</h3>
               <p style={{ color: '#8c8c8c' }}>Chọn một hội thoại bên trái hoặc bấm "Hội thoại mới" để bắt đầu trao đổi.</p>
               <Button type="primary" icon={<MessageSquarePlus size={16} />} onClick={handleOpenCreateModal}>
-                Tạo hội thoại mới
+                Hội thoại mới
               </Button>
             </div>
           )}

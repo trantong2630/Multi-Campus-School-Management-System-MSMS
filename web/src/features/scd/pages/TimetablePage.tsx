@@ -134,7 +134,7 @@ export function TimetablePage() {
           <>
             <Button icon={<Plus size={16} />} disabled={!ready} onClick={() => setCreating(true)}>Tạo thủ công</Button>
             <Button icon={<FileDown size={16} />} disabled={!ready} onClick={template}>Tải file mẫu</Button>
-            <FileButton type="primary" icon={<FileUp size={16} />} disabled={!ready} loading={uploading} onFile={upload}>Nhập từ Excel</FileButton>
+            <FileButton icon={<FileUp size={16} />} disabled={!ready} loading={uploading} onFile={upload}>Nhập từ Excel</FileButton>
           </>
         )}
       />

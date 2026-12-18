@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from 'antd';
-import { Plus, Undo2 } from 'lucide-react';
+import { Send, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -40,7 +40,7 @@ export function MyLeavePage() {
 
   return (
     <>
-      <PageHeader title="Đơn nghỉ của tôi" extra={<Button type="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>Gửi đơn nghỉ</Button>} />
+      <PageHeader title="Đơn nghỉ của tôi" extra={<Button type="primary" icon={<Send size={16} />} onClick={() => setOpen(true)}>Gửi đơn nghỉ</Button>} />
       <Card className="table-card">
         <DataTable<Absence>
           rowKey="absenceId" loading={list.isLoading} dataSource={list.data ?? []}

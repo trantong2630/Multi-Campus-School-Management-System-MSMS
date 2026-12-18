@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, DatePicker, Form, Input, Segmented, Select } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { ArrowRight, CalendarClock, LockKeyhole, LockOpen } from 'lucide-react';
+import { ArrowRight, CalendarClock, LockKeyhole, LockOpen, Save } from 'lucide-react';
 import { useState } from 'react';
 import { schApi } from '@/features/sch/api';
 import { DataTable } from '@/shared/components/DataTable';
@@ -92,7 +92,7 @@ export function GradeWindowPage() {
             Sổ đang mở lại riêng {b && b.unlocks.length > 0 && <span className="gw-count">{b.unlocks.length}</span>}
           </h2>
           {b?.canEdit && b.semesters.length > 0 && (
-            <Button type="primary" icon={<LockOpen size={16} />} onClick={() => setOpening(true)}>Mở lại một sổ</Button>
+            <Button icon={<LockOpen size={16} />} onClick={() => setOpening(true)}>Mở lại một sổ</Button>
           )}
         </div>
         <DataTable<GradeUnlockRow>
@@ -212,7 +212,7 @@ function TermCard({ s, yearId, canEdit, onSaved }: { s: GradeWindowSemester; yea
             onChange={(v) => setRange(v && v[0] && v[1] ? [v[0], v[1]] : null)} style={{ flex: 1, minWidth: 240 }}
           />
           <Button onClick={() => setEditing(false)}>Đóng</Button>
-          <Button type="primary" loading={saving} disabled={!range} onClick={() => save(range)}>Lưu</Button>
+          <Button type="primary" icon={<Save size={16} />} loading={saving} disabled={!range} onClick={() => save(range)}>Lưu</Button>
         </div>
       ) : (
         <div className="gw-term__actions">
