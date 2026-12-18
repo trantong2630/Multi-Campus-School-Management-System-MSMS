@@ -26,7 +26,8 @@ public class OfficeStaffPolicyTests(ApiFactory f)
             Assert.True(r.Status == 403, $"{url}: {r.Status}");
         }
         Assert.Equal(403, (await office.PostAsync("/api/ppl/staff", new { })).Status);
-        Assert.Equal(403, (await office.PostAsync("/api/sch/classes/1/enrollments", new { })).Status);
+        Assert.Equal(403, (await office.PostAsync("/api/sch/enrollments/apply-plan", new { })).Status);   // chia lớp đầu năm: hiệu phó
+        Assert.NotEqual(403, (await office.PostAsync("/api/sch/classes/1/enrollments", new { })).Status);   // xếp bổ sung: được, body rỗng thì 400
     }
 
     [Fact]
