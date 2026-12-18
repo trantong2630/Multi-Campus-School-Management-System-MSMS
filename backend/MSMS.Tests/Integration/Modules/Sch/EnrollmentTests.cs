@@ -60,6 +60,23 @@ public class EnrollmentTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task ENR_06_Office_staff_and_principal_also_move_pupils_between_classes()
+    {
+        await w.EnsureAsync();
+        f.Clock.Reset();
+        var a = await w.NewClassAsync(w.CampusAId, "EN6a" + World.Uniq(), 6);
+        var b = await w.NewClassAsync(w.CampusAId, "EN6b" + World.Uniq(), 6);
+        foreach (var who in new[] { w.Office, w.Principal })
+        {
+            var c = await f.LoginAsync(who.Username);
+            var (s, enr) = await w.NewStudentAsync(a, "HS danh sách lớp " + World.Uniq());
+            var r = await c.PostAsync($"/api/sch/enrollments/{enr}/transfer", new { toClassId = b, effectiveDate = World.Iso(Today.AddDays(3)) });
+            Assert.True(r.Status is 200 or 204, $"{who.Username}: {r.Raw}");
+            Assert.Equal(1, await StudentIdsInRoster(c, b, Today.AddDays(3), s.PersonId));
+        }
+    }
+
+    [Fact]
     public async Task ENR_06_Roster_permission()
     {
         await w.EnsureAsync();

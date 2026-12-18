@@ -20,11 +20,13 @@ type Tab = 'board' | 'classes';
  * SCH-05: màn Xếp lớp, hai tab theo thời điểm dùng.
  * - Chia lớp đầu năm (chỉ hiệu phó): bảng mỗi lớp một cột, chia tự động hoặc kéo thả học sinh chờ xếp lớp rồi xác nhận.
  * - Danh sách lớp: cột trái là lớp của năm học nhóm theo khối, bấm một lớp thì cột phải hiện học sinh của lớp để xếp bổ sung, chuyển lớp, cho rời lớp.
- * Hiệu phó làm cho phân hiệu mình phụ trách; Hiệu trưởng, Nhân viên hành chính chỉ xem tab Danh sách lớp.
+ * Chia lớp đầu năm chỉ hiệu phó làm cho phân hiệu mình phụ trách. Danh sách lớp (xếp bổ sung, chuyển lớp, cho rời lớp) thì hiệu phó làm cho
+ * phân hiệu mình, Hiệu trưởng và Nhân viên hành chính làm cho toàn trường.
  */
 export function ClassPlacementPage() {
   const { user } = useAuth();
   const canWrite = user?.accountType === 'VicePrincipal';
+  const canManageRoster = canWrite || user?.accountType === 'Principal' || user?.accountType === 'OfficeStaff';
   const years = useYears();
   const { current } = useCurrentYear();
   const campuses = useCampuses();
@@ -74,7 +76,7 @@ export function ClassPlacementPage() {
 
   const classList = (
     <ClassList
-      yearId={effectiveYear} campusId={campusId} canWrite={canWrite}
+      yearId={effectiveYear} campusId={campusId} canWrite={canManageRoster}
       waitingNotice={canWrite && waitingTotal > 0 && (
         <InlineAlert
           type="info"
