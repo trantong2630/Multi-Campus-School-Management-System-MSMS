@@ -46,12 +46,18 @@ public class LeaveRulesTests(ApiFactory f)
             if (message is not null) Assert.Equal(message, r.Message);
         }
 
-        await Refused(Leave(f.Clock.Today.AddDays(-1), day), "Chỉ xin nghỉ từ hôm nay trở đi.");
+        await Refused(Leave(f.Clock.Today.AddDays(-1), day), "Chỉ xin nghỉ từ ngày mai trở đi.");
+        await Refused(Leave(f.Clock.Today, f.Clock.Today), "Chỉ xin nghỉ từ ngày mai trở đi.");
         await Refused(Leave(day.AddDays(1), day), "Ngày kết thúc phải từ ngày bắt đầu trở đi.");
         await Refused(Leave(day, day.AddDays(1), [morning[0]]), "Nghỉ theo buổi hoặc theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin cả ngày.");
         await Refused(Leave(day, day, [999999]), "Có tiết không tồn tại hoặc đã ngừng dùng.");
         await Refused(Leave(day, day, reason: ""));
         await Refused(Leave(day, day.AddDays(90)), "Một đơn tối đa 90 ngày. Chia thành nhiều đơn.");   // 91 ngày: vượt biên
+
+        // Không có tiết nào phải dạy trong khoảng xin nghỉ thì không nhận đơn.
+        await Refused(Leave(day, day.AddDays(89)), "Bạn không có tiết dạy nào trong thời gian xin nghỉ nên không cần gửi đơn.");
+        await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
+        await Refused(Leave(day.AddDays(1), day.AddDays(1)), "Bạn không có tiết dạy nào trong thời gian xin nghỉ nên không cần gửi đơn.");
 
         Assert.Equal(200, (await teacher.PostAsync("/api/scd/absences/mine", Leave(day, day.AddDays(89)))).Status);   // đúng 90 ngày
         var overlap = await teacher.PostAsync("/api/scd/absences/mine", Leave(day, day));
@@ -92,6 +98,8 @@ public class LeaveRulesTests(ApiFactory f)
         var day = w.NextMonday();
         var teacher = await f.LoginAsync(s.Absent.Username);
         var principal = await f.LoginAsync(w.Principal.Username);
+        await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day, 1);
+        await w.NewSessionAsync(s.ClassAId, s.SubjectId, s.Absent.PersonId, day.AddDays(1), 1);
         var first = (await teacher.PostAsync("/api/scd/absences/mine", Leave(day, day))).Body!["absenceId"]!.GetValue<int>();
         Assert.Equal(200, (await principal.PostAsync($"/api/scd/absences/requests/{first}/approve")).Status);
         var again = await principal.PostAsync($"/api/scd/absences/requests/{first}/approve");

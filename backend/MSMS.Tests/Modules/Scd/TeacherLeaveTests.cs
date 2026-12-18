@@ -210,13 +210,14 @@ public class TeacherLeaveTests
         Assert.True(await env.Db.Notification.AnyAsync(n => n.RecipientPersonId == Principal && n.NotificationType == NotificationTypes.SessionPending));
     }
 
-    [Fact(DisplayName = "SCD | Giáo viên | Gửi đơn thiếu lý do hoặc cho ngày đã qua | bị từ chối")]
+    [Fact(DisplayName = "SCD | Giáo viên | Gửi đơn thiếu lý do, cho ngày đã qua hoặc cho hôm nay | bị từ chối")]
     public async Task Teacher_Submit_Validates()
     {
         var (env, _, _, _) = Create();
 
         await MessageOf(() => env.TeacherSvc(MathA).SubmitAsync(new SubmitLeaveRequest(Monday, Monday, null, " ")));
-        Assert.Contains("hôm nay", await MessageOf(() => env.TeacherSvc(MathA).SubmitAsync(new SubmitLeaveRequest(D(2026, 10, 19), D(2026, 10, 19), null, "Ốm"))));
+        Assert.Contains("ngày mai", await MessageOf(() => env.TeacherSvc(MathA).SubmitAsync(new SubmitLeaveRequest(D(2026, 10, 19), D(2026, 10, 19), null, "Ốm"))));
+        Assert.Contains("ngày mai", await MessageOf(() => env.TeacherSvc(MathA).SubmitAsync(new SubmitLeaveRequest(D(2026, 10, 20), D(2026, 10, 20), null, "Ốm"))));   // hôm nay
         Assert.Empty(env.Db.TeacherAbsence);
     }
 

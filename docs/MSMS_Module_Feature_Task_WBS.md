@@ -606,7 +606,7 @@ Giáo viên có menu Đơn nghỉ của tôi: danh sách đơn đã gửi kèm t
 
 **4.4.25 — Gửi đơn nghỉ / Submit Teacher Leave**  
 `BE + Web` · 2 MD  
-Giáo viên gửi đơn bằng cùng khung chọn với đơn xin nghỉ của học sinh (4.7.1): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (trong một ngày), lý do bắt buộc. Chỉ từ hôm nay trở đi, tối đa 90 ngày, không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình; Principal nhận thông báo (BR-16).
+Giáo viên gửi đơn bằng cùng khung chọn với đơn xin nghỉ của học sinh (4.7.1): Cả ngày (từ ngày – đến ngày) · Buổi sáng · Buổi chiều · Chọn tiết (trong một ngày), lý do bắt buộc. Chỉ từ ngày mai trở đi (ô chọn ngày khóa hôm nay và các ngày đã qua), trong khoảng xin nghỉ phải có ít nhất một tiết mình dạy chưa điểm danh, tối đa 90 ngày, không chồng với đơn Chờ duyệt hoặc Đã duyệt khác của mình; Principal nhận thông báo (BR-16).
 
 **4.4.26 — Duyệt đơn và đưa tiết về Chờ xử lý / Approve Leave and Move Lessons to Pending**  
 `BE + Web` · 2 MD · dep: 4.4.25  

@@ -29,10 +29,11 @@ public static class LeaveScope
     /// Kiểm tra khoảng ngày và tiết của một đơn mới; trả về danh sách tiết đã chuẩn hóa (rỗng = cả ngày). Chỉ xin từ hôm nay trở đi; theo tiết
     /// thì một ngày và chỉ các khung giờ đang dùng.
     /// </summary>
-    public static List<int> Validate(DateOnly from, DateOnly to, IReadOnlyCollection<int>? slotIds, DateOnly today, IEnumerable<LeaveSlot> slots)
+    public static List<int> Validate(DateOnly from, DateOnly to, IReadOnlyCollection<int>? slotIds, DateOnly today, IEnumerable<LeaveSlot> slots, bool fromTomorrow = false)
     {
         if (to < from) throw ApiException.BadRequest("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
-        if (from < today) throw ApiException.BadRequest("Chỉ xin nghỉ từ hôm nay trở đi.");
+        if (from < (fromTomorrow ? today.AddDays(1) : today))
+            throw ApiException.BadRequest(fromTomorrow ? "Chỉ xin nghỉ từ ngày mai trở đi." : "Chỉ xin nghỉ từ hôm nay trở đi.");
         var ids = (slotIds ?? []).Distinct().Order().ToList();
         if (ids.Count == 0) return ids;
         if (from != to) throw ApiException.BadRequest("Nghỉ theo buổi hoặc theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin cả ngày.");

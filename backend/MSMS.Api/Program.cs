@@ -113,12 +113,21 @@ var app = builder.Build();
 // Bản triển khai chép web đã build (web/dist) vào wwwroot nên một site IIS phục vụ cả web lẫn /api, /signalr.
 // Ở máy dev không có wwwroot/index.html: web chạy bằng Vite như cũ.
 var servesWeb = File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html"));
+// index.html luôn hỏi lại server (no-cache) để deploy xong là mọi máy thấy bản mới; file trong /assets có mã băm trong tên nên giữ lâu.
+var webFiles = new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.File.Name == "index.html") ctx.Context.Response.Headers.CacheControl = "no-cache";
+        else if (ctx.Context.Request.Path.StartsWithSegments("/assets")) ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    },
+};
 
 app.UseMiddleware<ExceptionMiddleware>();
 if (servesWeb)
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(webFiles);
 }
 app.UseCors();
 app.UseAuthentication();
@@ -136,7 +145,7 @@ if (servesWeb)
     // Đường dẫn của web (vd. /students khi bấm F5) trả index.html để React Router xử lý; /api sai đường dẫn vẫn là 404 chứ không ra trang web.
     // index.html là vỏ trang (chưa có dữ liệu) nên mở được khi chưa đăng nhập, khác chính sách mặc định bắt đăng nhập của API.
     app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
-    app.MapFallbackToFile("index.html").AllowAnonymous();
+    app.MapFallbackToFile("index.html", webFiles).AllowAnonymous();
 }
 
 if (app.Environment.IsDevelopment())
