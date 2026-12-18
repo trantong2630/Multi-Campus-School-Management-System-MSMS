@@ -46,7 +46,7 @@ Giai đoạn này **chạy local**: `dotnet run` hoặc IIS Express, SQL Server 
 
 Ảnh lưu trên Cloudinary nên mỗi máy phải đặt khóa một lần: trong `backend/MSMS.Api` chạy `dotnet user-secrets set "Cloudinary:CloudName" "..."`, tương tự cho `Cloudinary:ApiKey` và `Cloudinary:ApiSecret`. Test dùng bản lưu vào thư mục tạm, không gọi Cloudinary.
 
-Triển khai thật (VPS Windows + IIS, Docker, CI/CD) **có thể làm sau**, chưa đụng tới ở giai đoạn coding.
+Bản chạy thật nằm trên VPS Windows, không dùng Docker: một site IIS `MSMS` phục vụ cả web, `/api` và `/signalr`. Bản deploy chép web đã build vào `wwwroot` của API; `Program.cs` chỉ phục vụ web khi có `wwwroot/index.html` (đường dẫn web lạ trả `index.html` cho React Router, `/api` sai đường dẫn vẫn 404), nên máy dev không đổi gì. Mỗi lần vào `main`, `.github/workflows/deploy.yml` build rồi gửi lên VPS qua SSH và chạy `deploy/deploy.ps1` (sao lưu DB, chạy migration, thay bản mới); CI/CD không chạy test. Khóa bí mật chỉ nằm trong `appsettings.Production.json` trên VPS.
 
 School Admin đầu tiên: dữ liệu mẫu `DevSeeder` chỉ chạy ở Development, nên môi trường thật không tự tạo tài khoản nào. Cơ sở dữ liệu của môi trường thật được nạp từ script SQL xuất từ dữ liệu mẫu, trong đó đã có tài khoản School Admin.
 
