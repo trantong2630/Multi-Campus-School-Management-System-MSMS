@@ -165,7 +165,7 @@ export function StudentsPage() {
         extra={canWrite && (
           <>
             <Button icon={<FileDown size={16} />} onClick={template}>Tải file mẫu</Button>
-            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>Import Excel</Button>
+            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>Nhập từ Excel</Button>
             <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditing('new')}>Thêm học sinh</Button>
           </>
         )}
