@@ -134,7 +134,7 @@ export function TimetablePage() {
           <>
             <Button icon={<Plus size={16} />} disabled={!ready} onClick={() => setCreating(true)}>Tạo thủ công</Button>
             <Button icon={<FileDown size={16} />} disabled={!ready} onClick={template}>Tải file mẫu</Button>
-            <FileButton type="primary" icon={<FileUp size={16} />} disabled={!ready} loading={uploading} onFile={upload}>Tải lên</FileButton>
+            <FileButton icon={<FileUp size={16} />} disabled={!ready} loading={uploading} onFile={upload}>Nhập từ Excel</FileButton>
           </>
         )}
       />
@@ -143,7 +143,7 @@ export function TimetablePage() {
       {noCampus && canManage && (
         <InlineAlert
           type="warning" title="Chưa có phân hiệu nào để thao tác"
-          description="Hiệu phó cần được hiệu trưởng gán phụ trách phân hiệu ở Hồ sơ → Trách nhiệm trước khi import thời khóa biểu."
+          description="Hiệu phó cần được hiệu trưởng gán phụ trách phân hiệu ở Hồ sơ → Trách nhiệm trước khi nhập thời khóa biểu từ Excel."
         />
       )}
 
@@ -175,8 +175,8 @@ export function TimetablePage() {
             { title: 'Trạng thái', dataIndex: 'status', width: 140, align: 'center', render: (v: string) => <StatusBadge domain="timetableVersion" value={v} /> },
             { title: 'File', dataIndex: 'sourceFileName', render: (v: string | null) => v ?? <span className="muted">Tạo thủ công</span> },
             { title: 'Số ô', dataIndex: 'entryCount', width: 80, align: 'right', className: 'tabular' },
-            { title: 'Import lúc', dataIndex: 'importedAt', width: 150, className: 'tabular', render: (v: string) => formatDateTime(v) },
-            { title: 'Người import', dataIndex: 'importedByName', width: 150, render: (v: string | null) => v ?? '—' },
+            { title: 'Nhập lúc', dataIndex: 'importedAt', width: 150, className: 'tabular', render: (v: string) => formatDateTime(v) },
+            { title: 'Người nhập', dataIndex: 'importedByName', width: 150, render: (v: string | null) => v ?? '—' },
             { title: 'Phát hành lúc', dataIndex: 'publishedAt', width: 150, className: 'tabular', render: (v: string | null) => formatDateTime(v) },
             { title: 'Xóa / tạo', key: 'counts', width: 110, align: 'right', className: 'tabular', render: (_: unknown, v: TimetableVersion) => v.status === 'Published' ? `${v.deletedSessionCount} / ${v.createdSessionCount}` : '—' },
             {

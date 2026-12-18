@@ -192,6 +192,31 @@ public class PeopleTests(ApiFactory f)
     }
 
     [Fact]
+    public async Task PPLP_12_A_waiting_pupil_matches_the_campus_and_grade_it_waits_for()
+    {
+        var a = await OfficeAsync();
+        var created = await a.PostAsync("/api/ppl/students", StudentBody());
+        Assert.True(created.Status is 200 or 201, created.Raw);
+        var name = Uri.EscapeDataString(created.Body!["fullName"]!.GetValue<string>());
+        var cls = await w.NewClassAsync(w.CampusAId, "CX" + U(), 6);
+        async Task<int> Count(string q)
+        {
+            var r = await a.GetAsync($"/api/ppl/students?search={name}&{q}");
+            Assert.True(r.Status == 200, r.Raw);
+            return r.Body!["items"]!.AsArray().Count;
+        }
+
+        Assert.Equal(1, await Count($"yearId={w.YearId}&campusId={w.CampusAId}&gradeLevel=6"));
+        Assert.Equal(1, await Count($"campusId={w.CampusAId}&status=Studying"));
+        Assert.Equal(1, await Count($"campusId={w.CampusAId}&gradeLevel=6&status=Waiting"));
+        Assert.Equal(0, await Count($"campusId={w.CampusBId}"));
+        Assert.Equal(0, await Count($"campusId={w.CampusBId}&status=Waiting"));
+        Assert.Equal(0, await Count("gradeLevel=7"));
+        Assert.Equal(0, await Count($"classId={cls}"));
+        Assert.Equal(0, await Count("status=Transferred"));
+    }
+
+    [Fact]
     public async Task PPLP_13_To_16_Student_leaves_the_school()
     {
         var a = await OfficeAsync();

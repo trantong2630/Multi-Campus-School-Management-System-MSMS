@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Form, Input, Modal, Select } from 'antd';
 import { message } from '@/shared/lib/antdStatic';
-import { Plus, Trash2 } from 'lucide-react';
+import { Send, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { schApi } from '@/features/sch/api';
@@ -117,11 +117,11 @@ export function ParentLeavePage() {
             />
             <Button
               type="primary"
-              icon={<Plus size={16} />}
+              icon={<Send size={16} />}
               disabled={!selectedStudentId || childrenLoading}
               onClick={openModal}
             >
-              Gửi đơn xin nghỉ
+              Gửi đơn nghỉ
             </Button>
           </div>
         }

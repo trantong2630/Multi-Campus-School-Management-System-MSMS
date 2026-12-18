@@ -41,27 +41,38 @@ export function YearReviewPage() {
   const [bucket, setBucket] = useState<Bucket>('all');
   const [classId, setClassId] = useState<number>();
   const [grade, setGrade] = useState<number>();
+  const [campus, setCampus] = useState<string>();
   const [search, setSearch] = useState('');
   const [retest, setRetest] = useState<YearResultRow | null>(null);
-  // Khối của từng lớp lấy từ danh sách lớp của năm học (dòng kết quả chỉ mang tên lớp).
+  // Khối và phân hiệu của từng lớp lấy từ danh sách lớp của năm học (dòng kết quả chỉ mang tên lớp).
   const classList = useGradeClasses(yearId).all;
   const gradeOf = useMemo(() => new Map(classList.map((c) => [c.classId, c.gradeLevel])), [classList]);
+  const campusOf = useMemo(() => new Map(classList.map((c) => [c.classId, c.campusName])), [classList]);
 
   const key = ['grd', 'review', yearId];
   const review = useQuery({ queryKey: key, queryFn: () => grdApi.review(yearId!), enabled: !!yearId });
   const st = review.data?.status;
   const all = review.data?.rows ?? [];
-  useEffect(() => { setBucket('all'); setClassId(undefined); setGrade(undefined); }, [yearId]);
+  useEffect(() => { setBucket('all'); setClassId(undefined); setGrade(undefined); setCampus(undefined); }, [yearId]);
 
+  // Ô phân hiệu chỉ hiện khi bảng có học sinh từ hai phân hiệu (Hiệu trưởng); khối và lớp để chọn theo phân hiệu đang lọc.
+  const campuses = useMemo(() => [...new Set(all.flatMap((r) => (campusOf.has(r.classId) ? [campusOf.get(r.classId)!] : [])))].sort((a, b) => a.localeCompare(b, 'vi')), [all, campusOf]);
+  const inCampus = useMemo(() => all.filter((r) => campus === undefined || campusOf.get(r.classId) === campus), [all, campus, campusOf]);
   const inGrade = (id: number) => grade === undefined || gradeOf.get(id) === grade;
-  const grades = useMemo(() => gradesOf(all.flatMap((r) => (gradeOf.has(r.classId) ? [{ gradeLevel: gradeOf.get(r.classId)! }] : []))), [all, gradeOf]);
+  const grades = useMemo(() => gradesOf(inCampus.flatMap((r) => (gradeOf.has(r.classId) ? [{ gradeLevel: gradeOf.get(r.classId)! }] : []))), [inCampus, gradeOf]);
   const classOptions = useMemo(
-    () => [...new Map(all.filter((r) => grade === undefined || gradeOf.get(r.classId) === grade).map((r) => [r.classId, r.className])).entries()]
+    () => [...new Map(inCampus.filter((r) => grade === undefined || gradeOf.get(r.classId) === grade).map((r) => [r.classId, r.className])).entries()]
       .map(([value, label]) => ({ value, label })),
-    [all, grade, gradeOf],
+    [inCampus, grade, gradeOf],
   );
   const pickGrade = (g: number | undefined) => { setGrade(g); if (classId && g !== undefined && gradeOf.get(classId) !== g) setClassId(undefined); };
-  const rows = all.filter((r) => inBucket[bucket](r) && inGrade(r.classId) && (!classId || r.classId === classId) && matchesPupil(r, search));
+  const pickCampus = (c: string | undefined) => {
+    setCampus(c);
+    if (c === undefined) return;
+    if (classId && campusOf.get(classId) !== c) setClassId(undefined);
+    if (grade !== undefined && !all.some((r) => campusOf.get(r.classId) === c && gradeOf.get(r.classId) === grade)) setGrade(undefined);
+  };
+  const rows = inCampus.filter((r) => inBucket[bucket](r) && inGrade(r.classId) && (!classId || r.classId === classId) && matchesPupil(r, search));
 
   const apply = (fresh: YearReview) => {
     qc.setQueryData(key, fresh);
@@ -134,8 +145,12 @@ export function YearReviewPage() {
       />
       <FilterBar>
         <PeriodBar period={period} withSemester={false} />
+        {campuses.length > 1 && (
+          <Select allowClear placeholder="Tất cả phân hiệu" aria-label="Phân hiệu" style={{ width: 200 }} value={campus} onChange={pickCampus}
+            options={campuses.map((c) => ({ value: c, label: c }))} />
+        )}
         <GradeFilter grades={grades} value={grade} onChange={pickGrade} />
-        {classOptions.length > 1 && (
+        {(classOptions.length > 1 || (grade !== undefined && classOptions.length > 0)) && (
           <PickSelect label="Lớp" placeholder="Tất cả lớp" allowClear items={classOptions} value={classId} onChange={setClassId} />
         )}
         <PupilSearch value={search} onChange={setSearch} />

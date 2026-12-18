@@ -70,6 +70,6 @@ public sealed class CampusService(MsmsDbContext db, IClock clock)
         if (await db.Campus.AnyAsync(c => c.CampusId != selfId && c.Code == code))
             throw ApiException.BadRequest($"Mã phân hiệu \"{code}\" đã có. Chọn mã khác.");
         if (await db.Campus.AnyAsync(c => c.CampusId != selfId && c.Name == name))
-            throw ApiException.BadRequest($"Tên phân hiệu \"{name}\" đã có. File import tra cứu theo tên nên không được trùng.");
+            throw ApiException.BadRequest($"Tên phân hiệu \"{name}\" đã có. File Excel nhập vào tra cứu theo tên nên không được trùng.");
     }
 }

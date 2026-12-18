@@ -169,7 +169,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
           <span><b>{openRows.length}</b> học sinh được chọn</span>
           <Button icon={<ArrowRightLeft size={16} />} onClick={() => setTransferring(openRows)}>Chuyển lớp</Button>
           <Button danger icon={<LogOut size={16} />} onClick={() => setClosing(openRows)}>Rời lớp</Button>
-          <Button type="link" onClick={() => setSelected([])}>Bỏ chọn</Button>
+          <Button onClick={() => setSelected([])}>Bỏ chọn</Button>
         </div>
       )}
       <DataTable<RosterItem>
@@ -198,7 +198,7 @@ export function ClassRosterPanel({ cls, canWrite }: Props) {
         open={enrolling} width={720} title={`Xếp bổ sung vào lớp ${cls.name}`} onCancel={closeEnroll} destroyOnHidden mask={{ closable: false }}
         footer={(
           <>
-            <Button onClick={closeEnroll}>Hủy</Button>
+            <Button onClick={closeEnroll}>Đóng</Button>
             <Button type="primary" loading={enrollSaving} disabled={chosen.length === 0} onClick={askEnroll}>
               {chosen.length > 0 ? `Thêm ${chosen.length} học sinh vào lớp` : 'Thêm vào lớp'}
             </Button>

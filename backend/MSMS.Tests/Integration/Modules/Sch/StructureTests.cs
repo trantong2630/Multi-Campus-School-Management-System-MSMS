@@ -30,7 +30,7 @@ public class StructureTests(ApiFactory f)
         Assert.StartsWith($"Mã phân hiệu \"{code}\" đã có", dupCode.Message);
         var dupName = await a.PostAsync("/api/sch/campuses", new { code = "C" + U(), name = name + " mới" });
         Assert.Equal(400, dupName.Status);
-        Assert.Contains("đã có. File import tra cứu theo tên nên không được trùng.", dupName.Message);
+        Assert.Contains("đã có. File Excel nhập vào tra cứu theo tên nên không được trùng.", dupName.Message);
     }
 
     [Fact]

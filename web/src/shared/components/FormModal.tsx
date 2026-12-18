@@ -1,4 +1,5 @@
 import { Button, Drawer, Form, Modal } from 'antd';
+import { Save } from 'lucide-react';
 import { InlineAlert } from '@/shared/components/InlineAlert';
 import type { FormInstance } from 'antd';
 import { useEffect, useState } from 'react';
@@ -56,6 +57,9 @@ export function FormModal<T extends object>({
     }
   };
 
+  // Nút Lưu ở mọi nơi mang biểu tượng đĩa; nút ghi chữ khác (Thêm, Tạo…) để chữ trơn.
+  const okIcon = okText === 'Lưu' ? <Save size={16} /> : undefined;
+
   const body = (
     <Form form={form} layout="vertical" requiredMark={false} onValuesChange={() => setError(null)} className={`form-${variant}`}>
       {children}
@@ -75,7 +79,7 @@ export function FormModal<T extends object>({
         footer={(
           <div className="form-drawer__footer">
             <Button onClick={onClose}>Đóng</Button>
-            <Button type="primary" loading={submitting} onClick={handleOk}>{okText}</Button>
+            <Button type="primary" icon={okIcon} loading={submitting} onClick={handleOk}>{okText}</Button>
           </div>
         )}
       >
@@ -90,6 +94,7 @@ export function FormModal<T extends object>({
       title={title}
       width={width}
       okText={okText}
+      okButtonProps={{ icon: okIcon }}
       cancelText="Đóng"
       confirmLoading={submitting}
       onOk={handleOk}

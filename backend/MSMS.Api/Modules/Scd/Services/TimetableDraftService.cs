@@ -162,7 +162,7 @@ public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope,
         await scope.EnsureCanManageCampusAsync(version.CampusId);
         EnsureDraft(version);
         var snapshot = DraftSnapshot.Parse(version.ImportSnapshot)
-                       ?? throw ApiException.BadRequest("Phiên bản này không lưu nội dung file import nên không khôi phục được. Import lại file.");
+                       ?? throw ApiException.BadRequest("Phiên bản này không lưu nội dung file đã nhập nên không khôi phục được. Nhập lại file.");
 
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.TimetableEntry.Where(e => e.VersionId == versionId).ExecuteDeleteAsync();
@@ -210,7 +210,7 @@ public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope,
     private static void EnsureDraft(TimetableVersion version)
     {
         if (version.Status != "Draft")
-            throw ApiException.BadRequest("Phiên bản này đã phát hành nên không sửa được. Muốn đổi lịch đang chạy thì dùng điều chỉnh lịch dạy, hoặc import file mới.");
+            throw ApiException.BadRequest("Phiên bản này đã phát hành nên không sửa được. Muốn đổi lịch đang chạy thì dùng điều chỉnh lịch dạy, hoặc nhập file mới.");
     }
 
     private async Task<TimetableVersion> LoadDraftAsync(int versionId, int classId)
@@ -220,7 +220,7 @@ public sealed class TimetableDraftService(MsmsDbContext db, ScopeResolver scope,
         await scope.EnsureCanManageCampusAsync(version.CampusId);
         EnsureDraft(version);
         if (!await db.TimetableVersionClass.AnyAsync(c => c.VersionId == versionId && c.ClassId == classId))
-            throw ApiException.BadRequest("Lớp này không có trong phiên bản. Chỉ sửa được các lớp có trong file đã import.");
+            throw ApiException.BadRequest("Lớp này không có trong phiên bản. Chỉ sửa được các lớp có trong file đã nhập.");
         return version;
     }
 

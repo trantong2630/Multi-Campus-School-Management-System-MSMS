@@ -19,6 +19,9 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
 {
     public static readonly string[] Statuses = ["Studying", "Transferred", "Graduated"];
 
+    /// <summary>Giá trị lọc, không phải trạng thái lưu trong hồ sơ: học sinh đang học chưa có lớp, chờ xếp lớp.</summary>
+    public const string Waiting = "Waiting";
+
     /// <summary>
     /// 4.3.12: Hồ sơ học sinh, chỉ xem. SA và HT toàn trường, HP học sinh của phân hiệu phụ trách, chủ nhiệm học sinh của lớp mình.
     /// Ngoài phạm vi thì báo không tìm thấy, không lộ là hồ sơ có tồn tại.
@@ -58,23 +61,33 @@ public sealed class StudentService(MsmsDbContext db, IClock clock, CurrentUser u
     public async Task<PagedResult<StudentDto>> ListAsync(int? yearId, int? campusId, int? classId, string? status, string? search, int page, int pageSize, int? gradeLevel = null)
     {
         var today = clock.Today;
-        if (status is not null && !Statuses.Contains(status)) throw ApiException.BadRequest("Trạng thái học sinh không hợp lệ.");
+        if (status is not null && status != Waiting && !Statuses.Contains(status)) throw ApiException.BadRequest("Trạng thái học sinh không hợp lệ.");
         if (gradeLevel is < 6 or > 9) throw ApiException.BadRequest("Khối phải từ 6 đến 9.");
 
         var query = await scope.FilterStudentsAsync(db.StudentProfile.AsNoTracking());
-        query = query.Where(s => status == null || s.Status == status);
+        var waitingOnly = status == Waiting;
+        query = query.Where(s => status == null || s.Status == (waitingOnly ? "Studying" : status));
+
+        // Học sinh chờ xếp lớp chưa có lớp nên khớp theo phân hiệu, khối đang chờ; chỉ thuộc năm hiện hành và không thuộc lớp nào.
+        var pendingFits = classId == null
+            && (yearId == null || await db.AcademicYear.AnyAsync(y => y.AcademicYearId == yearId && y.IsCurrent));
+        if (waitingOnly)
+            query = query.Where(s => pendingFits && s.PendingGradeLevel != null
+                && (campusId == null || s.PendingCampusId == campusId) && (gradeLevel == null || s.PendingGradeLevel == gradeLevel));
 
         // "Lớp đang học": ghi danh trong năm được chọn, hoặc ghi danh hiệu lực hôm nay (BR-09) nếu không chọn năm.
         Expression<Func<Enrollment, bool>> inScope = yearId != null ? e => e.Class.AcademicYearId == yearId : EnrollmentRules.ActiveAt(today);
         // Năm chưa kết thúc: học sinh đang học đã rời lớp thì không còn thuộc lớp đó (không hiện tên lớp, không lọt bộ lọc lớp)
         // nhưng vẫn nằm trong danh sách của năm, phân hiệu, khối để còn tìm và xếp lại. Năm đã qua và học sinh đã rời trường giữ lớp cuối.
         var yearOpen = yearId != null && await db.AcademicYear.AnyAsync(y => y.AcademicYearId == yearId && y.EndDate >= today);
-        if (yearId != null || campusId != null || classId != null || gradeLevel != null)
+        if (!waitingOnly && (yearId != null || campusId != null || classId != null || gradeLevel != null))
             query = query.Where(s => s.Enrollment.AsQueryable().Where(inScope).Any(e =>
-                (campusId == null || e.Class.CampusId == campusId)
-                && (classId == null || (e.ClassId == classId
-                    && (!yearOpen || s.Status != "Studying" || (e.EndDate ?? e.Class.AcademicYear.EndDate) >= today)))
-                && (gradeLevel == null || e.Class.GradeLevel == gradeLevel)));
+                    (campusId == null || e.Class.CampusId == campusId)
+                    && (classId == null || (e.ClassId == classId
+                        && (!yearOpen || s.Status != "Studying" || (e.EndDate ?? e.Class.AcademicYear.EndDate) >= today)))
+                    && (gradeLevel == null || e.Class.GradeLevel == gradeLevel))
+                || (pendingFits && s.PendingGradeLevel != null
+                    && (campusId == null || s.PendingCampusId == campusId) && (gradeLevel == null || s.PendingGradeLevel == gradeLevel)));
 
         var term = search?.Trim();
         if (!string.IsNullOrEmpty(term))

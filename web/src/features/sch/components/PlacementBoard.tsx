@@ -196,7 +196,7 @@ export function PlacementBoard({ yearId, yearStart, campusId, waitingByGrade }: 
                   size="small" placeholder="Chọn lớp" style={{ width: 140 }} value={null} options={classOptions}
                   onChange={(v) => { move(selected, v); setSelected([]); }}
                 />
-                <Button size="small" type="link" onClick={() => setSelected([])}>Bỏ chọn</Button>
+                <Button size="small" onClick={() => setSelected([])}>Bỏ chọn</Button>
               </span>
             )}
           </div>

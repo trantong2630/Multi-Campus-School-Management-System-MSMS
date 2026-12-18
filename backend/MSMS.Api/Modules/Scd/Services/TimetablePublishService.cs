@@ -159,7 +159,7 @@ public sealed class TimetablePublishService(
             .FirstOrDefaultAsync(v => v.VersionId == versionId) ?? throw ApiException.NotFound("Không tìm thấy phiên bản thời khóa biểu.");
         await scope.EnsureCanManageCampusAsync(version.CampusId);
         if (version.Status != "Draft")
-            throw ApiException.BadRequest("Phiên bản này đã phát hành. Muốn đổi lịch thì tải mẫu điền sẵn, sửa rồi import thành phiên bản mới.");
+            throw ApiException.BadRequest("Phiên bản này đã phát hành. Muốn đổi lịch thì tải mẫu điền sẵn, sửa rồi nhập thành phiên bản mới.");
         var classIds = await db.TimetableVersionClass.AsNoTracking().Where(c => c.VersionId == versionId).Select(c => c.ClassId).ToListAsync();
 
         var semester = version.Semester;
@@ -210,7 +210,7 @@ public sealed class TimetablePublishService(
         var inactiveClasses = await db.Class.AsNoTracking().Where(c => classIds.Contains(c.ClassId) && !c.IsActive)
             .OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
         if (inactiveClasses.Count > 0)
-            plan.BlockingIssues.Add($"Lớp {string.Join(", ", inactiveClasses)} đã ngừng hoạt động. Mở lại lớp ở Cơ cấu nhà trường, hoặc import lại file không có lớp này.");
+            plan.BlockingIssues.Add($"Lớp {string.Join(", ", inactiveClasses)} đã ngừng hoạt động. Mở lại lớp ở Cơ cấu nhà trường, hoặc nhập lại file không có lớp này.");
 
         // Môn có thể đã ngừng hoạt động sau lúc import.
         var subjectIds = entries.Select(e => e.SubjectId).Distinct().ToList();
