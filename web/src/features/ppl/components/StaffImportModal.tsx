@@ -45,11 +45,11 @@ export function StaffImportModal({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     <Modal
-      open={open} title="Import cán bộ từ Excel" width={820} onCancel={close} mask={{ closable: false }}
+      open={open} title="Nhập cán bộ từ Excel" width={820} onCancel={close} mask={{ closable: false }}
       footer={<Button onClick={close}>Đóng</Button>}
     >
       <p className="import-modal__hint">
-        Tải file mẫu, điền rồi tải lên. Người đã có (trùng họ tên và ngày sinh) bị bỏ qua cả dòng; import chỉ tạo hồ sơ, không tạo tài khoản.
+        Tải file mẫu, điền rồi tải lên. Người đã có (trùng họ tên và ngày sinh) bị bỏ qua cả dòng; nhập từ Excel chỉ tạo hồ sơ, không tạo tài khoản.
       </p>
       <div className="import-modal__actions">
         <Button icon={<FileDown size={16} />} onClick={template}>Tải file mẫu</Button>
