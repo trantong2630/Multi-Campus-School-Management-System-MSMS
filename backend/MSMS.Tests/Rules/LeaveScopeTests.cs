@@ -65,6 +65,9 @@ public class LeaveScopeTests
         Assert.Throws<ApiException>(() => LeaveScope.Validate(Day, Day, [11], Day, Slots));
         Assert.Throws<ApiException>(() => LeaveScope.Validate(Day.AddDays(-1), Day, null, Day, Slots));
         Assert.Throws<ApiException>(() => LeaveScope.Validate(Day, Day.AddDays(-1), null, Day, Slots));
+        // Đơn của giáo viên: hôm nay cũng bị từ chối, từ ngày mai thì được.
+        Assert.Equal("Chỉ xin nghỉ từ ngày mai trở đi.", Assert.Throws<ApiException>(() => LeaveScope.Validate(Day, Day, null, Day, Slots, fromTomorrow: true)).Message);
+        Assert.Empty(LeaveScope.Validate(Day.AddDays(1), Day.AddDays(1), null, Day, Slots, fromTomorrow: true));
     }
 
     [Fact(DisplayName = "Nhãn phạm vi: cả ngày, trọn buổi, hay từng tiết")]

@@ -39,7 +39,8 @@ public sealed class TeacherAbsenceService(
                           .FirstOrDefaultAsync(t => t.StaffId == user.PersonId)
                       ?? throw ApiException.Forbidden("Chỉ giáo viên có hồ sơ cán bộ mới gửi được đơn nghỉ.");
         var reason = Guard.Required(r.Reason, "Lý do", 255);
-        var slotIds = LeaveScope.Validate(r.FromDate, r.ToDate, r.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db));
+        // Giáo viên xin nghỉ từ ngày mai để kịp xếp người dạy thay; phụ huynh vẫn xin được trong ngày.
+        var slotIds = LeaveScope.Validate(r.FromDate, r.ToDate, r.SlotIds, clock.Today, await LeaveScope.SlotsAsync(db), fromTomorrow: true);
         if (r.ToDate.DayNumber - r.FromDate.DayNumber + 1 > MaxDays) throw ApiException.BadRequest($"Một đơn tối đa {MaxDays} ngày. Chia thành nhiều đơn.");
 
         var overlaps = await db.TeacherAbsence.AsNoTracking()

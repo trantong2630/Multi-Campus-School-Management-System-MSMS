@@ -46,7 +46,8 @@ public class LeaveRulesTests(ApiFactory f)
             if (message is not null) Assert.Equal(message, r.Message);
         }
 
-        await Refused(Leave(f.Clock.Today.AddDays(-1), day), "Chỉ xin nghỉ từ hôm nay trở đi.");
+        await Refused(Leave(f.Clock.Today.AddDays(-1), day), "Chỉ xin nghỉ từ ngày mai trở đi.");
+        await Refused(Leave(f.Clock.Today, f.Clock.Today), "Chỉ xin nghỉ từ ngày mai trở đi.");
         await Refused(Leave(day.AddDays(1), day), "Ngày kết thúc phải từ ngày bắt đầu trở đi.");
         await Refused(Leave(day, day.AddDays(1), [morning[0]]), "Nghỉ theo buổi hoặc theo tiết chỉ chọn một ngày. Nghỉ nhiều ngày thì xin cả ngày.");
         await Refused(Leave(day, day, [999999]), "Có tiết không tồn tại hoặc đã ngừng dùng.");

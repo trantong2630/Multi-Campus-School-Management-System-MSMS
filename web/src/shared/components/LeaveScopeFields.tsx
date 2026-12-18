@@ -42,11 +42,13 @@ export function leaveScopePayload(v: LeaveScopeValue, slots: LeaveSlotOption[]):
  * Chọn phạm vi nghỉ, dùng chung cho phụ huynh và giáo viên: Cả ngày · Buổi sáng · Buổi chiều · Chọn tiết. Cả ngày chọn khoảng ngày; buổi và tiết
  * chỉ trong một ngày. Tiết là các nút bấm, xếp hai hàng Sáng / Chiều.
  */
-export function LeaveScopeFields({ value = emptyLeaveScope, onChange, slots }: {
+export function LeaveScopeFields({ value = emptyLeaveScope, onChange, slots, fromTomorrow }: {
   value?: LeaveScopeValue; onChange?: (v: LeaveScopeValue) => void; slots: LeaveSlotOption[];
+  /** Đơn của giáo viên chỉ chọn từ ngày mai; đơn của phụ huynh chọn được hôm nay. */
+  fromTomorrow?: boolean;
 }) {
   const set = (patch: Partial<LeaveScopeValue>) => onChange?.({ ...value, ...patch });
-  const past = (d: Dayjs) => d.isBefore(dayjs(), 'day');
+  const past = (d: Dayjs) => d.isBefore(dayjs().add(fromTomorrow ? 1 : 0, 'day'), 'day');
   const active = activeSlots(slots);
   const toggle = (id: number) => set({ slotIds: value.slotIds.includes(id) ? value.slotIds.filter((x) => x !== id) : [...value.slotIds, id] });
 
