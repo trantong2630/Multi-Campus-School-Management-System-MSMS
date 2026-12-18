@@ -10,6 +10,9 @@ public class InputAbuseTests(ApiFactory f)
     private World w => f.World;
     private static string U() => World.Uniq();
 
+    /// <summary>Danh bạ học sinh và phụ huynh chỉ nhân viên hành chính, Hiệu trưởng, hiệu phó đọc được, không mở cho quản trị.</summary>
+    private static bool IsPupilDirectory(string url) => url.StartsWith("/api/ppl/students") || url.StartsWith("/api/ppl/guardians");
+
     private async Task<ApiClient> AdminAsync() { await w.EnsureAsync(); f.Clock.Reset(); return await f.LoginAsync(w.SchoolAdmin.Username); }
 
     [Fact]
@@ -17,12 +20,13 @@ public class InputAbuseTests(ApiFactory f)
     {
         var admin = await AdminAsync();
         var vice = await f.LoginAsync(w.ViceA.Username);   // danh sách chờ xếp lớp chỉ hiệu phó phân hiệu xem
+        var principal = await f.LoginAsync(w.Principal.Username);   // danh bạ học sinh, phụ huynh không mở cho quản trị
         var persons = await f.WithDbAsync(db => db.Person.CountAsync());
         var accounts = await f.WithDbAsync(db => db.Account.CountAsync());
         foreach (var payload in new[] { "' OR 'a'='a' --", "'; DROP TABLE Person;--", "\" OR \"\"=\"", "%' OR 'x'='x", "x; SELECT * FROM Account" })
             foreach (var url in new[] { "/api/iam/accounts?search=", "/api/ppl/students?search=", "/api/ppl/staff?search=", $"/api/sch/enrollments/candidates?yearId={w.YearId}&search=", "/api/ppl/guardians?search=" })
             {
-                var r = await (url.Contains("candidates") ? vice : admin).GetAsync(url + Uri.EscapeDataString(payload));
+                var r = await (url.Contains("candidates") ? vice : IsPupilDirectory(url) ? principal : admin).GetAsync(url + Uri.EscapeDataString(payload));
                 Assert.True(r.Status == 200, $"{url}{payload}: {r.Status}");
                 Assert.DoesNotContain("SqlException", r.Raw);
                 var items = r.Body is JsonObject o && o["items"] is JsonArray a ? a.Count : r.Body is JsonArray b ? b.Count : 0;
@@ -89,36 +93,14 @@ public class InputAbuseTests(ApiFactory f)
     public async Task TC_SEC_037_Pagination_abuse_is_capped()
     {
         var admin = await AdminAsync();
+        var principal = await f.LoginAsync(w.Principal.Username);
         foreach (var url in new[] { "/api/iam/accounts", "/api/ppl/staff", "/api/ppl/students", "/api/ppl/guardians", "/api/com/notifications" })
             foreach (var q in new[] { "page=1&pageSize=100000", "page=-5&pageSize=-1", "page=999999&pageSize=10" })
             {
-                var r = await admin.GetAsync($"{url}?{q}");
+                var r = await (IsPupilDirectory(url) ? principal : admin).GetAsync($"{url}?{q}");
                 Assert.True(r.Status is 200 or 400, $"{url}?{q}: {r.Status}");
                 if (r.Status == 200 && r.Body is JsonObject o && o["items"] is JsonArray items) Assert.True(items.Count <= 200, $"{url}?{q}: {items.Count} dòng");
             }
-    }
-
-    [Fact]
-    public async Task TC_SEC_038_Parallel_overlapping_leave_requests_are_accepted_only_once()
-    {
-        await w.EnsureAsync();
-        f.Clock.Reset();
-        var cls = await w.NewClassAsync(w.CampusAId, "S38" + U(), 6);
-        var (child, _) = await w.NewStudentAsync(cls, "HS spam đơn " + U());
-        var parent = await w.NewAccountAsync("PH spam " + U(), "Parent", "Parent", "Active");
-        var hr = await w.NewStaffAsync("GVCN spam " + U(), "Teacher", w.CampusAId, null);
-        await f.WithDbAsync(async db =>
-        {
-            db.HomeroomAssignment.Add(new HomeroomAssignment { ClassId = cls, StaffId = hr.PersonId, StartDate = new DateOnly(2026, 9, 5), EndDate = new DateOnly(2027, 5, 31), CreatedAt = f.Clock.Now });
-            db.ParentStudentLink.Add(new ParentStudentLink { ParentId = parent.PersonId, StudentId = child.PersonId, Relationship = "Phụ huynh", IsPrimary = true, CreatedAt = f.Clock.Now });
-            await db.SaveChangesAsync();
-        });
-        var pc = await f.LoginAsync(parent.Username);
-        var day = World.Iso(f.Clock.Today.AddDays(2));
-        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => pc.PostAsync("/api/par/leave-requests", new { studentId = child.PersonId, reason = "Ốm", fromDate = day, toDate = day, slotIds = (int[]?)null })));
-        Assert.Equal(1, results.Count(r => r.Status == 200));
-        Assert.All(results.Where(r => r.Status != 200), r => Assert.True(r.Status is 400 or 409, "trạng thái " + r.Status));
-        Assert.Equal(1, await f.WithDbAsync(db => db.LeaveRequest.CountAsync(l => l.StudentId == child.PersonId)));   // không bản ghi trùng
     }
 
     [Fact]

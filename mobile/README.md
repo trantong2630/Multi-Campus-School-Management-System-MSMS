@@ -9,21 +9,21 @@ App Flutter cho **Giáo viên, Học sinh, Phụ huynh** (spec §8.1). Thiết k
 
 ```
 flutter pub get
-flutter run
+flutter run --dart-define=API_URL=http://10.0.2.2:5063
 ```
 
-Emulator gọi máy tính qua `10.0.2.2`, nên không cần cấu hình gì thêm. Tài khoản mẫu do `DevSeeder` tạo, mật khẩu chung `Msms@123`.
+Emulator gọi máy tính qua `10.0.2.2`; thiếu `API_URL` thì app gọi server thật `https://msms.io.vn`. Tài khoản mẫu do `DemoSeeder` tạo (mặc định `Seed:Demo=true`), mật khẩu chung `Msms123#`; khi `Seed:Demo=false` thì do `DevSeeder` tạo, mật khẩu chung `Msms@123`.
 
 ## Build APK
 
 ```
-flutter build apk --release --dart-define=API_URL=https://api.ten-mien.com
+flutter build apk --release
 ```
 
-File ra ở `build/app/outputs/flutter-apk/app-release.apk`. Thiếu `API_URL` thì app trỏ về `http://10.0.2.2:5063`, chỉ dùng được trên emulator.
+File ra ở `build/app/outputs/flutter-apk/app-release.apk`, gọi server thật `https://msms.io.vn` (build bằng menu của Android Studio cũng ra bản này). Trỏ server khác thì thêm `--dart-define=API_URL=...`.
 
 - Điện thoại thật cùng Wi-Fi: chạy backend với `--urls http://0.0.0.0:5063`, mở cổng 5063 trên Windows Firewall, build với `API_URL=http://<IP máy tính>:5063`.
-- Backend đã deploy: dùng domain HTTPS của server.
+- Server thật chưa có HTTPS: build với `API_URL=http://<IP VPS>`.
 
 ## Lưu ý
 

@@ -9,7 +9,7 @@ import { message } from '@/shared/lib/antdStatic';
 import { confirmAction, showError } from '@/shared/lib/feedback';
 import { formatDateTime } from '@/shared/lib/format';
 import { grdApi } from '../api';
-import { PickSelect } from '../components/ClassSelect';
+import { GradeFilter, PickSelect, PupilSearch, gradesOf, matchesPupil, useGradeClasses } from '../components/ClassSelect';
 import { PeriodBar } from '../components/PeriodBar';
 import '../components/grd.css';
 import { daysLabel, levelColor, levelLabel, outcomeColor, outcomeLabel, titleLabel } from '../labels';
@@ -40,19 +40,28 @@ export function YearReviewPage() {
   const yearId = period.year?.academicYearId;
   const [bucket, setBucket] = useState<Bucket>('all');
   const [classId, setClassId] = useState<number>();
+  const [grade, setGrade] = useState<number>();
+  const [search, setSearch] = useState('');
   const [retest, setRetest] = useState<YearResultRow | null>(null);
+  // Khối của từng lớp lấy từ danh sách lớp của năm học (dòng kết quả chỉ mang tên lớp).
+  const classList = useGradeClasses(yearId).all;
+  const gradeOf = useMemo(() => new Map(classList.map((c) => [c.classId, c.gradeLevel])), [classList]);
 
   const key = ['grd', 'review', yearId];
   const review = useQuery({ queryKey: key, queryFn: () => grdApi.review(yearId!), enabled: !!yearId });
   const st = review.data?.status;
   const all = review.data?.rows ?? [];
-  useEffect(() => { setBucket('all'); setClassId(undefined); }, [yearId]);
+  useEffect(() => { setBucket('all'); setClassId(undefined); setGrade(undefined); }, [yearId]);
 
+  const inGrade = (id: number) => grade === undefined || gradeOf.get(id) === grade;
+  const grades = useMemo(() => gradesOf(all.flatMap((r) => (gradeOf.has(r.classId) ? [{ gradeLevel: gradeOf.get(r.classId)! }] : []))), [all, gradeOf]);
   const classOptions = useMemo(
-    () => [...new Map(all.map((r) => [r.classId, r.className])).entries()].map(([value, label]) => ({ value, label })),
-    [all],
+    () => [...new Map(all.filter((r) => grade === undefined || gradeOf.get(r.classId) === grade).map((r) => [r.classId, r.className])).entries()]
+      .map(([value, label]) => ({ value, label })),
+    [all, grade, gradeOf],
   );
-  const rows = all.filter((r) => inBucket[bucket](r) && (!classId || r.classId === classId));
+  const pickGrade = (g: number | undefined) => { setGrade(g); if (classId && g !== undefined && gradeOf.get(classId) !== g) setClassId(undefined); };
+  const rows = all.filter((r) => inBucket[bucket](r) && inGrade(r.classId) && (!classId || r.classId === classId) && matchesPupil(r, search));
 
   const apply = (fresh: YearReview) => {
     qc.setQueryData(key, fresh);
@@ -125,9 +134,11 @@ export function YearReviewPage() {
       />
       <FilterBar>
         <PeriodBar period={period} withSemester={false} />
+        <GradeFilter grades={grades} value={grade} onChange={pickGrade} />
         {classOptions.length > 1 && (
           <PickSelect label="Lớp" placeholder="Tất cả lớp" allowClear items={classOptions} value={classId} onChange={setClassId} />
         )}
+        <PupilSearch value={search} onChange={setSearch} />
       </FilterBar>
 
       {st && (

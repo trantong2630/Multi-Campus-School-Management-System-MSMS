@@ -8,7 +8,7 @@ import { PageHeader } from '@/shared/components/PageHeader';
 import { message } from '@/shared/lib/antdStatic';
 import { blobErrorMessage, downloadFile } from '@/shared/lib/download';
 import { grdApi } from '../api';
-import { ClassFacts, ClassSelect, classFacts, useGradeClasses } from '../components/ClassSelect';
+import { ClassFacts, ClassSelect, GradeFilter, PupilSearch, classFacts, matchesPupil, useGradeClasses } from '../components/ClassSelect';
 import { PeriodBar, TermSwitch } from '../components/PeriodBar';
 import '../components/grd.css';
 import { daysLabel, levelColor, levelLabel, titleLabel } from '../labels';
@@ -31,6 +31,7 @@ export function AcademicResultsPage() {
   const current = classes.current;
   const [pickedTerm, setTerm] = useState<number>();
   const term = pickedTerm ?? period.semester?.semesterNo ?? 1;
+  const [search, setSearch] = useState('');
 
   const summary = useQuery({ queryKey: ['grd', 'summary', current?.classId, term], queryFn: () => grdApi.summary(current!.classId, term), enabled: !!current });
   const s = summary.data;
@@ -47,7 +48,7 @@ export function AcademicResultsPage() {
     : <span title={sub.name}>{sub.abbreviation}</span>;
 
   const columns = [
-    { title: 'STT', width: 56, render: (_: unknown, __: SummaryRow, i: number) => i + 1 },
+    { title: 'STT', width: 56, render: (_: unknown, r: SummaryRow) => (s?.rows ?? []).indexOf(r) + 1 },
     { title: 'Họ và tên', fixed: 'left' as const, width: 210, render: (_: unknown, r: SummaryRow) => <><strong>{r.fullName}</strong><div className="muted">{r.personCode}</div></> },
     ...(s?.subjects ?? []).map((sub) => ({
       title: subjectTitle(sub), width: 72, align: 'center' as const,
@@ -73,7 +74,9 @@ export function AcademicResultsPage() {
       <FilterBar>
         <PeriodBar period={period} withSemester={false} />
         <TermSwitch value={term} onChange={setTerm} withYear />
+        <GradeFilter grades={classes.grades} value={classes.grade} onChange={classes.setGrade} />
         <ClassSelect classes={classes} />
+        <PupilSearch value={search} onChange={setSearch} />
       </FilterBar>
 
       {!current && !classes.loading && <Card><Empty description="Chưa có lớp nào trong năm học này." /></Card>}
@@ -81,7 +84,7 @@ export function AcademicResultsPage() {
         <>
           <Spread cls={current!} term={term} rows={s.rows} />
           <Card className="table-card">
-            <Table<SummaryRow> rowKey="studentId" size="small" pagination={false} loading={summary.isFetching} columns={columns} dataSource={s.rows} scroll={{ x: 'max-content' }} />
+            <Table<SummaryRow> rowKey="studentId" size="small" pagination={false} loading={summary.isFetching} columns={columns} dataSource={s.rows.filter((r) => matchesPupil(r, search))} scroll={{ x: 'max-content' }} />
           </Card>
         </>
       )}

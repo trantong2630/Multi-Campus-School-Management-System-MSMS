@@ -99,16 +99,16 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
   }
 
   Future<void> _save(AttendanceSheet sheet) async {
-    final items = <Map<String, dynamic>>[];
-    for (final r in sheet.rows) {
-      final m = _markOf(r);
-      if (m == null) continue;
-      items.add({'studentId': r.studentId, 'status': m.value, 'note': _noteOf(r)});
-    }
-    if (items.isEmpty) {
-      toast(context, 'Chưa có học sinh nào được điểm danh. Chọn trạng thái cho học sinh rồi lưu.');
+    // Phải điểm danh đủ cả lớp mới lưu (giống web): còn em chưa chọn trạng thái thì báo số em còn thiếu.
+    final left = sheet.rows.where((r) => _markOf(r) == null).length;
+    if (left > 0) {
+      toast(context, 'Còn $left học sinh chưa điểm danh. Chọn trạng thái cho tất cả học sinh hoặc bấm Còn lại có mặt rồi lưu.');
       return;
     }
+    final items = [
+      for (final r in sheet.rows) {'studentId': r.studentId, 'status': _markOf(r)!.value, 'note': _noteOf(r)},
+    ];
+    if (items.isEmpty) return;
     setState(() => _saving = true);
     try {
       await ref.read(attApiProvider).save(widget.sessionId, items);
@@ -116,10 +116,7 @@ class _AttendanceSheetPageState extends ConsumerState<AttendanceSheetPage> {
       _notes.clear();
       ref.invalidate(sheetProvider(widget.sessionId));
       ref.invalidate(todayAttendanceProvider);
-      if (mounted) {
-        final left = sheet.rows.length - items.length;
-        toast(context, left == 0 ? 'Đã lưu điểm danh cả lớp.' : 'Đã lưu. Còn $left học sinh chưa điểm danh.');
-      }
+      if (mounted) toast(context, 'Đã lưu điểm danh cả lớp.');
     } catch (e) {
       if (mounted) toast(context, errorMessage(e));
     } finally {

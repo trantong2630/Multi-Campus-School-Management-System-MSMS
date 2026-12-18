@@ -110,7 +110,16 @@ builder.Services.AddControllers()
 
 var app = builder.Build();
 
+// Bản triển khai chép web đã build (web/dist) vào wwwroot nên một site IIS phục vụ cả web lẫn /api, /signalr.
+// Ở máy dev không có wwwroot/index.html: web chạy bằng Vite như cũ.
+var servesWeb = File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html"));
+
 app.UseMiddleware<ExceptionMiddleware>();
+if (servesWeb)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 app.UseCors();
 app.UseAuthentication();
 app.UseMiddleware<AccountStatusMiddleware>();
@@ -122,6 +131,14 @@ app.MapControllers();
 // COM-4.8.6: Token được truyền qua query string: /signalr?access_token=...
 app.MapHub<CommunicationHub>("/signalr", o => o.CloseOnAuthenticationExpiration = true);
 
+if (servesWeb)
+{
+    // Đường dẫn của web (vd. /students khi bấm F5) trả index.html để React Router xử lý; /api sai đường dẫn vẫn là 404 chứ không ra trang web.
+    // index.html là vỏ trang (chưa có dữ liệu) nên mở được khi chưa đăng nhập, khác chính sách mặc định bắt đăng nhập của API.
+    app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
+    app.MapFallbackToFile("index.html").AllowAnonymous();
+}
+
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
@@ -131,16 +148,6 @@ if (app.Environment.IsDevelopment())
     // Seed:Demo=true (biến môi trường Seed__Demo) thì chỉ tạo School Admin demo thay cho dữ liệu mẫu đầy đủ.
     if (app.Configuration.GetValue<bool>("Seed:Demo")) await DemoSeeder.RunAsync(db, clock, logger);
     else await DevSeeder.RunAsync(db, clock, logger);
-}
-
-// School Admin đầu tiên cho môi trường thật; bỏ qua khi đã có tài khoản (kể cả dữ liệu mẫu ở trên) hoặc chưa đặt cấu hình.
-using (var scope = app.Services.CreateScope())
-{
-    await AdminSeeder.RunAsync(
-        scope.ServiceProvider.GetRequiredService<MsmsDbContext>(),
-        app.Configuration,
-        scope.ServiceProvider.GetRequiredService<IClock>(),
-        scope.ServiceProvider.GetRequiredService<ILogger<Program>>());
 }
 
 // Mục lục sách giáo khoa cần có ở mọi môi trường (khác dữ liệu mẫu chỉ dành cho Development).

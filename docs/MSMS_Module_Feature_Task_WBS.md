@@ -66,7 +66,7 @@ Thu hẹp danh sách theo tên, mã hồ sơ, tên đăng nhập, loại tài kh
 
 **4.1.11 — Tạo tài khoản cho một hồ sơ / Create Single Account**  
 `BE + Web` · 1.5 MD · dep: 4.1.9  
-Chọn một hồ sơ chưa có tài khoản, chọn loại tài khoản phù hợp với loại hồ sơ; hệ thống sinh tên đăng nhập và mật khẩu tạm (BR-03, BR-04). Đã có một Principal chưa khóa thì không tạo thêm Principal (BR-01). School Admin đầu tiên không tạo qua màn này: khi ứng dụng khởi động mà chưa có tài khoản nào, hệ thống tạo một School Admin từ cấu hình `Seed:AdminUsername` và `Seed:AdminPassword` (mật khẩu từ 8 ký tự), ở trạng thái Chờ đổi mật khẩu; đã có tài khoản hoặc chưa đặt cấu hình thì bỏ qua.
+Chọn một hồ sơ chưa có tài khoản, chọn loại tài khoản phù hợp với loại hồ sơ; hệ thống sinh tên đăng nhập và mật khẩu tạm (BR-03, BR-04). Đã có một Principal chưa khóa thì không tạo thêm Principal (BR-01). School Admin đầu tiên không tạo qua màn này mà có sẵn trong dữ liệu nạp vào cơ sở dữ liệu.
 
 **4.1.12 — Tạo tài khoản hàng loạt từ danh bạ / Bulk Create Accounts from Directory**  
 `BE + Web` · 2 MD · dep: 4.1.11  

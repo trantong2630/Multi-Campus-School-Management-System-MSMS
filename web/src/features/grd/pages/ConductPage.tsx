@@ -9,7 +9,7 @@ import { message } from '@/shared/lib/antdStatic';
 import { showError } from '@/shared/lib/feedback';
 import { formatDate } from '@/shared/lib/format';
 import { grdApi } from '../api';
-import { ClassFacts, ClassSelect, classFacts, useGradeClasses } from '../components/ClassSelect';
+import { ClassFacts, ClassSelect, GradeFilter, PupilSearch, classFacts, matchesPupil, useGradeClasses } from '../components/ClassSelect';
 import { PeriodBar, TermSwitch } from '../components/PeriodBar';
 import '../components/grd.css';
 import { daysLabel, levelColor, levelLabel, lockLabel } from '../labels';
@@ -33,6 +33,7 @@ export function ConductPage() {
   const current = classes.current;
   const [pickedTerm, setTerm] = useState<number>();
   const term = pickedTerm ?? period.semester?.semesterNo ?? 1;
+  const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
 
   const key = ['grd', 'conduct', current?.classId, term];
@@ -72,7 +73,7 @@ export function ConductPage() {
 
   const levelTag = (l: LevelCode | null) => (l ? <Tag color={levelColor[l]}>{levelLabel[l]}</Tag> : <span className="muted">—</span>);
   const columns = [
-    { title: 'STT', width: 56, render: (_: unknown, __: ConductRow, i: number) => i + 1 },
+    { title: 'STT', width: 56, render: (_: unknown, r: ConductRow) => (s?.rows ?? []).indexOf(r) + 1 },
     { title: 'Họ và tên', fixed: 'left' as const, width: 210, render: (_: unknown, r: ConductRow) => <><strong>{r.fullName}</strong><div className="muted">{r.personCode}</div></> },
     ...(term === 3 ? [
       { title: 'HK I', width: 90, align: 'center' as const, render: (_: unknown, r: ConductRow) => levelTag(r.term1Level) },
@@ -122,7 +123,9 @@ export function ConductPage() {
       <FilterBar>
         <PeriodBar period={period} withSemester={false} />
         <TermSwitch value={term} onChange={setTerm} withYear />
+        <GradeFilter grades={classes.grades} value={classes.grade} onChange={classes.setGrade} />
         <ClassSelect classes={classes} />
+        <PupilSearch value={search} onChange={setSearch} />
       </FilterBar>
 
       {!current && !classes.loading && <Card><Empty description="Chưa có lớp nào trong năm học này." /></Card>}
@@ -147,7 +150,7 @@ export function ConductPage() {
           </div>
           {s.lockMessage && <InlineAlert type="info" title={s.lockMessage} />}
           <Card className="table-card">
-            <Table<ConductRow> rowKey="studentId" size="small" pagination={false} loading={sheet.isFetching} columns={columns} dataSource={s.rows} scroll={{ x: 'max-content' }} />
+            <Table<ConductRow> rowKey="studentId" size="small" pagination={false} loading={sheet.isFetching} columns={columns} dataSource={s.rows.filter((r) => matchesPupil(r, search))} scroll={{ x: 'max-content' }} />
           </Card>
         </>
       )}
