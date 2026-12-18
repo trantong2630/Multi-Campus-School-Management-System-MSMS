@@ -38,7 +38,7 @@ Ant Design vì MSMS toàn bảng, lưới và form phức tạp — có sẵn Ta
 
 Flutter 3.50 (Material qua gói `material_ui`) · dio · go_router · Riverpod 3 · flutter_secure_storage · signalr_netcore · image_picker · lucide_icons_flutter
 
-Chỉ các màn hình thuộc phạm vi mobile (spec mục 8.1). Địa chỉ API truyền lúc build: `--dart-define=API_URL=...`, mặc định `http://10.0.2.2:5063` (máy chạy emulator). Project nằm trong OneDrive nên `android/gradle.properties` tắt `kotlin.incremental` (OneDrive khóa cache tăng dần của Kotlin làm build lỗi).
+Chỉ các màn hình thuộc phạm vi mobile (spec mục 8.1). Địa chỉ API truyền lúc build: `--dart-define=API_URL=...`, mặc định là server thật `https://msms.io.vn`; chạy với backend trên máy thì truyền `http://10.0.2.2:5063` (máy chạy emulator). Project nằm trong OneDrive nên `android/gradle.properties` tắt `kotlin.incremental` (OneDrive khóa cache tăng dần của Kotlin làm build lỗi).
 
 ### Môi trường
 
