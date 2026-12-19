@@ -52,7 +52,7 @@ public static class DemoSeedData
             new("Master", ["TOAN"], "Trường Đại học Sư phạm Hà Nội", 2015, new(2016, 9, 1))),
         new("Hoàng Văn Duy", new(1994, 2, 22), "Male", "0567273177", "duyhv01@msms-demo.vn", "025094000006", MainCampus, "Teacher", "Giáo viên", "DUYHV01", "Tổ Toán – Tin",
             new("Bachelor", ["TIN"], "Trường Đại học Hùng Vương", 2016, new(2017, 9, 1))),
-        new("Trần Đức Kiên", new(1990, 3, 15), "Male", "0786488766", "kientd02@msms-demo.vn", "025090000007", SecondCampus, "Teacher", "Giáo viên", "KIENTD02", "Tổ Toán – Tin",
+        new("Trần Đức Kiên", new(1990, 3, 15), "Male", "0786488766", "tutche180023@fpt.edu.vn", "025090000007", SecondCampus, "Teacher", "Giáo viên", "KIENTD02", "Tổ Toán – Tin",
             new("Bachelor", ["TOAN"], "Trường Đại học Sư phạm – Đại học Thái Nguyên", 2012, new(2013, 9, 1))),
         new("Đỗ Hữu Hùng", new(1979, 11, 5), "Male", "0578753477", "hungdh01@msms-demo.vn", "025079000008", SecondCampus, "Teacher", "Giáo viên", "HUNGDH01", "Tổ Toán – Tin",
             new("College", ["TOAN", "TIN"], "Trường Cao đẳng Sư phạm Phú Thọ", 2000, new(2000, 9, 1))),

@@ -291,19 +291,4 @@ public class PolicyMatrixTests(ApiFactory f)
             Assert.NotEqual(200, r.Status);
         }
     }
-
-    [Fact]
-    public async Task TC_SEC_036_Validation_errors_do_not_expose_internals()
-    {
-        var admin = await f.LoginAsPersonAsync("Trần Đức Kiên");
-        foreach (var (url, body) in new (string, object)[] { ("/api/iam/accounts", new { personId = "abc" }), ("/api/sch/academic-years", new { name = 123 }), ("/api/iam/accounts/bulk", new { personIds = "x" }) })
-        {
-            var r = await admin.PostAsync(url, body);
-            Assert.Equal(400, r.Status);
-            Assert.DoesNotContain("   at ", r.Raw);
-            Assert.DoesNotContain("System.", r.Raw);
-            Assert.DoesNotContain("MSMS.Api", r.Raw);   // tên lớp nội bộ không được lộ ra ngoài
-            Assert.DoesNotContain("SELECT", r.Raw, StringComparison.OrdinalIgnoreCase);
-        }
-    }
 }

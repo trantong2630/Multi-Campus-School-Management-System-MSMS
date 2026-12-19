@@ -90,7 +90,7 @@ public static partial class DemoSeeder
         // ---- Thời khóa biểu cả hai học kỳ (cùng một lưới), phát hành trước mỗi học kỳ ----
         var semesters = year.Semester.OrderBy(s => s.SemesterNo).ToList();
         var holidays = PastHolidays.Select(h => h.Date).ToHashSet();
-        var grid = BuildGrid(PastPlans);
+        var grid = BuildGrid(PastPlans, PastWeeklyLessons, PastPeriods);
         var sessions = semesters.SelectMany(s => Publish(c, campus, s, grid, classes, holidays, c.Vices[MainCampus],
             s.StartDate.AddDays(-4).ToDateTime(new TimeOnly(9, 0)), $"TKB_{campus.Code}_HK{s.SemesterNo}_{year.Name}.xlsx")).ToList();
         await db.SaveChangesAsync();
@@ -100,19 +100,9 @@ public static partial class DemoSeeder
         var absent = new HashSet<(int StudentId, DateOnly Date)>();
         for (var i = 0; i < pupils.Count; i++)
         {
-            var (p, pupil, parent) = pupils[i];
+            var (p, pupil, _) = pupils[i];
             if (p.AbsentDays > Grading.MaxAbsentDays)
-            {
-                var sick = days.Where(d => d >= LongSickFrom).Take(p.AbsentDays).ToList();
-                absent.UnionWith(sick.Select(d => (pupil.PersonId, d)));
-                db.LeaveRequest.Add(new LeaveRequest
-                {
-                    StudentId = pupil.PersonId, ParentId = parent.PersonId, ClassId = classes[p.Class].ClassId, FromDate = sick[0], ToDate = sick[^1],
-                    Reason = "Cháu bị ốm phải điều trị dài ngày tại bệnh viện, gia đình xin cho cháu nghỉ học.", Status = "Approved",
-                    CreatedAt = sick[0].AddDays(-1).ToDateTime(new TimeOnly(19, 0)), DecidedByPersonId = c.Teachers[PastClasses[p.Class].Homeroom].PersonId,
-                    DecidedAt = sick[0].AddDays(-1).ToDateTime(new TimeOnly(20, 0)),
-                });
-            }
+                absent.UnionWith(days.Where(d => d >= LongSickFrom).Take(p.AbsentDays).Select(d => (pupil.PersonId, d)));
             else
                 for (var j = 0; j < p.AbsentDays; j++) absent.Add((pupil.PersonId, days[(i * 17 + j * 53 + 11) % days.Count]));
         }
@@ -128,7 +118,7 @@ public static partial class DemoSeeder
             });
 
         // ---- Điểm cả năm: học kỳ I thấp hơn mức cả năm 0,2, học kỳ II cao hơn 0,1, nên ĐTBmcn = (HK I + 2 × HK II) / 3 đúng bằng mức đó ----
-        var gradeSubjects = WeeklyLessons.Select(w => c.Subjects[w.Subject]).ToList();
+        var gradeSubjects = PastWeeklyLessons.Select(w => c.Subjects[w.Subject]).ToList();
         var results = new List<YearResult>();
         foreach (var (p, pupil, _) in pupils)
         {
