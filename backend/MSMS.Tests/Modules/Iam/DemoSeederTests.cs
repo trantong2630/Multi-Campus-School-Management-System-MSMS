@@ -100,14 +100,21 @@ public class DemoSeederTests
         var sem1 = await f.Db.Semester.SingleAsync(s => s.AcademicYearId == year.AcademicYearId && s.SemesterNo == 1);
         var sem2 = await f.Db.Semester.SingleAsync(s => s.AcademicYearId == year.AcademicYearId && s.SemesterNo == 2);
 
-        // học kỳ I: mỗi phân hiệu một phiên bản đã phát hành, mỗi lớp 15 tiết mỗi tuần, không giáo viên nào trùng giờ; học kỳ II để demo import
+        // học kỳ I: mỗi phân hiệu một phiên bản đã phát hành, mỗi lớp 35 tiết mỗi tuần (sáng 3, chiều 4), không giáo viên nào trùng giờ;
+        // chiều thứ Ba tiết 1–3 của 6A1 là Toán của giáo viên chủ nhiệm; học kỳ II để demo import
         Assert.Equal(2, await f.Db.TimetableVersion.CountAsync(v => v.SemesterId == sem1.SemesterId && v.Status == "Published"));
         Assert.False(await f.Db.TimetableVersion.AnyAsync(v => v.SemesterId == sem2.SemesterId));
         var entries = await f.Db.TimetableEntry.Where(e => e.Version.SemesterId == sem1.SemesterId).ToListAsync();
-        Assert.All(entries.GroupBy(e => e.ClassId), g => Assert.Equal(15, g.Count()));
+        Assert.All(entries.GroupBy(e => e.ClassId), g => Assert.Equal(35, g.Count()));
         Assert.Equal(entries.Count, entries.Select(e => (e.TeacherId, e.DayOfWeek, e.PeriodSlotId)).Distinct().Count());
         var homerooms = await f.Db.HomeroomAssignment.Where(h => h.Class.AcademicYearId == year.AcademicYearId).ToListAsync();
         Assert.All(homerooms, h => Assert.Contains(entries, e => e.ClassId == h.ClassId && e.TeacherId == h.StaffId));   // chủ nhiệm dạy lớp mình
+        var a1 = await f.Db.Class.SingleAsync(c => c.AcademicYearId == year.AcademicYearId && c.Name == "6A1");
+        var tuesday = await f.Db.TimetableEntry.Where(e => e.ClassId == a1.ClassId && e.DayOfWeek == 3 && e.PeriodSlot.SessionOfDay == SessionOfDay.Afternoon)
+            .OrderBy(e => e.PeriodSlot.PeriodNo).Select(e => new { e.PeriodSlot.PeriodNo, e.Subject.Abbreviation, e.TeacherId }).ToListAsync();
+        var a1Homeroom = homerooms.Single(h => h.ClassId == a1.ClassId).StaffId;
+        Assert.Equal([1, 2, 3, 4], tuesday.Select(e => (int)e.PeriodNo));
+        Assert.All(tuesday.Take(3), e => Assert.Equal(("TOAN", a1Homeroom), (e.Abbreviation, e.TeacherId)));
 
         // điểm danh đủ mọi tiết đã qua, chưa có tiết nào từ hôm nay
         var sessions = await f.Db.TeachingSession.Where(s => s.Class.AcademicYearId == year.AcademicYearId).Include(s => s.AttendanceRecord).ToListAsync();
@@ -126,12 +133,15 @@ public class DemoSeederTests
         Assert.Equal(35 * (4 + 2 + 4 + 4 + 3 + 5), scores.Count);   // thường xuyên Toán, Tin, KHTN, Văn, GDTC + 5 môn giữa kỳ
         Assert.All(scores.Where(s => s.Value != null), s => Assert.InRange(s.Value!.Value, 0m, 10m));
 
-        // đơn nghỉ: học sinh 1 đã duyệt, 1 từ chối, 2 chờ duyệt; giáo viên 1 đã dạy thay, 1 chờ tổ trưởng xếp, 1 chờ Hiệu trưởng duyệt
-        Assert.Equal(["Approved", "Pending", "Pending", "Rejected"],
-            await f.Db.LeaveRequest.Where(l => l.ClassId != 0 && l.Class.AcademicYearId == year.AcademicYearId).Select(l => l.Status).OrderBy(x => x).ToListAsync());
-        Assert.Equal(["Approved", "Approved", "Requested"], await f.Db.TeacherAbsence.Select(a => a.Status).OrderBy(x => x).ToListAsync());
-        Assert.Contains(sessions, s => s.SessionDate < today && s.TeacherAbsenceId != null && s.Status == "Scheduled" && s.ChangeNote!.StartsWith("Dạy thay"));
-        Assert.Contains(sessions, s => s.SessionDate > today && s.TeacherAbsenceId != null && s.Status == "Pending" && s.TeacherId == null);
+        // không có đơn nghỉ nào (người demo tự gửi), nên mọi tiết vẫn theo thời khóa biểu
+        Assert.False(await f.Db.LeaveRequest.AnyAsync());
+        Assert.False(await f.Db.TeacherAbsence.AnyAsync());
+        Assert.All(sessions, s => { Assert.Equal("Scheduled", s.Status); Assert.Null(s.TeacherAbsenceId); });
+
+        // nghỉ Tết một đợt liền 10 ngày (không khai Chủ nhật)
+        var tet = await f.Db.Holiday.Where(h => h.AcademicYearId == year.AcademicYearId && h.Reason == "Tết Nguyên đán").Select(h => h.HolidayDate).OrderBy(d => d).ToListAsync();
+        Assert.Equal(10, tet.Count);
+        Assert.Equal((new DateOnly(2027, 2, 3), new DateOnly(2027, 2, 13)), (tet[0], tet[^1]));
     }
 
     [Fact]

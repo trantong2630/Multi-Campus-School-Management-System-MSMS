@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Rules;
 using MSMS.Api.Common.Text;
@@ -94,10 +94,8 @@ public static partial class DemoSeeder
         foreach (var (date, reason) in new (DateOnly, string)[]
                  {
                      (new(2026, 12, 3), "Ngày nghỉ của trường"), (new(2027, 1, 1), "Tết Dương lịch"),
-                     (new(2027, 2, 4), "Tết Nguyên đán"), (new(2027, 2, 5), "Tết Nguyên đán"), (new(2027, 2, 8), "Tết Nguyên đán"),
-                     (new(2027, 2, 9), "Tết Nguyên đán"), (new(2027, 2, 10), "Tết Nguyên đán"), (new(2027, 2, 11), "Tết Nguyên đán"),
-                     (new(2027, 2, 12), "Tết Nguyên đán"), (new(2027, 4, 16), "Giỗ Tổ Hùng Vương"), (new(2027, 4, 30), "Ngày Giải phóng miền Nam"),
-                 })
+                     (new(2027, 4, 16), "Giỗ Tổ Hùng Vương"), (new(2027, 4, 30), "Ngày Giải phóng miền Nam"),
+                 }.Concat(TetDays.Select(d => (d, "Tết Nguyên đán"))))
             db.Holiday.Add(new Holiday { AcademicYear = year, HolidayDate = date, Reason = reason, CreatedAt = now });
 
         var classes = Classes.ToDictionary(c => c.Class, c => new Class
@@ -224,7 +222,7 @@ public static partial class DemoSeeder
             Homerooms = Classes.ToDictionary(c => c.Class, c => staffByAbbr[c.Homeroom]),
             Pupils = links.ToDictionary(l => l.Pupil.FullName, l => l.Pupil), ParentOf = links.ToDictionary(l => l.Pupil.PersonId, l => l.Parent.PersonId),
             AddPerson = AddPersonAsync, ParentsByPhone = parentsByPhone,
-            Slots = await db.PeriodSlot.Where(p => p.SessionOfDay == SessionOfDay.Morning).ToDictionaryAsync(p => (int)p.PeriodNo),
+            Slots = (await db.PeriodSlot.ToListAsync()).ToDictionary(p => new SlotKey(p.SessionOfDay, p.PeriodNo)),
         };
         await SeedCurrentYearAsync(ctx);
         await SeedHomeworkAsync(ctx);
@@ -244,10 +242,26 @@ public static partial class DemoSeeder
 
     private static readonly DateOnly PastYearStart = new(2025, 9, 5);
 
-    /// <summary>Số tiết mỗi tuần của từng môn (viết tắt): 15 tiết, học buổi sáng tiết 1–3 từ thứ Hai tới thứ Sáu.</summary>
-    private static readonly (string Subject, int PerWeek)[] WeeklyLessons = [("TOAN", 4), ("VAN", 4), ("KHTN", 4), ("TIN", 1), ("GDTC", 2)];
+    /// <summary>Nghỉ Tết Nguyên đán 2027 một đợt 10 ngày, từ 26 Tết tới mùng 8 (Chủ nhật không khai).</summary>
+    private static readonly DateOnly[] TetDays = Enumerable.Range(0, 11).Select(i => new DateOnly(2027, 2, 3).AddDays(i))
+        .Where(d => d.DayOfWeek != DayOfWeek.Sunday).ToArray();
+
+    /// <summary>Năm hiện hành học hai buổi, thứ Hai tới thứ Sáu: sáng tiết 1–3, chiều tiết 1–4, mỗi lớp 35 tiết mỗi tuần.</summary>
+    private static readonly (string Subject, int PerWeek)[] WeeklyLessons = [("TOAN", 9), ("VAN", 9), ("KHTN", 10), ("TIN", 3), ("GDTC", 4)];
+    private static readonly SlotKey[] CurrentPeriods =
+    [
+        new(SessionOfDay.Morning, 1), new(SessionOfDay.Morning, 2), new(SessionOfDay.Morning, 3),
+        new(SessionOfDay.Afternoon, 1), new(SessionOfDay.Afternoon, 2), new(SessionOfDay.Afternoon, 3), new(SessionOfDay.Afternoon, 4),
+    ];
+
+    /// <summary>Năm học cũ chỉ học buổi sáng tiết 1–3, mỗi lớp 15 tiết mỗi tuần.</summary>
+    private static readonly (string Subject, int PerWeek)[] PastWeeklyLessons = [("TOAN", 4), ("VAN", 4), ("KHTN", 4), ("TIN", 1), ("GDTC", 2)];
+    private static readonly SlotKey[] PastPeriods = [new(SessionOfDay.Morning, 1), new(SessionOfDay.Morning, 2), new(SessionOfDay.Morning, 3)];
+
     private static readonly int[] TeachingDays = [2, 3, 4, 5, 6];
-    private static readonly int[] TeachingPeriods = [1, 2, 3];
+
+    /// <summary>Một tiết trong ngày: buổi và số tiết của buổi.</summary>
+    private sealed record SlotKey(string Session, int No);
 
     /// <summary>Những gì phần nền đã tạo, để phần năm hiện hành và năm cũ dùng lại.</summary>
     private sealed class Ctx
@@ -272,8 +286,8 @@ public static partial class DemoSeeder
         public required Dictionary<int, int> ParentOf { get; init; }
         public required Func<string, string, string, string, string?, Task<Person>> AddPerson { get; init; }
         public required Dictionary<string, Person> ParentsByPhone { get; init; }
-        /// <summary>Khung giờ buổi sáng theo số tiết.</summary>
-        public required Dictionary<int, PeriodSlot> Slots { get; init; }
+        /// <summary>Khung giờ theo buổi và số tiết.</summary>
+        public required Dictionary<SlotKey, PeriodSlot> Slots { get; init; }
     }
 
     /// <summary>Phân công một lớp: viết tắt giáo viên dạy từng môn.</summary>
@@ -282,27 +296,38 @@ public static partial class DemoSeeder
         public string TeacherOf(string subject) => subject switch { "TOAN" => Toan, "VAN" => Van, "KHTN" => Khtn, "TIN" => Tin, _ => Gdtc };
     }
 
-    /// <summary>Một ô của thời khóa biểu: lớp, thứ (2 = thứ Hai), tiết buổi sáng, môn và giáo viên.</summary>
-    private sealed record Cell(string Class, int Day, int Period, string Subject, string Teacher);
+    /// <summary>Một ô của thời khóa biểu: lớp, thứ (2 = thứ Hai), tiết, môn và giáo viên.</summary>
+    private sealed record Cell(string Class, int Day, SlotKey Period, string Subject, string Teacher);
 
     /// <summary>
     /// Xếp thời khóa biểu cho các lớp: mỗi ô một môn, đủ số tiết mỗi tuần, giáo viên không trùng giờ, mỗi ngày một môn tối đa 2 tiết (môn ít tiết
-    /// tối đa 1 tiết). Tìm kiếm quay lui, ưu tiên giáo viên còn nhiều tiết chưa xếp; không ngẫu nhiên nên lần nào chạy cũng ra cùng một lưới.
+    /// tối đa 1 tiết). Ô cố định <paramref name="pinned"/> giữ nguyên, kể cả khi vượt giới hạn mỗi ngày. Tìm kiếm quay lui, ưu tiên giáo viên còn
+    /// nhiều tiết chưa xếp; không ngẫu nhiên nên lần nào chạy cũng ra cùng một lưới.
     /// </summary>
-    private static List<Cell> BuildGrid(IReadOnlyList<ClassPlan> plans)
+    private static List<Cell> BuildGrid(IReadOnlyList<ClassPlan> plans, (string Subject, int PerWeek)[] lessons, SlotKey[] periods,
+        IReadOnlyCollection<Cell>? pinned = null)
     {
-        var cells = (from d in TeachingDays from p in TeachingPeriods from c in plans select (Plan: c, Day: d, Period: p)).ToList();
-        var left = plans.ToDictionary(p => p.Class, _ => WeeklyLessons.ToDictionary(w => w.Subject, w => w.PerWeek));
-        var load = plans.SelectMany(p => WeeklyLessons.Select(w => (Teacher: p.TeacherOf(w.Subject), w.PerWeek)))
+        var cells = (from d in TeachingDays from p in periods from c in plans select (Plan: c, Day: d, Period: p)).ToList();
+        var left = plans.ToDictionary(p => p.Class, _ => lessons.ToDictionary(w => w.Subject, w => w.PerWeek));
+        var load = plans.SelectMany(p => lessons.Select(w => (Teacher: p.TeacherOf(w.Subject), w.PerWeek)))
             .GroupBy(x => x.Teacher).ToDictionary(g => g.Key, g => g.Sum(x => x.PerWeek));
-        var busy = new HashSet<(string Teacher, int Day, int Period)>();
+        var busy = new HashSet<(string Teacher, int Day, SlotKey Period)>();
         var perDay = new Dictionary<(string Class, int Day, string Subject), int>();
         var result = new Cell[cells.Count];
-        var subjects = WeeklyLessons.Select(w => w.Subject).ToList();
+        var subjects = lessons.Select(w => w.Subject).ToList();
+
+        foreach (var pin in pinned ?? [])
+        {
+            var i = cells.FindIndex(x => x.Plan.Class == pin.Class && x.Day == pin.Day && x.Period == pin.Period);
+            result[i] = pin;
+            left[pin.Class][pin.Subject]--; load[pin.Teacher]--; busy.Add((pin.Teacher, pin.Day, pin.Period));
+            perDay[(pin.Class, pin.Day, pin.Subject)] = perDay.GetValueOrDefault((pin.Class, pin.Day, pin.Subject)) + 1;
+        }
 
         bool Place(int i)
         {
             if (i == cells.Count) return true;
+            if (result[i] is not null) return Place(i + 1);
             var (plan, day, period) = cells[i];
             var shift = i % subjects.Count;
             var order = subjects.Skip(shift).Concat(subjects.Take(shift))
@@ -311,7 +336,7 @@ public static partial class DemoSeeder
             {
                 var teacher = plan.TeacherOf(subject);
                 var key = (plan.Class, day, subject);
-                var cap = WeeklyLessons.First(w => w.Subject == subject).PerWeek >= 4 ? 2 : 1;
+                var cap = lessons.First(w => w.Subject == subject).PerWeek >= 4 ? 2 : 1;
                 if (left[plan.Class][subject] == 0 || busy.Contains((teacher, day, period)) || perDay.GetValueOrDefault(key) >= cap) continue;
                 left[plan.Class][subject]--; load[teacher]--; busy.Add((teacher, day, period)); perDay[key] = perDay.GetValueOrDefault(key) + 1;
                 result[i] = new Cell(plan.Class, day, period, subject, teacher);
