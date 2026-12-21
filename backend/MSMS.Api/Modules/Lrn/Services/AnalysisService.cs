@@ -166,7 +166,7 @@ public sealed class AnalysisService(MsmsDbContext db, IAiClient ai, IClock clock
         failure = null;
         try
         {
-            using var doc = JsonDocument.Parse(raw);
+            using var doc = JsonDocument.Parse(raw, AiJson.Lenient);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { failure = "AI trả kết quả không đúng cấu trúc."; return null; }
 

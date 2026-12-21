@@ -68,7 +68,7 @@ public sealed class StubAiClient : IAiClient
     public bool Fail { get; set; }
     public string JsonReply { get; set; } = "{}";
 
-    public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, CancellationToken ct = default)
+    public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, JsonObject? responseSchema = null, CancellationToken ct = default)
     {
         Prompts.Enqueue(prompt);
         if (Fail) throw new AiException("AI tạm thời không phản hồi.");

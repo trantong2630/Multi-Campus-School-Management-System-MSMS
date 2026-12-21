@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using MSMS.Api.Common.Ai;
 using MSMS.Api.Common.Auth;
@@ -63,7 +64,7 @@ public sealed class QuestionDraftService(MsmsDbContext db, IAiClient ai, Questio
             "{\"label\":\"C\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"D\",\"content\":\"...\",\"isCorrect\":false}]}]}";
 
         string raw;
-        try { raw = await ai.GenerateJsonAsync(SystemInstruction, prompt, images, ct); }
+        try { raw = await ai.GenerateJsonAsync(SystemInstruction, prompt, images, ResponseSchema(), ct); }
         catch (AiException ex) { throw ApiException.BadRequest($"{ex.Message} Soạn câu hỏi thủ công trong lúc chờ."); }
 
         var (valid, discarded) = Parse(raw, logger);
@@ -97,6 +98,36 @@ public sealed class QuestionDraftService(MsmsDbContext db, IAiClient ai, Questio
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
+
+    /// <summary>Cấu trúc JSON bắt AI trả đúng: {"questions":[{content, difficulty, explanation, options:[{label, content, isCorrect}]}]}.</summary>
+    internal static JsonObject ResponseSchema()
+    {
+        static JsonObject Str() => new() { ["type"] = "string" };
+        var option = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject { ["label"] = Str(), ["content"] = Str(), ["isCorrect"] = new JsonObject { ["type"] = "boolean" } },
+            ["required"] = new JsonArray("label", "content", "isCorrect"),
+        };
+        var question = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["content"] = Str(),
+                ["difficulty"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(Difficulties.All.Select(d => (JsonNode)d).ToArray()) },
+                ["explanation"] = Str(),
+                ["options"] = new JsonObject { ["type"] = "array", ["items"] = option },
+            },
+            ["required"] = new JsonArray("content", "difficulty", "explanation", "options"),
+        };
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject { ["questions"] = new JsonObject { ["type"] = "array", ["items"] = question } },
+            ["required"] = new JsonArray("questions"),
+        };
+    }
 
     private static List<DifficultyCountDto> ValidateLevels(List<DifficultyCountDto>? levels)
     {
@@ -145,7 +176,7 @@ public sealed class QuestionDraftService(MsmsDbContext db, IAiClient ai, Questio
         var discarded = 0;
         try
         {
-            using var doc = JsonDocument.Parse(raw);
+            using var doc = JsonDocument.Parse(raw, AiJson.Lenient);
             // AI có lúc trả thẳng một mảng thay vì {"questions":[...]}; cả hai đều đọc được, dạng khác thì coi như không có câu nào.
             var root = doc.RootElement;
             var arr = root.ValueKind == JsonValueKind.Array ? root
