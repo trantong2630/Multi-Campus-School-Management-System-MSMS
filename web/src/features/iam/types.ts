@@ -8,6 +8,8 @@ export interface OwnProfile {
   fullName: string;
   dateOfBirth: string | null;
   gender: string | null;
+  /** Chỉ xem; nhà trường sửa ở hồ sơ PPL. */
+  nationalId: string | null;
   phoneNumber: string | null;
   email: string | null;
   address: string | null;
