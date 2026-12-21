@@ -8,6 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Hosting;
+using MSMS.Api.Common.Ai;
 using MSMS.Api.Common.Audit;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Email;
@@ -103,6 +105,33 @@ public sealed class UtImageStorage : IImageStorage
             : null);
 }
 
+/// <summary>AI giả: trả lời theo <see cref="Json"/> (hoặc ném <see cref="Error"/>) và ghi lại mọi yêu cầu, không gọi ra ngoài.</summary>
+public sealed class UtAiClient : IAiClient
+{
+    public string Json { get; set; } = "{}";
+    public Exception? Error { get; set; }
+    public ConcurrentQueue<(string Prompt, int Images)> Requests { get; } = new();
+    public Queue<AiChatReply> ChatReplies { get; } = new();
+
+    public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, CancellationToken ct = default)
+    {
+        Requests.Enqueue((prompt, images.Count));
+        return Error is null ? Task.FromResult(Json) : Task.FromException<string>(Error);
+    }
+
+    public Task<AiChatReply> ChatAsync(string systemInstruction, IReadOnlyList<AiChatMessage> messages, IReadOnlyList<AiTool> tools, bool allowTools,
+        CancellationToken ct = default) =>
+        Error is null ? Task.FromResult(ChatReplies.Count > 0 ? ChatReplies.Dequeue() : new AiChatReply("OK", [], null)) : Task.FromException<AiChatReply>(Error);
+}
+
+internal sealed class UtLifetime : IHostApplicationLifetime
+{
+    public CancellationToken ApplicationStarted => CancellationToken.None;
+    public CancellationToken ApplicationStopping => CancellationToken.None;
+    public CancellationToken ApplicationStopped => CancellationToken.None;
+    public void StopApplication() { }
+}
+
 /// <summary>
 /// Môi trường của một test case Report-5.1: DB in-memory riêng đã nạp dữ liệu demo (<see cref="DemoSeeder"/>, giống DB dev),
 /// service đăng ký như Program.cs, đồng hồ cố định, người gọi đổi được, phần gọi ra ngoài (SMTP, Cloudinary) là bản giả.
@@ -125,6 +154,7 @@ public sealed class UtEnv : IAsyncDisposable
     public UtOtpSender Otp { get; } = new();
     public UtEmailSender Email { get; } = new();
     public UtImageStorage Images { get; } = new();
+    public UtAiClient Ai { get; } = new();
 
     /// <summary>DbContext dùng chung với service lấy qua <see cref="Get{T}"/>.</summary>
     public MsmsDbContext Db => _scope.ServiceProvider.GetRequiredService<MsmsDbContext>();
@@ -132,8 +162,12 @@ public sealed class UtEnv : IAsyncDisposable
     /// <summary>Chuỗi kết nối tới DB SQL Server tạm (chế độ <see cref="CreateSqlServerAsync"/>); null = in-memory.</summary>
     private readonly string? _sql;
 
-    private UtEnv(DateTime now, string? sql = null)
+    /// <summary>true = DB SQL Server tạm của riêng env này, xóa khi dispose; false = DB dùng chung của <see cref="UtSqlDb"/>.</summary>
+    private readonly bool _ownsSql;
+
+    private UtEnv(DateTime now, string? sql = null, bool ownsSql = true)
     {
+        _ownsSql = ownsSql;
         Clock = new UtClock(now);
         _sql = sql;
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -175,6 +209,8 @@ public sealed class UtEnv : IAsyncDisposable
         s.AddSingleton<IOtpEmailSender>(Otp);
         s.AddSingleton<IEmailSender>(Email);
         s.AddSingleton<IImageStorage>(Images);
+        s.AddSingleton<IAiClient>(Ai);
+        s.AddSingleton<IHostApplicationLifetime, UtLifetime>();
 
         _root = s.BuildServiceProvider();
         _scope = _root.CreateScope();
@@ -218,6 +254,11 @@ public sealed class UtEnv : IAsyncDisposable
         }
         return env;
     }
+
+    /// <summary>Mở một env trên DB SQL Server có sẵn, không nạp lại dữ liệu và không xóa DB khi dispose.</summary>
+    internal static UtEnv Attach(string connectionString, DateTime? now = null) => new(now ?? SeedAt, connectionString, ownsSql: false);
+
+    internal string SqlConnectionString => _sql ?? throw new InvalidOperationException("Env này chạy in-memory.");
 
     public T Get<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
 
@@ -267,7 +308,7 @@ public sealed class UtEnv : IAsyncDisposable
     {
         _scope.Dispose();
         await _root.DisposeAsync();
-        if (_sql is not null)
+        if (_sql is not null && _ownsSql)
         {
             try
             {
@@ -284,5 +325,27 @@ public sealed class UtEnv : IAsyncDisposable
                 // DB tạm còn sót (tên bắt đầu MSMS_UT_) xóa tay được, không ảnh hưởng DB dev.
             }
         }
+    }
+}
+
+/// <summary>
+/// DB SQL Server tạm dùng chung cho các ca của một module (nạp dữ liệu demo một lần, xóa khi chạy xong) vì provider in-memory không chạy được
+/// ExecuteUpdate/ExecuteDelete. Các ca trong cùng collection chạy lần lượt; mỗi ca tự tạo bản ghi của mình, không dựa vào dữ liệu ca khác.
+/// </summary>
+public sealed class UtSqlDb : IAsyncLifetime
+{
+    private UtEnv? _owner;
+
+    public async Task InitializeAsync()
+    {
+        if (UtEnv.SqlServer is not null) _owner = await UtEnv.CreateSqlServerAsync();
+    }
+
+    public UtEnv Open(DateTime? now = null) =>
+        UtEnv.Attach((_owner ?? throw new InvalidOperationException("Chưa có SQL Server cho Unit Test.")).SqlConnectionString, now);
+
+    public async Task DisposeAsync()
+    {
+        if (_owner is not null) await _owner.DisposeAsync();
     }
 }

@@ -566,7 +566,7 @@ public class F06_StudentService_LeaveAsync(ITestOutputHelper output) : UtTest(ou
     public async Task UTC069()
     {
         E.Case(Ppl.Office + " / hieunqhs100038 (Ngô Quang Hiếu) already transferred (test data)", "studentIds = [38], reason = SchoolTransfer",
-            "400 \"...: không còn học hoặc chưa thuộc lớp nào. Tải lại danh sách rồi chọn lại.\"");
+            "400 \"...: không còn học. Tải lại danh sách rồi chọn lại.\"");
         await using var env = await Ppl.EnvAsync(UtEnv.Nov23, Ut.Hoa);
         await env.ArrangeAsync(async db =>
         {
@@ -575,7 +575,7 @@ public class F06_StudentService_LeaveAsync(ITestOutputHelper output) : UtTest(ou
             e.Reason = EnrollmentCloseReasons.SchoolTransfer;
             (await db.StudentProfile.FirstAsync(x => x.StudentId == Ut.Hieu)).Status = "Transferred";
         });
-        await Fails(env, [Ut.Hieu], EnrollmentCloseReasons.SchoolTransfer, "...: không còn học hoặc chưa thuộc lớp nào. Tải lại danh sách rồi chọn lại.");
+        await Fails(env, [Ut.Hieu], EnrollmentCloseReasons.SchoolTransfer, "...: không còn học. Tải lại danh sách rồi chọn lại.");
     }
 
     [UtFact("UTC070", A, "Hiệu phó PH2 cho học sinh 7A1 (PH1) chuyển trường → 403")]
