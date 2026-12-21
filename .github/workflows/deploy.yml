@@ -58,7 +58,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet tool install --global dotnet-ef --version 10.0.13
-          dotnet ef migrations bundle --project backend/MSMS.Api/MSMS.Api.csproj --configuration Release --runtime win-x64 --self-contained --output package/efbundle.exe --force
+          # Build trước rồi tạo gói với --no-build: để lệnh bundle tự build thì nó build MSMS.Api.dll lần hai trong khi chính nó đang mở file đó, và lỗi vì file bị khóa.
+          dotnet build backend/MSMS.Api/MSMS.Api.csproj --configuration Release --runtime win-x64 --self-contained
+          dotnet ef migrations bundle --no-build --project backend/MSMS.Api/MSMS.Api.csproj --configuration Release --runtime win-x64 --self-contained --output package/efbundle.exe --force
 
       - name: Nén gói
         shell: pwsh
