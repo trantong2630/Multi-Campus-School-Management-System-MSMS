@@ -301,7 +301,7 @@ public static partial class DemoSeeder
 
     /// <summary>
     /// Xếp thời khóa biểu cho các lớp: mỗi ô một môn, đủ số tiết mỗi tuần, giáo viên không trùng giờ, mỗi ngày một môn tối đa 2 tiết (môn ít tiết
-    /// tối đa 1 tiết). Ô cố định <paramref name="pinned"/> giữ nguyên, kể cả khi vượt giới hạn mỗi ngày. Tìm kiếm quay lui, ưu tiên giáo viên còn
+    /// tối đa 1 tiết). Ô cố định <paramref name="pinned"/> giữ nguyên, kể cả khi vượt giới hạn mỗi ngày, và là toàn bộ tiết của giáo viên đó trong ngày đó. Tìm kiếm quay lui, ưu tiên giáo viên còn
     /// nhiều tiết chưa xếp; không ngẫu nhiên nên lần nào chạy cũng ra cùng một lưới.
     /// </summary>
     private static List<Cell> BuildGrid(IReadOnlyList<ClassPlan> plans, (string Subject, int PerWeek)[] lessons, SlotKey[] periods,
@@ -323,6 +323,8 @@ public static partial class DemoSeeder
             left[pin.Class][pin.Subject]--; load[pin.Teacher]--; busy.Add((pin.Teacher, pin.Day, pin.Period));
             perDay[(pin.Class, pin.Day, pin.Subject)] = perDay.GetValueOrDefault((pin.Class, pin.Day, pin.Subject)) + 1;
         }
+        foreach (var (teacher, day) in (pinned ?? []).Select(p => (p.Teacher, p.Day)).Distinct())
+            foreach (var period in periods) busy.Add((teacher, day, period));
 
         bool Place(int i)
         {

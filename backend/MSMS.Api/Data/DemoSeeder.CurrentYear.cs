@@ -8,7 +8,7 @@ namespace MSMS.Api.Data;
 
 /// <summary>
 /// Năm học hiện hành 2026-2027, đang giữa học kỳ I (mốc ngày tính theo hôm nay lúc chạy seeder):
-/// thời khóa biểu học kỳ I hai buổi đã phát hành cho 9 lớp (chiều thứ Ba tiết 1–3 của 6A1 cố định là Toán của <see cref="PinnedTeacher"/>);
+/// thời khóa biểu học kỳ I hai buổi đã phát hành cho 9 lớp (thứ Ba của <see cref="PinnedTeacher"/> cố định: sáng tiết 1–2 và chiều tiết 1–2 đều là Toán 6A1, ngoài ra không tiết nào);
 /// điểm danh mọi tiết từ đầu năm tới hôm qua; điểm thường xuyên và giữa kỳ của 7 lớp (để trống <see cref="UngradedClasses"/> để demo nhập
 /// điểm). Không có đơn nghỉ nào của học sinh hay giáo viên. Học kỳ II để trống cho demo import thời khóa biểu.
 /// </summary>
@@ -42,7 +42,11 @@ public static partial class DemoSeeder
         var holidays = (await db.Holiday.Where(h => h.AcademicYearId == c.Year.AcademicYearId).Select(h => h.HolidayDate).ToListAsync()).ToHashSet();
 
         // ---- Thời khóa biểu học kỳ I: mỗi phân hiệu một phiên bản, phát hành trước ngày khai giảng ----
-        var pinned = Enumerable.Range(1, 3).Select(no => new Cell("6A1", 3, new SlotKey(SessionOfDay.Afternoon, no), "TOAN", PinnedTeacher)).ToList();
+        var pinned = Enumerable.Range(1, 2).SelectMany(no => new[]
+        {
+            new Cell("6A1", 3, new SlotKey(SessionOfDay.Morning, no), "TOAN", PinnedTeacher),
+            new Cell("6A1", 3, new SlotKey(SessionOfDay.Afternoon, no), "TOAN", PinnedTeacher),
+        }).ToList();
         var grid = BuildGrid(CurrentPlans, WeeklyLessons, CurrentPeriods, pinned);
         var publishedAt = sem1.StartDate.AddDays(-4).ToDateTime(new TimeOnly(9, 0));
         var sessions = new List<TeachingSession>();
