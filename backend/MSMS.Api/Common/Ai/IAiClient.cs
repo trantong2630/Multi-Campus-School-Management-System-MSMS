@@ -13,10 +13,13 @@ public sealed class AiException(string message, Exception? inner = null) : Excep
 public interface IAiClient
 {
     Task<string> GenerateJsonAsync(string systemInstruction, string prompt, CancellationToken ct = default) =>
-        GenerateJsonAsync(systemInstruction, prompt, [], ct);
+        GenerateJsonAsync(systemInstruction, prompt, [], null, ct);
 
-    /// <summary>Như trên, kèm ảnh để AI đọc (ví dụ các trang sách giáo khoa) ngay trong yêu cầu; ảnh không được lưu lại ở phía AI.</summary>
-    Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, CancellationToken ct = default);
+    /// <summary>
+    /// Như trên, kèm ảnh để AI đọc (ví dụ các trang sách giáo khoa) ngay trong yêu cầu; ảnh không được lưu lại ở phía AI.
+    /// <paramref name="responseSchema"/> (JSON Schema) buộc AI trả đúng cấu trúc đó, không viết sai cú pháp JSON.
+    /// </summary>
+    Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, JsonObject? responseSchema = null, CancellationToken ct = default);
 
     /// <summary>
     /// Một lượt hội thoại nhiều bước có khai báo tool (model chat, <see cref="AiOptions.ChatModel"/>). AI trả về hoặc các yêu cầu gọi tool, hoặc câu trả lời bằng chữ.

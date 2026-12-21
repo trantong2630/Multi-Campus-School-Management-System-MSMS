@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using MSMS.Api.Common.Audit;
 using MSMS.Api.Common.Auth;
 using MSMS.Api.Common.Errors;
@@ -42,6 +43,15 @@ builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<NotificationSender>();
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+// Khóa JWT trong appsettings.json công khai theo repo, chỉ dùng ở máy dev và khi chạy test. Máy chủ thật phải có khóa riêng
+// (appsettings.Production.json trên VPS); thiếu hoặc trùng khóa dev thì dừng ngay, không chạy với khóa ai cũng giả được token.
+if (!builder.Environment.IsDevelopment())
+{
+    var devKey = new ConfigurationBuilder().SetBasePath(builder.Environment.ContentRootPath)
+        .AddJsonFile("appsettings.json", optional: true).Build()["Jwt:Key"];
+    if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key == devKey)
+        throw new InvalidOperationException("Jwt:Key của máy chủ chưa được đặt hoặc đang trùng khóa dev trong appsettings.json. Đặt khóa riêng trong appsettings.Production.json.");
+}
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -108,6 +118,20 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ModelStateErrorResponse.Create);
 
+// Swagger chỉ bật ở máy dev (xem cuối file): /swagger liệt kê mọi API, nút Authorize nhận token lấy từ /api/auth/login.
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "MSMS API", Version = "v1" });
+    o.CustomSchemaIds(t => t.FullName!.Replace('+', '.'));   // DTO trùng tên ở các module khác nhau
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+        Description = "Dán token (trường \"token\") nhận được từ POST /api/auth/login.",
+    });
+    o.AddSecurityRequirement(doc => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", doc)] = [] });
+});
+
 var app = builder.Build();
 
 // Bản triển khai chép web đã build (web/dist) vào wwwroot nên một site IIS phục vụ cả web lẫn /api, /signalr.
@@ -124,6 +148,11 @@ var webFiles = new StaticFileOptions
 };
 
 app.UseMiddleware<ExceptionMiddleware>();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(o => o.DocumentTitle = "MSMS API");
+}
 if (servesWeb)
 {
     app.UseDefaultFiles();

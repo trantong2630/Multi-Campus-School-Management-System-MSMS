@@ -28,6 +28,23 @@ public class QuestionDraftParseTests
         Assert.Equal(0, discarded);
     }
 
+    [Fact]
+    public void TrailingComma_IsStillRead()
+    {
+        var (valid, discarded) = Parse($$"""{"questions":[{{Question}},{{Question}},]}""");
+        Assert.Equal(2, valid.Count);
+        Assert.Equal(0, discarded);
+    }
+
+    [Fact]
+    public void ResponseSchema_AsksForQuestionsWithTheFourDifficulties()
+    {
+        var schema = QuestionDraftService.ResponseSchema();
+        var question = schema["properties"]!["questions"]!["items"]!;
+        Assert.Equal(["Recognize", "Understand", "Apply", "HighApply"], question["properties"]!["difficulty"]!["enum"]!.AsArray().Select(d => d!.GetValue<string>()));
+        Assert.Equal(["content", "difficulty", "explanation", "options"], question["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
     [Theory]
     [InlineData("\"chỉ là chuỗi\"")]
     [InlineData("42")]

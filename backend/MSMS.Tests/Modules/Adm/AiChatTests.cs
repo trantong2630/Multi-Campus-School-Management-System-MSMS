@@ -26,7 +26,7 @@ public class AiChatTests
     {
         public List<(List<AiChatMessage> Messages, bool AllowTools)> Calls { get; } = [];
 
-        public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, CancellationToken ct = default) =>
+        public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, JsonObject? responseSchema = null, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
         public Task<AiChatReply> ChatAsync(string systemInstruction, IReadOnlyList<AiChatMessage> messages, IReadOnlyList<AiTool> tools, bool allowTools,
