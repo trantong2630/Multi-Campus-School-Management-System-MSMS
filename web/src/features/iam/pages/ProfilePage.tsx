@@ -124,6 +124,7 @@ export function ProfilePage() {
                 <Descriptions.Item label="Loại hồ sơ">{PERSON_TYPE_LABELS[profile.personType] ?? profile.personType}</Descriptions.Item>
                 <Descriptions.Item label="Ngày sinh"><span className="tabular">{formatDate(profile.dateOfBirth)}</span></Descriptions.Item>
                 <Descriptions.Item label="Giới tính">{profile.gender ? GENDER_LABELS[profile.gender] ?? profile.gender : '—'}</Descriptions.Item>
+                <Descriptions.Item label="Số định danh"><span className="tabular">{profile.nationalId ?? '—'}</span></Descriptions.Item>
               </Descriptions>
             )}
           </Card>

@@ -101,7 +101,7 @@ public class DemoSeederTests
         var sem2 = await f.Db.Semester.SingleAsync(s => s.AcademicYearId == year.AcademicYearId && s.SemesterNo == 2);
 
         // học kỳ I: mỗi phân hiệu một phiên bản đã phát hành, mỗi lớp 35 tiết mỗi tuần (sáng 3, chiều 4), không giáo viên nào trùng giờ;
-        // chiều thứ Ba tiết 1–3 của 6A1 là Toán của giáo viên chủ nhiệm; học kỳ II để demo import
+        // thứ Ba của chủ nhiệm 6A1 chỉ có sáng tiết 1–2 và chiều tiết 1–2 Toán 6A1; học kỳ II để demo import
         Assert.Equal(2, await f.Db.TimetableVersion.CountAsync(v => v.SemesterId == sem1.SemesterId && v.Status == "Published"));
         Assert.False(await f.Db.TimetableVersion.AnyAsync(v => v.SemesterId == sem2.SemesterId));
         var entries = await f.Db.TimetableEntry.Where(e => e.Version.SemesterId == sem1.SemesterId).ToListAsync();
@@ -110,11 +110,11 @@ public class DemoSeederTests
         var homerooms = await f.Db.HomeroomAssignment.Where(h => h.Class.AcademicYearId == year.AcademicYearId).ToListAsync();
         Assert.All(homerooms, h => Assert.Contains(entries, e => e.ClassId == h.ClassId && e.TeacherId == h.StaffId));   // chủ nhiệm dạy lớp mình
         var a1 = await f.Db.Class.SingleAsync(c => c.AcademicYearId == year.AcademicYearId && c.Name == "6A1");
-        var tuesday = await f.Db.TimetableEntry.Where(e => e.ClassId == a1.ClassId && e.DayOfWeek == 3 && e.PeriodSlot.SessionOfDay == SessionOfDay.Afternoon)
-            .OrderBy(e => e.PeriodSlot.PeriodNo).Select(e => new { e.PeriodSlot.PeriodNo, e.Subject.Abbreviation, e.TeacherId }).ToListAsync();
         var a1Homeroom = homerooms.Single(h => h.ClassId == a1.ClassId).StaffId;
-        Assert.Equal([1, 2, 3, 4], tuesday.Select(e => (int)e.PeriodNo));
-        Assert.All(tuesday.Take(3), e => Assert.Equal(("TOAN", a1Homeroom), (e.Abbreviation, e.TeacherId)));
+        var tuesday = await f.Db.TimetableEntry.Where(e => e.Version.SemesterId == sem1.SemesterId && e.TeacherId == a1Homeroom && e.DayOfWeek == 3)
+            .OrderByDescending(e => e.PeriodSlot.SessionOfDay).ThenBy(e => e.PeriodSlot.PeriodNo)
+            .Select(e => $"{e.PeriodSlot.SessionOfDay} {e.PeriodSlot.PeriodNo} {e.Class.Name} {e.Subject.Abbreviation}").ToListAsync();
+        Assert.Equal(["Morning 1 6A1 TOAN", "Morning 2 6A1 TOAN", "Afternoon 1 6A1 TOAN", "Afternoon 2 6A1 TOAN"], tuesday);
 
         // điểm danh đủ mọi tiết đã qua, chưa có tiết nào từ hôm nay
         var sessions = await f.Db.TeachingSession.Where(s => s.Class.AcademicYearId == year.AcademicYearId).Include(s => s.AttendanceRecord).ToListAsync();

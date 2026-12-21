@@ -31,6 +31,7 @@ class OwnProfile {
       fullName = j.str('fullName'),
       dateOfBirth = j.strOrNull('dateOfBirth'),
       gender = j.strOrNull('gender'),
+      nationalId = j.strOrNull('nationalId'),
       phone = j.strOrNull('phoneNumber'),
       email = j.strOrNull('email'),
       address = j.strOrNull('address'),
@@ -48,6 +49,7 @@ class OwnProfile {
   final String fullName;
   final String? dateOfBirth;
   final String? gender;
+  final String? nationalId;
   final String? phone;
   final String? email;
   final String? address;
@@ -286,6 +288,10 @@ class _IdentityCard extends ConsumerWidget {
               [if (p.dateOfBirth != null) 'Sinh ngày ${_vnDate(p.dateOfBirth!)}', if (p.gender != null) _gender(p.gender!)].join(' · '),
               style: const TextStyle(fontSize: 13, color: AppColor.text3),
             ),
+          ],
+          if (p.nationalId != null) ...[
+            const SizedBox(height: 2),
+            Text('Số định danh ${p.nationalId}', style: const TextStyle(fontSize: 13, color: AppColor.text3)),
           ],
         ],
       ),

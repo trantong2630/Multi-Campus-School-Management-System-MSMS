@@ -176,7 +176,7 @@ public sealed class ProfileService(MsmsDbContext db, CurrentUser user, IClock cl
         return new OwnProfileDto(
             p.PersonId, p.PersonCode, p.PersonType, p.FullName,
             p.DateOfBirth is { } dob ? Iso(dob) : null,
-            p.Gender, p.PhoneNumber, p.Email, p.Address,
+            p.Gender, p.NationalId, p.PhoneNumber, p.Email, p.Address,
             p.AvatarPath is not null, p.AvatarPath is not null ? (p.UpdatedAt ?? p.CreatedAt).Ticks : null,
             a.AccountId, a.Username, a.AccountType, a.Status, a.LastLoginAt,
             responsibilities,
