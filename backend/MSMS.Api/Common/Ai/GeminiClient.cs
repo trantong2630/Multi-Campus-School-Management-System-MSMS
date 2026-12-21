@@ -12,20 +12,26 @@ public sealed class GeminiClient(HttpClient http, IOptions<AiOptions> options, I
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
 
     public Task<string> GenerateJsonAsync(string systemInstruction, string prompt, CancellationToken ct = default) =>
-        GenerateJsonAsync(systemInstruction, prompt, [], ct);
+        GenerateJsonAsync(systemInstruction, prompt, [], null, ct);
 
-    public async Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, CancellationToken ct = default)
+    public async Task<string> GenerateJsonAsync(string systemInstruction, string prompt, IReadOnlyList<AiImage> images, JsonObject? responseSchema = null,
+        CancellationToken ct = default)
     {
         var o = options.Value;
         // Ảnh đứng trước lời nhắc để AI đọc trang rồi mới nhận yêu cầu.
         var parts = new List<object>();
         foreach (var image in images) parts.Add(new { inline_data = new { mime_type = image.MimeType, data = Convert.ToBase64String(image.Data) } });
         parts.Add(new { text = prompt });
+        var generationConfig = new Dictionary<string, object>
+        {
+            ["responseMimeType"] = "application/json", ["temperature"] = 0.4, ["maxOutputTokens"] = o.MaxOutputTokens,
+        };
+        if (responseSchema is not null) generationConfig["responseJsonSchema"] = responseSchema;
         var body = JsonSerializer.Serialize(new
         {
             systemInstruction = new { parts = new[] { new { text = systemInstruction } } },
             contents = new[] { new { role = "user", parts } },
-            generationConfig = new { responseMimeType = "application/json", temperature = 0.4, maxOutputTokens = o.MaxOutputTokens },
+            generationConfig,
         });
         var json = await SendAsync(o.Model, body, ct);
         try

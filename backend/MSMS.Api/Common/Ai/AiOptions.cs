@@ -7,7 +7,7 @@ public sealed class AiOptions
     public string Model { get; set; } = "";
     public string BaseUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta";
     public int TimeoutSeconds { get; set; } = 90;
-    public int MaxOutputTokens { get; set; } = 8192;
+    public int MaxOutputTokens { get; set; } = 16384;
 
     /// <summary>Model riêng cho chat của quản lý; bỏ trống thì dùng <see cref="Model"/>. Tách model để chat không tranh hạn mức với soạn câu hỏi và phân tích bài làm.</summary>
     public string ChatModel { get; set; } = "";
