@@ -11,6 +11,8 @@ public record OwnProfileDto(
     string FullName,
     string? DateOfBirth,
     string? Gender,
+    // Số định danh chỉ xem; nhà trường sửa ở hồ sơ cán bộ, học sinh, phụ huynh (PPL)
+    string? NationalId,
     string? PhoneNumber,
     string? Email,
     string? Address,
